@@ -1,0 +1,248 @@
+package com.example.camel.workday;
+
+import com.fasterxml.jackson.annotation.JsonProperty;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import org.apache.camel.Exchange;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.stereotype.Component;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.*;
+import java.util.stream.Collectors;
+
+// ===== WORKDAY CONNECTOR (Mule → Camel) v16.0.0 =====
+@SpringBootApplication
+public class WorkdayConnectorApplication {
+    private static final Logger log = LoggerFactory.getLogger(WorkdayConnectorApplication.class);
+    
+    public static void main(String[] args) {
+        SpringApplication.run(WorkdayConnectorApplication.class, args);
+        log.info("""
+            🚀 WORKDAY CONNECTOR v16.0.0 (Mule EE 4.3.0+ → Camel)
+            📍 http://localhost:8083
+            🏷️  Name: Workday
+            ✅ Mule EE 4.3.0 Compatible | Evaluation: true
+            📋 ENDPOINTS:
+               POST /workday/employees        ← Get Employees
+               POST /workday/positions       ← Get Positions  
+               POST /workday/workers         ← Get Workers
+               POST /workday/payroll         ← Payroll Input
+               GET  /ping                    ← Health check
+            """);
+    }
+}
+
+// ===== WORKDAY MODELS (Mock API matching Mule connector) =====
+@Data @NoArgsConstructor
+class WorkdayRequest {
+    @JsonProperty("tenant") private String tenant = "mycompany_gm1";
+    @JsonProperty("operation") private String operation;
+    @JsonProperty("params") private Map<String, Object> params = new HashMap<>();
+}
+
+@Data @NoArgsConstructor
+class WorkdayEmployee {
+    @JsonProperty("workerId") private String workerId;
+    @JsonProperty("employeeId") private String employeeId;
+    @JsonProperty("firstName") private String firstName;
+    @JsonProperty("lastName") private String lastName;
+    @JsonProperty("email") private String email;
+    @JsonProperty("position") private String position;
+    @JsonProperty("hireDate") private String hireDate;
+}
+
+@Data @NoArgsConstructor
+class WorkdayPosition {
+    @JsonProperty("positionId") private String positionId;
+    @JsonProperty("title") private String title;
+    @JsonProperty("department") private String department;
+    @JsonProperty("managerId") private String managerId;
+}
+
+@Data @NoArgsConstructor
+class WorkdayResponse {
+    @JsonProperty("success") private boolean success = true;
+    @JsonProperty("data") private Object data = new ArrayList<>();
+    @JsonProperty("message") private String message;
+    @JsonProperty("timestamp") private String timestamp;
+    @JsonProperty("transactionLogId") private String transactionLogId;
+}
+
+// ===== MOCK WORKDAY DATA =====
+class MockWorkdayData {
+    private static final List<WorkdayEmployee> EMPLOYEES = Arrays.asList(
+        new WorkdayEmployee() {{
+            setWorkerId("W12345"); setEmployeeId("EMP001"); setFirstName("John");
+            setLastName("Doe"); setEmail("john.doe@company.com"); setPosition("Software Engineer");
+            setHireDate("2024-01-15");
+        }},
+        new WorkdayEmployee() {{
+            setWorkerId("W12346"); setEmployeeId("EMP002"); setFirstName("Jane");
+            setLastName("Smith"); setEmail("jane.smith@company.com"); setPosition("Manager");
+            setHireDate("2023-06-10");
+        }}
+    );
+    
+    private static final List<WorkdayPosition> POSITIONS = Arrays.asList(
+        new WorkdayPosition() {{
+            setPositionId("POS001"); setTitle("Software Engineer"); setDepartment("Engineering");
+            setManagerId("EMP002");
+        }},
+        new WorkdayPosition() {{
+            setPositionId("POS002"); setTitle("Engineering Manager"); setDepartment("Engineering");
+            setManagerId("EMP003");
+        }}
+    );
+    
+    public static List<WorkdayEmployee> getEmployees(Map<String, Object> params) {
+        return EMPLOYEES.stream()
+            .filter(e -> params.isEmpty() || 
+                e.getFirstName().toLowerCase().contains((params.get("name") != null ? params.get("name").toString().toLowerCase() : "")))
+            .collect(Collectors.toList());
+    }
+    
+    public static List<WorkdayPosition> getPositions(Map<String, Object> params) {
+        return POSITIONS.stream()
+            .filter(p -> params.isEmpty() || 
+                p.getTitle().toLowerCase().contains((params.get("title") != null ? params.get("title").toString().toLowerCase() : "")))
+            .collect(Collectors.toList());
+    }
+}
+
+// ===== CAMEL WORKDAY ROUTES =====
+@Component
+class WorkdayRoutes extends RouteBuilder {
+    private static final Logger log = LoggerFactory.getLogger(WorkdayRoutes.class);
+    private static int transactionId = 1;
+    
+    @Override
+    public void configure() {
+        restConfiguration()
+            .component("servlet").port(8083)  // Workday connector port
+            .bindingMode(RestBindingMode.json)
+            .dataFormatProperty("prettyPrint", "true");
+        
+        // HEALTH CHECK (Mule EE pattern)
+        rest("/").get("/ping").route().routeId("workday-ping")
+            .transform(constant(createPingResponse()))
+            .log("🏓 Workday Connector v16.0.0");
+        
+        // GET EMPLOYEES
+        rest("/workday").post("/employees").type(WorkdayRequest.class).route().routeId("workday-employees")
+            .log("📥 Employees request: ${body}")
+            .process(this::processEmployees)
+            .marshal().json();
+        
+        // GET POSITIONS
+        rest("/workday").post("/positions").type(WorkdayRequest.class).route().routeId("workday-positions")
+            .log("📥 Positions request: ${body}")
+            .process(this::processPositions)
+            .marshal().json();
+        
+        // GET WORKERS (links to PriceBookEntry)
+        rest("/workday").post("/workers").type(WorkdayRequest.class).route().routeId("workday-workers")
+            .log("📥 Workers request: ${body}")
+            .process(this::processWorkers)
+            .marshal().json();
+        
+        // PAYROLL INPUT (Pricing integration)
+        rest("/workday").post("/payroll").type(WorkdayRequest.class).route().routeId("workday-payroll")
+            .log("💰 Payroll input: ${body}")
+            .process(this::processPayroll)
+            .marshal().json();
+    }
+    
+    private void processEmployees(Exchange e) {
+        WorkdayRequest req = e.getIn().getBody(WorkdayRequest.class);
+        WorkdayResponse resp = new WorkdayResponse();
+        resp.setTimestamp(LocalDateTime.now().format(DateTimeFormatter.ISO_DATE_TIME));
+        resp.setTransactionLogId("TXN-" + transactionId++);
+        
+        try {
+            List<WorkdayEmployee> employees = MockWorkdayData.getEmployees(req.getParams());
+            resp.setData(employees);
+            resp.setMessage(String.format("Found %d employees", employees.size()));
+        } catch (Exception ex) {
+            resp.setSuccess(false);
+            resp.setMessage("Error retrieving employees: " + ex.getMessage());
+        }
+        
+        e.getIn().setBody(resp);
+    }
+    
+    private void processPositions(Exchange e) {
+        WorkdayRequest req = e.getIn().getBody(WorkdayRequest.class);
+        WorkdayResponse resp = new WorkdayResponse();
+        resp.setTimestamp(LocalDateTime.now().format(DateTimeFormatter.ISO_DATE_TIME));
+        resp.setTransactionLogId("TXN-" + transactionId++);
+        
+        try {
+            List<WorkdayPosition> positions = MockWorkdayData.getPositions(req.getParams());
+            resp.setData(positions);
+            resp.setMessage(String.format("Found %d positions", positions.size()));
+        } catch (Exception ex) {
+            resp.setSuccess(false);
+            resp.setMessage("Error retrieving positions: " + ex.getMessage());
+        }
+        
+        e.getIn().setBody(resp);
+    }
+    
+    private void processWorkers(Exchange e) {
+        WorkdayRequest req = e.getIn().getBody(WorkdayRequest.class);
+        WorkdayResponse resp = new WorkdayResponse();
+        resp.setTimestamp(LocalDateTime.now().format(DateTimeFormatter.ISO_DATE_TIME));
+        resp.setTransactionLogId("TXN-" + transactionId++);
+        
+        // Link to your PriceBookEntry schema
+        List<Map<String, Object>> workers = new ArrayList<>();
+        workers.add(Map.of(
+            "workerId", "W12345",
+            "priceBookEntry", Map.of(
+                "id", "PBE001",
+                "unitListPrice", 75000,
+                "minRequiredQuantity", 1,
+                "totalValue", 75000
+            )
+        ));
+        
+        resp.setData(workers);
+        resp.setMessage("Worker data with pricing linked");
+        e.getIn().setBody(resp);
+    }
+    
+    private void processPayroll(Exchange e) {
+        WorkdayRequest req = e.getIn().getBody(WorkdayRequest.class);
+        WorkdayResponse resp = new WorkdayResponse();
+        resp.setTimestamp(LocalDateTime.now().format(DateTimeFormatter.ISO_DATE_TIME));
+        resp.setTransactionLogId("TXN-" + transactionId++);
+        
+        BigDecimal totalPayroll = BigDecimal.valueOf(150000); // Mock calculation
+        resp.setData(Map.of("totalPayrollInput", totalPayroll, "recordsProcessed", 25));
+        resp.setMessage("Payroll input processed successfully");
+        e.getIn().setBody(resp);
+    }
+    
+    private Map<String, Object> createPingResponse() {
+        return Map.of(
+            "status", "OK",
+            "name", "Workday Connector",
+            "version", "16.0.0",
+            "muleVersion", "4.3.0+",
+            "license", Map.of("allowsEvaluation", true),
+            "exportedPackages", List.of(
+                "com.mulesoft.connector.workday.extension.api.proxy",
+                "com.mulesoft.connector.workday.extension.api"
+            ),
+            "timestamp", LocalDateTime.now().format(DateTimeFormatter.ISO_DATE_TIME)
+        );
+    }
+}

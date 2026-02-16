@@ -1,0 +1,59 @@
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import lombok.AllArgsConstructor;
+import javax.validation.constraints.NotNull;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonAnySetter;
+import com.fasterxml.jackson.annotation.JsonAnyGetter;
+import java.util.Map;
+import java.util.HashMap;
+import java.util.List;
+
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+@JsonIgnoreProperties(ignoreUnknown = false)
+public class BatchMessageResponse {
+
+    @NotNull
+    private String requestId;
+
+    @NotNull
+    private Integer errorcode;
+
+    @NotNull
+    private List<MessageResponse> responses;
+
+    private Map<String, Object> additionalProperties = new HashMap<>();
+
+    @JsonAnySetter
+    public void add(String key, Object value) {
+        additionalProperties.put(key, value);
+    }
+
+    @JsonAnyGetter
+    public Map<String, Object> get() {
+        return additionalProperties;
+    }
+
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @JsonIgnoreProperties(ignoreUnknown = false)
+    public static class MessageResponse {
+        @NotNull
+        private String messageKey;
+
+        private Map<String, Object> additionalProperties = new HashMap<>();
+
+        @JsonAnySetter
+        public void add(String key, Object value) {
+            additionalProperties.put(key, value);
+        }
+
+        @JsonAnyGetter
+        public Map<String, Object> get() {
+            return additionalProperties;
+        }
+    }
+}

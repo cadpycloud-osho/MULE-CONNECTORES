@@ -1,0 +1,68 @@
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import lombok.AllArgsConstructor;
+import javax.validation.constraints.NotNull;
+import java.util.List;
+import java.util.Map;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+
+/**
+ * Spring Boot Model for Definition Schema
+ * Mapped from JSON Schema with internal definitions and required fields.
+ */
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+@JsonIgnoreProperties(ignoreUnknown = false) // additionalProperties: true allows unknown fields
+public class DefinitionSchemaDTO {
+
+    @NotNull
+    private String definitionKey;
+    
+    @NotNull
+    private String name;
+    
+    private String status;
+    private String description;
+    private String classification;
+    
+    private Content content;
+    private Subscriptions subscriptions;
+    private Options options;
+
+    // To support "additionalProperties": true at the root level
+    private Map<String, Object> additionalProperties;
+
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = false)
+    public static class Content {
+        @NotNull
+        private String customerKey;
+        
+        private Map<String, Object> additionalProperties;
+    }
+
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = false)
+    public static class Subscriptions {
+        @NotNull
+        private String list;
+        
+        private String dataExtension;
+        private Boolean autoAddSubscriber;
+        private Boolean updateSubscriber;
+        
+        private Map<String, Object> additionalProperties;
+    }
+
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = false)
+    public static class Options {
+        private Boolean trackLinks;
+        private List<String> cc;
+        private List<String> bcc;
+        private Boolean createJourney;
+        
+        private Map<String, Object> additionalProperties;
+    }
+}

@@ -1,0 +1,68 @@
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import jakarta.validation.constraints.NotNull;
+import java.util.List;
+
+/**
+ * Diagnostic message structure (ResultMessage)
+ */
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+class ResultMessage {
+
+    @NotNull
+    private Severity severity;
+
+    @NotNull
+    private String code;
+
+    private String message;
+
+    private List<ResultParameter> parameters;
+}
+
+/**
+ * Severity levels as defined in schema enum
+ */
+enum Severity {
+    INFO, WARNING, ERROR
+}
+
+/**
+ * Key-Value pair for message context (ResultParameter)
+ */
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+class ResultParameter {
+
+    @NotNull
+    private String paramName;
+
+    @NotNull
+    private String paramValue;
+}
+
+/**
+ * Practical Example: A Global Exception Handler to return these messages
+ */
+@org.springframework.web.bind.annotation.RestControllerAdvice
+class GlobalExceptionHandler {
+
+    @org.springframework.web.bind.annotation.ExceptionHandler(IllegalArgumentException.class)
+    public org.springframework.http.ResponseEntity<ResultMessage> handleBadRequest(IllegalArgumentException ex) {
+        
+        ResultParameter details = new ResultParameter("exception_type", "Runtime");
+        
+        ResultMessage errorBody = new ResultMessage(
+            Severity.ERROR,
+            "ERR-400",
+            ex.getMessage(),
+            java.util.List.of(details)
+        );
+
+        return org.springframework.http.ResponseEntity.badRequest().body(errorBody);
+    }
+}

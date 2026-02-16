@@ -1,0 +1,125 @@
+package com.example.dynamodb;
+
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.stereotype.Service;
+
+import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
+import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
+import software.amazon.awssdk.regions.Region;
+import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
+import software.amazon.awssdk.services.dynamodb.model.*;
+
+import java.util.Map;
+
+/**
+ * Pure Spring Boot Amazon DynamoDB Connector
+ * Converted from Mule Extension JSON
+ */
+@Configuration
+@EnableConfigurationProperties(DynamoDbConnector.DynamoDbProperties.class)
+public class DynamoDbConnector {
+
+    /**
+     * Configuration Properties (Equivalent to Mule JSON descriptor)
+     */
+    @ConfigurationProperties(prefix = "cadpy.connector.dynamodb")
+    public static class DynamoDbProperties {
+
+        private String name = "Amazon DynamoDB";
+        private String version = "1.5.1";
+        private String minVersion = "4.1.1";
+        private boolean allowsEvaluation = true;
+
+        private String region;
+        private String accessKey;
+        private String secretKey;
+
+        public String getName() { return name; }
+        public void setName(String name) { this.name = name; }
+
+        public String getVersion() { return version; }
+        public void setVersion(String version) { this.version = version; }
+
+        public String getMinVersion() { return minVersion; }
+        public void setMinVersion(String minVersion) { this.minVersion = minVersion; }
+
+        public boolean isAllowsEvaluation() { return allowsEvaluation; }
+        public void setAllowsEvaluation(boolean allowsEvaluation) {
+            this.allowsEvaluation = allowsEvaluation;
+        }
+
+        public String getRegion() { return region; }
+        public void setRegion(String region) { this.region = region; }
+
+        public String getAccessKey() { return accessKey; }
+        public void setAccessKey(String accessKey) { this.accessKey = accessKey; }
+
+        public String getSecretKey() { return secretKey; }
+        public void setSecretKey(String secretKey) { this.secretKey = secretKey; }
+    }
+
+    /**
+     * DynamoDB Client Bean
+     */
+    @Bean
+    public DynamoDbClient dynamoDbClient(DynamoDbProperties properties) {
+
+        AwsBasicCredentials credentials = AwsBasicCredentials.create(
+                properties.getAccessKey(),
+                properties.getSecretKey()
+        );
+
+        return DynamoDbClient.builder()
+                .region(Region.of(properties.getRegion()))
+                .credentialsProvider(StaticCredentialsProvider.create(credentials))
+                .build();
+    }
+
+    /**
+     * Service Layer (Connector Operations)
+     */
+    @Service
+    public static class DynamoDbService {
+
+        private final DynamoDbClient dynamoDbClient;
+
+        public DynamoDbService(DynamoDbClient dynamoDbClient) {
+            this.dynamoDbClient = dynamoDbClient;
+        }
+
+        public void putItem(String tableName, Map<String, AttributeValue> item) {
+            PutItemRequest request = PutItemRequest.builder()
+                    .tableName(tableName)
+                    .item(item)
+                    .build();
+            dynamoDbClient.putItem(request);
+        }
+
+        public GetItemResponse getItem(String tableName, Map<String, AttributeValue> key) {
+            GetItemRequest request = GetItemRequest.builder()
+                    .tableName(tableName)
+                    .key(key)
+                    .build();
+            return dynamoDbClient.getItem(request);
+        }
+
+        public void deleteItem(String tableName, Map<String, AttributeValue> key) {
+            DeleteItemRequest request = DeleteItemRequest.builder()
+                    .tableName(tableName)
+                    .key(key)
+                    .build();
+            dynamoDbClient.deleteItem(request);
+        }
+    }
+}
+
+
+Required Maven Dependency
+
+<dependency>
+    <groupId>software.amazon.awssdk</groupId>
+    <artifactId>dynamodb</artifactId>
+</dependency>

@@ -1,0 +1,202 @@
+package com.example.camel;
+
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.annotation.Bean;
+
+import java.util.ArrayList;
+import java.util.List;
+
+@SpringBootApplication
+public class BasicResponseCamelApp {
+
+    public static void main(String[] args) {
+        SpringApplication.run(BasicResponseCamelApp.class, args);
+    }
+
+    // ===================== ENUMS =====================
+
+    public enum ResponseStatus {
+        SUCCESS, WARNING, ERROR
+    }
+
+    public enum Severity {
+        INFO, WARNING, ERROR
+    }
+
+    // ===================== MODELS =====================
+
+    public static class ResultParameter {
+
+        private String paramName;
+        private String paramValue;
+
+        public ResultParameter() {}
+
+        public ResultParameter(String paramName, String paramValue) {
+            this.paramName = paramName;
+            this.paramValue = paramValue;
+        }
+
+        public String getParamName() { return paramName; }
+        public void setParamName(String paramName) { this.paramName = paramName; }
+
+        public String getParamValue() { return paramValue; }
+        public void setParamValue(String paramValue) { this.paramValue = paramValue; }
+    }
+
+    public static class ResultMessage {
+
+        private Severity severity;
+        private String code;
+        private String message;
+        private List<ResultParameter> parameters = new ArrayList<>();
+
+        public ResultMessage() {}
+
+        public ResultMessage(Severity severity, String code, String message) {
+            this.severity = severity;
+            this.code = code;
+            this.message = message;
+        }
+
+        public Severity getSeverity() { return severity; }
+        public void setSeverity(Severity severity) { this.severity = severity; }
+
+        public String getCode() { return code; }
+        public void setCode(String code) { this.code = code; }
+
+        public String getMessage() { return message; }
+        public void setMessage(String message) { this.message = message; }
+
+        public List<ResultParameter> getParameters() { return parameters; }
+        public void setParameters(List<ResultParameter> parameters) {
+            this.parameters = parameters;
+        }
+    }
+
+    public static class BasicResponse {
+
+        private ResponseStatus responseStatus;   // REQUIRED
+        private List<ResultMessage> resultMessages = new ArrayList<>();
+
+        public BasicResponse() {}
+
+        public BasicResponse(ResponseStatus responseStatus) {
+            this.responseStatus = responseStatus;
+        }
+
+        public ResponseStatus getResponseStatus() { return responseStatus; }
+        public void setResponseStatus(ResponseStatus responseStatus) {
+            this.responseStatus = responseStatus;
+        }
+
+        public List<ResultMessage> getResultMessages() { return resultMessages; }
+        public void setResultMessages(List<ResultMessage> resultMessages) {
+            this.resultMessages = resultMessages;
+        }
+    }
+
+    // ===================== ROUTES =====================
+
+    @Bean
+    public RouteBuilder basicResponseRoutes() {
+
+        return new RouteBuilder() {
+
+            @Override
+            public void configure() {
+
+                restConfiguration()
+                        .component("servlet")
+                        .bindingMode(RestBindingMode.json)
+                        .dataFormatProperty("prettyPrint", "true");
+
+                // ================= GLOBAL ERROR HANDLER =================
+
+                onException(Exception.class)
+                        .handled(true)
+                        .process(exchange -> {
+
+                            BasicResponse error = new BasicResponse(ResponseStatus.ERROR);
+
+                            ResultMessage msg = new ResultMessage(
+                                    Severity.ERROR,
+                                    "SYSTEM_ERROR",
+                                    exchange.getProperty(Exception.class.getName(), Exception.class).getMessage()
+                            );
+
+                            error.getResultMessages().add(msg);
+                            exchange.getMessage().setBody(error);
+                        });
+
+                // ================= REST ENDPOINT =================
+
+                rest("/basic")
+                        .post("/process")
+                        .route()
+                        .process(exchange -> {
+
+                            String body = exchange.getIn().getBody(String.class);
+
+                            BasicResponse response;
+
+                            if (body == null || body.trim().isEmpty()) {
+
+                                response = new BasicResponse(ResponseStatus.WARNING);
+
+                                ResultMessage msg = new ResultMessage(
+                                        Severity.WARNING,
+                                        "EMPTY_BODY",
+                                        "Request body is empty"
+                                );
+
+                                response.getResultMessages().add(msg);
+
+                            } else {
+
+                                response = new BasicResponse(ResponseStatus.SUCCESS);
+
+                                ResultMessage msg = new ResultMessage(
+                                        Severity.INFO,
+                                        "PROCESS_SUCCESS",
+                                        "Request processed successfully"
+                                );
+
+                                msg.getParameters().add(
+                                        new ResultParameter("length",
+                                                String.valueOf(body.length()))
+                                );
+
+                                response.getResultMessages().add(msg);
+                            }
+
+                            exchange.getMessage().setBody(response);
+                        })
+                        .endRest();
+            }
+        };
+    }
+}
+
+
+Required Dependencies:
+
+<dependency>
+    <groupId>org.apache.camel.springboot</groupId>
+    <artifactId>camel-spring-boot-starter</artifactId>
+</dependency>
+
+<dependency>
+    <groupId>org.apache.camel.springboot</groupId>
+    <artifactId>camel-servlet-starter</artifactId>
+</dependency>
+
+<dependency>
+    <groupId>org.apache.camel.springboot</groupId>
+    <artifactId>camel-jackson-starter</artifactId>
+</dependency>
+
+

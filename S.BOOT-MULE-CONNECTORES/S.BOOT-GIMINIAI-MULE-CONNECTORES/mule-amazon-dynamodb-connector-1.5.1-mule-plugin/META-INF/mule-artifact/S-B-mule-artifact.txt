@@ -1,0 +1,52 @@
+import software.amazon.awssdk.auth.credentials.DefaultCredentialsProvider;
+import software.amazon.awssdk.regions.Region;
+import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.beans.factory.annotation.Value;
+
+/*
+ * This configuration replaces the Mule DynamoDB Connector v1.5.1
+ * It uses the AWS SDK v2, which is the standard for Spring Boot 3+ applications.
+ */
+
+@Configuration
+public class DynamoDBConfig {
+
+    @Value("${aws.region:us-east-1}")
+    private String region;
+
+    @Bean
+    public DynamoDbClient dynamoDbClient() {
+        return DynamoDbClient.builder()
+                .region(Region.of(region))
+                .credentialsProvider(DefaultCredentialsProvider.create())
+                .build();
+    }
+}
+
+// Example Usage in a Service
+/*
+import org.springframework.stereotype.Service;
+import software.amazon.awssdk.services.dynamodb.model.GetItemRequest;
+import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
+import java.util.Map;
+
+@Service
+public class DynamoService {
+    private final DynamoDbClient dynamoDbClient;
+
+    public DynamoService(DynamoDbClient dynamoDbClient) {
+        this.dynamoDbClient = dynamoDbClient;
+    }
+
+    public void getItem(String tableName, String key, String value) {
+        GetItemRequest request = GetItemRequest.builder()
+                .tableName(tableName)
+                .key(Map.of(key, AttributeValue.builder().s(value).build()))
+                .build();
+        
+        dynamoDbClient.getItem(request);
+    }
+}
+*/

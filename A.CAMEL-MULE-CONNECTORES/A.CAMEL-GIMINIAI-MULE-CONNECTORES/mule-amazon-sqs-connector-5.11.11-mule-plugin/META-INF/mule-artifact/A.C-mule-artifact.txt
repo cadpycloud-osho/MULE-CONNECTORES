@@ -1,0 +1,71 @@
+import org.apache.camel.CamelContext;
+import org.apache.camel.ProducerTemplate;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.impl.DefaultCamelContext;
+import org.apache.camel.component.aws2.sqs.Sqs2Constants;
+
+/**
+ * Pure Apache Camel implementation of Amazon SQS Mule Connector (v5.11.11).
+ * Utilizing the AWS SDK v2 based component: camel-aws2-sqs.
+ */
+public class AmazonSQSCamelMigration {
+
+    public static void main(String[] args) throws Exception {
+        CamelContext context = new DefaultCamelContext();
+
+        context.addRoutes(new RouteBuilder() {
+            @Override
+            public void configure() throws Exception {
+                
+                // 1. Connection configuration (Equivalent to Mule SQS Global Config)
+                String queueName = "migration-demo-queue";
+                String accessKey = "YOUR_ACCESS_KEY";
+                String secretKey = "YOUR_SECRET_KEY";
+                String region = "us-east-1";
+
+                // URI format for AWS2-SQS
+                String sqsEndpoint = String.format(
+                    "aws2-sqs://%s?accessKey=%s&secretKey=%s&region=%s",
+                    queueName, accessKey, secretKey, region
+                );
+
+                // 2. SQS Producer Route (Equivalent to Mule 'Send Message' operation)
+                from("direct:sendMessage")
+                    .routeId("mule-sqs-send-migration")
+                    .log("Sending message to SQS: ${body}")
+                    // Mapping Attributes (Equivalent to Mule api.model.MessageAttributeValue)
+                    .setHeader(Sqs2Constants.MESSAGE_ATTRIBUTES, constant(java.util.Map.of(
+                        "Origin", "ApacheCamel",
+                        "Priority", "High"
+                    )))
+                    // Message Group ID (Required if using FIFO queues)
+                    .setHeader(Sqs2Constants.MESSAGE_GROUP_ID, constant("Group1"))
+                    .to(sqsEndpoint)
+                    .log("Message sent successfully. Message ID: ${header.CamelAwsSqsMessageId}");
+
+                // 3. SQS Consumer Route (Equivalent to Mule 'Receive Messages' source)
+                // Note: deleteAfterRead=true (default) handles message acknowledgement
+                from(sqsEndpoint + "&maxMessagesPerPoll=5&waitTimeSeconds=20")
+                    .routeId("mule-sqs-receive-migration")
+                    .log("Received message from SQS: ${body}")
+                    .log("Message Attributes: ${header.CamelAwsSqsMessageAttributes}")
+                    .process(exchange -> {
+                        // Business logic here (replaces Mule Flow logic)
+                        String body = exchange.getIn().getBody(String.class);
+                        System.out.println("Processing: " + body);
+                    });
+            }
+        });
+
+        // Start the context
+        context.start();
+        
+        // Test: Send a message
+        ProducerTemplate template = context.createProducerTemplate();
+        template.sendBody("direct:sendMessage", "Hello from the migrated Mule flow!");
+
+        // Keep running to allow the consumer to poll
+        Thread.sleep(10000);
+        context.stop();
+    }
+}

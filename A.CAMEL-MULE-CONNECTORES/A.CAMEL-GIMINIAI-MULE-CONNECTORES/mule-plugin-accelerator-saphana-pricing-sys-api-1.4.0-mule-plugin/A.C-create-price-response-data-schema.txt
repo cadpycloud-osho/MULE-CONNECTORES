@@ -1,0 +1,76 @@
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.component.jackson.JacksonDataFormat;
+import java.util.List;
+
+/**
+ * Apache Camel Route and Supporting POJOs for BasicResponse Schema
+ */
+public class BasicResponseRoute extends RouteBuilder {
+
+    @Override
+    public void configure() throws Exception {
+        
+        // Define Jackson Data Format for the BasicResponse object
+        JacksonDataFormat responseFormat = new JacksonDataFormat(BasicResponse.class);
+
+        // Main Route logic
+        from("direct:processResponse")
+            .unmarshal(responseFormat)
+            .log("Received response with status: ${body.responseStatus}")
+            .choice()
+                .when(simple("${body.responseStatus} == 'ERROR'"))
+                    .log("Error detected. Processing result messages...")
+                    .split(simple("${body.resultMessages}"))
+                        .log("Error Code: ${body.code} - Message: ${body.message}")
+                    .end()
+                .otherwise()
+                    .log("Response processed successfully.")
+            .end();
+    }
+
+    // --- DATA MODELS (POJOs) BASED ON JSON SCHEMA ---
+
+    public static class BasicResponse {
+        private ResponseStatus responseStatus;
+        private List<ResultMessage> resultMessages;
+
+        public ResponseStatus getResponseStatus() { return responseStatus; }
+        public void setResponseStatus(ResponseStatus responseStatus) { this.responseStatus = responseStatus; }
+        public List<ResultMessage> getResultMessages() { return resultMessages; }
+        public void setResultMessages(List<ResultMessage> resultMessages) { this.resultMessages = resultMessages; }
+    }
+
+    public enum ResponseStatus {
+        SUCCESS, WARNING, ERROR
+    }
+
+    public static class ResultMessage {
+        private Severity severity;
+        private String code;
+        private String message;
+        private List<ResultParameter> parameters;
+
+        public Severity getSeverity() { return severity; }
+        public void setSeverity(Severity severity) { this.severity = severity; }
+        public String getCode() { return code; }
+        public void setCode(String code) { this.code = code; }
+        public String getMessage() { return message; }
+        public void setMessage(String message) { this.message = message; }
+        public List<ResultParameter> getParameters() { return parameters; }
+        public void setParameters(List<ResultParameter> parameters) { this.parameters = parameters; }
+    }
+
+    public enum Severity {
+        INFO, WARNING, ERROR
+    }
+
+    public static class ResultParameter {
+        private String paramName;
+        private String paramValue;
+
+        public String getParamName() { return paramName; }
+        public void setParamName(String paramName) { this.paramName = paramName; }
+        public String getParamValue() { return paramValue; }
+        public void setParamValue(String paramValue) { this.paramValue = paramValue; }
+    }
+}

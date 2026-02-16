@@ -1,0 +1,74 @@
+package com.example.send;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import lombok.Data;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+import java.util.Map;
+
+@SpringBootApplication
+@Validated
+public class SendRequestApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(SendRequestApplication.class, args);
+    }
+
+    // ================= CONTROLLER =================
+
+    @RestController
+    @RequestMapping("/api/send-request")
+    public static class SendRequestController {
+
+        @PostMapping
+        public ResponseEntity<SendRequest> send(
+                @Valid @RequestBody SendRequest request) {
+            return ResponseEntity.ok(request);
+        }
+
+        @GetMapping("/test")
+        public String test() {
+            return "Send Request Application Running";
+        }
+    }
+
+    // ================= ROOT MODEL =================
+
+    @Data
+    public static class SendRequest {
+
+        @NotBlank
+        private String requestId;
+
+        @NotBlank
+        private String errorcode;
+
+        @NotNull
+        private List<Object> responses;
+
+        private String definitionKey;
+
+        @Valid
+        private List<Recipient> recipients;
+
+        private Map<String, Object> attributes;
+    }
+
+    // ================= RECIPIENT =================
+
+    @Data
+    public static class Recipient {
+
+        private String contactKey;
+        private String to;
+        private String messageKey;
+        private Map<String, Object> attributes;
+    }
+}

@@ -1,0 +1,72 @@
+import org.apache.camel.CamelContext;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.impl.DefaultCamelContext;
+import org.apache.camel.model.dataformat.JsonLibrary;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import java.io.Serializable;
+
+/**
+ * Single-file implementation of the ProductAvailability Schema.
+ * Includes Camel Route for inventory updates and all supporting Data Models.
+ */
+public class ProductAvailabilityApp {
+
+    public static void main(String[] args) throws Exception {
+        CamelContext context = new DefaultCamelContext();
+
+        context.addRoutes(new RouteBuilder() {
+            @Override
+            public void configure() throws Exception {
+                // Route to unmarshal and process inventory updates
+                from("direct:processAvailability")
+                    .unmarshal().json(JsonLibrary.Jackson, ProductAvailability.class)
+                    // Logic: Ignore soft-deleted records
+                    .filter(simple("${body.auditInfo.isDeleted} == false"))
+                    .log("Stock Update: ${body.productName} (ID: ${body.productId})")
+                    .log("Location: ${body.locationName} [${body.locationType}]")
+                    .log("Quantity in Stock: ${body.quantityInStock}")
+                    .choice()
+                        .when(simple("${body.locationType} == 'WAREHOUSE'"))
+                            .to("direct:syncWarehouseInventory")
+                        .when(simple("${body.locationType} == 'STORE'"))
+                            .to("direct:syncStoreInventory")
+                        .otherwise()
+                            .log("Partner inventory notification received.")
+                    .end();
+            }
+        });
+
+        context.start();
+        Thread.sleep(2000);
+        context.stop();
+    }
+
+    // --- DATA MODELS ---
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class ProductAvailability implements Serializable {
+        public String id; // Linked to default definition (String or Null)
+        public String productId;
+        public String productName;
+        public String externalId;
+        public String variantId;
+        public String locationId;
+        public String locationName;
+        public LocationType locationType;
+        public Integer quantityInStock; // Linked to default_1 (Integer or Null)
+        public AuditInfo auditInfo;
+    }
+
+    public enum LocationType {
+        STORE, WAREHOUSE, PARTNER
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class AuditInfo implements Serializable {
+        public String createdDate;
+        public String createdBy;
+        public String updatedDate;
+        public String updatedBy;
+        public Boolean isDeleted;
+    }
+}

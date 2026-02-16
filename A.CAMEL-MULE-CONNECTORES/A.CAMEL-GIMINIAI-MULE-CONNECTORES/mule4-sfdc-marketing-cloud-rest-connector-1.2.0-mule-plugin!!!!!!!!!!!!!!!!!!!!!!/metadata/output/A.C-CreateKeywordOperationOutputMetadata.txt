@@ -1,0 +1,57 @@
+package com.example.channel;
+
+import lombok.Data;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.stereotype.Component;
+
+@SpringBootApplication
+public class KeywordCamelApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(KeywordCamelApplication.class, args);
+    }
+
+    @Component
+    public class KeywordRoute extends RouteBuilder {
+
+        @Override
+        public void configure() throws Exception {
+
+            // Configure Camel REST DSL
+            restConfiguration()
+                .component("servlet")
+                .bindingMode(RestBindingMode.json)
+                .apiContextPath("/api-doc");
+
+            // Define the REST API for Keyword actions
+            rest("/api/keyword")
+                .post()
+                    .type(KeywordRequest.class)
+                    .outType(KeywordRequest.class)
+                    .to("direct:processKeyword")
+                
+                .get("/test")
+                    .outType(String.class)
+                    .to("direct:testEndpoint");
+
+            // Processing Route
+            from("direct:processKeyword")
+                .log("Processing Keyword ID: ${body.keywordId}")
+                // Logic to handle additional properties if needed
+                .setBody(body());
+
+            from("direct:testEndpoint")
+                .transform().constant("Keyword Camel Service is Active");
+        }
+    }
+
+    // ================= MODELS (Mapped from JSON Schema) =================
+
+    @Data
+    public static class KeywordRequest {
+        private String keywordId;
+    }
+}

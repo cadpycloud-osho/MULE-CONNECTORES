@@ -1,0 +1,109 @@
+import com.fasterxml.jackson.annotation.JsonFormat;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Service;
+import org.springframework.web.bind.annotation.*;
+
+import java.time.OffsetDateTime;
+import java.util.Map;
+
+/* * 1. THE MODELS (Converted from your JSON Schema)
+ */
+
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+class ProductAvailability {
+    private String id;
+
+    @NotNull
+    private String productId;
+    
+    private String productName;
+    private String externalId;
+    private String variantId;
+    private String locationId;
+    private String locationName;
+    private LocationType locationType;
+    private Integer quantityInStock;
+
+    @Valid
+    private AuditInfo auditInfo;
+}
+
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+class AuditInfo {
+    @NotNull
+    private Boolean isDeleted;
+    @NotNull
+    private String createdBy;
+    @NotNull
+    private String updatedBy;
+    
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd'T'HH:mm:ss.SSSXXX")
+    private OffsetDateTime updatedDate;
+    
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd'T'HH:mm:ss.SSSXXX")
+    private OffsetDateTime createdDate;
+}
+
+enum LocationType {
+    STORE, WAREHOUSE, PARTNER
+}
+
+/* * 2. THE SERVICE (Logic previously in module-accelerator-product-availability-system-api.xml)
+ */
+
+@Service
+class AvailabilityService {
+    public ProductAvailability getAvailability(String productId) {
+        // Mock logic: In a real app, this would call a Database or Downstream System
+        return new ProductAvailability(
+            "123", productId, "Sample Product", "EXT-99", "VAR-01", 
+            "LOC-5", "Main Warehouse", LocationType.WAREHOUSE, 150,
+            new AuditInfo(false, "system", "admin", OffsetDateTime.now(), OffsetDateTime.now())
+        );
+    }
+}
+
+/* * 3. THE CONTROLLER (The API Interface)
+ */
+
+@RestController
+@RequestMapping("/api/v1/product-availability")
+class AvailabilityController {
+
+    private final AvailabilityService service;
+
+    public AvailabilityController(AvailabilityService service) {
+        this.service = service;
+    }
+
+    @GetMapping("/{productId}")
+    public ResponseEntity<ProductAvailability> getProductAvailability(@PathVariable String productId) {
+        return ResponseEntity.ok(service.getAvailability(productId));
+    }
+
+    @PostMapping
+    public ResponseEntity<String> updateAvailability(@Valid @RequestBody ProductAvailability body) {
+        return ResponseEntity.ok("Product " + body.getProductId() + " updated successfully.");
+    }
+}
+
+/* * 4. THE MAIN APPLICATION (The System API Bootstrap)
+ */
+
+@SpringBootApplication
+public class AcceleratorProductAvailabilityApplication {
+    public static void main(String[] args) {
+        SpringApplication.run(AcceleratorProductAvailabilityApplication.class, args);
+    }
+}

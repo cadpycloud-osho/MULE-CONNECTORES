@@ -1,0 +1,63 @@
+package com.example.channel;
+
+import lombok.Data;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.stereotype.Component;
+
+import java.util.List;
+
+@SpringBootApplication
+public class BatchAckCamelApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(BatchAckCamelApplication.class, args);
+    }
+
+    @Component
+    public class BatchAckRoute extends RouteBuilder {
+
+        @Override
+        public void configure() throws Exception {
+
+            // Configure Camel REST DSL
+            restConfiguration()
+                .component("servlet")
+                .bindingMode(RestBindingMode.json)
+                .apiContextPath("/api-doc");
+
+            // Define the REST API for Batch Acknowledgments
+            rest("/api/batch-ack")
+                .post()
+                    .type(BatchEnvelope.class)
+                    .outType(BatchEnvelope.class)
+                    .to("direct:processBatchAck");
+
+            // Processing Route Logic
+            from("direct:processBatchAck")
+                .log("Batch Received - Request ID: ${body.requestId} | Error Code: ${body.errorcode}")
+                // Using Splitter EIP to handle each messageKey individually
+                .split(simple("${body.responses}"))
+                    .log("Individual Message Key: ${body.messageKey}")
+                    // Logic for each specific message (e.g., status update in DB)
+                .end()
+                .setBody(body());
+        }
+    }
+
+    // ================= MODELS (Mapped from JSON Schema Definitions) =================
+
+    @Data
+    public static class BatchEnvelope {
+        private String requestId;
+        private Double errorcode; // Number in schema maps to Double or BigDecimal
+        private List<MessageAck> responses;
+    }
+
+    @Data
+    public static class MessageAck {
+        private String messageKey;
+    }
+}

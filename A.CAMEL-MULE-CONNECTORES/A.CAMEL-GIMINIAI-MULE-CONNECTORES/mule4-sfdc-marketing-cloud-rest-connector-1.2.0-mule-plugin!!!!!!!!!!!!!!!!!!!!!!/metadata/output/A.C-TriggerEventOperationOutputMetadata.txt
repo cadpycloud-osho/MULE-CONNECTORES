@@ -1,0 +1,50 @@
+package com.example.channel;
+
+import lombok.Data;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.stereotype.Component;
+
+@SpringBootApplication
+public class EventInstanceApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(EventInstanceApplication.class, args);
+    }
+
+    @Component
+    public class EventInstanceRoute extends RouteBuilder {
+
+        @Override
+        public void configure() throws Exception {
+
+            // REST Configuration
+            restConfiguration()
+                .component("servlet")
+                .bindingMode(RestBindingMode.json)
+                .apiContextPath("/api-doc");
+
+            // Define REST endpoint for Event Instances
+            rest("/api/event-instance")
+                .post()
+                    .type(EventInstanceRequest.class)
+                    .outType(EventInstanceRequest.class)
+                    .to("direct:processEventInstance");
+
+            // Processing Route
+            from("direct:processEventInstance")
+                .log("Processing Event Instance ID: ${body.eventInstanceId}")
+                // Logic to track or audit this specific execution ID
+                .setBody(body());
+        }
+    }
+
+    // ================= MODELS (Mapped from JSON Schema) =================
+
+    @Data
+    public static class EventInstanceRequest {
+        private String eventInstanceId;
+    }
+}

@@ -1,0 +1,87 @@
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.dataformat.JsonLibrary;
+import java.util.List;
+
+/**
+ * 1. THE DATA MODELS (POJOs)
+ * Maps to BasicResponse, ResultMessage, and ResultParameter definitions.
+ */
+
+enum ResponseStatus { SUCCESS, WARNING, ERROR }
+enum Severity { INFO, WARNING, ERROR }
+
+class BasicResponse {
+    private ResponseStatus responseStatus;
+    private List<ResultMessage> resultMessages;
+
+    // Getters and Setters
+    public ResponseStatus getResponseStatus() { return responseStatus; }
+    public void setResponseStatus(ResponseStatus responseStatus) { this.responseStatus = responseStatus; }
+    public List<ResultMessage> getResultMessages() { return resultMessages; }
+    public void setResultMessages(List<ResultMessage> resultMessages) { this.resultMessages = resultMessages; }
+}
+
+class ResultMessage {
+    private Severity severity;
+    private String code;
+    private String message;
+    private List<ResultParameter> parameters;
+
+    // Getters and Setters
+    public Severity getSeverity() { return severity; }
+    public void setSeverity(Severity severity) { this.severity = severity; }
+    public String getCode() { return code; }
+    public void setCode(String code) { this.code = code; }
+    public String getMessage() { return message; }
+    public void setMessage(String message) { this.message = message; }
+    public List<ResultParameter> getParameters() { return parameters; }
+    public void setParameters(List<ResultParameter> parameters) { this.parameters = parameters; }
+}
+
+class ResultParameter {
+    private String paramName;
+    private String paramValue;
+
+    // Getters and Setters
+    public String getParamName() { return paramName; }
+    public void setParamName(String paramName) { this.paramName = paramName; }
+    public String getParamValue() { return paramValue; }
+    public void setParamValue(String paramValue) { this.paramValue = paramValue; }
+}
+
+/**
+ * 2. THE CAMEL ROUTE
+ */
+public class ApiResponseRoute extends RouteBuilder {
+
+    @Override
+    public void configure() throws Exception {
+        
+        // Route to consume and parse the response
+        from("direct:handleApiResponse")
+            .routeId("api-response-handler")
+            .unmarshal().json(JsonLibrary.Jackson, BasicResponse.class)
+            .log("Response Status: ${body.responseStatus}")
+            .choice()
+                .when(simple("${body.responseStatus} == 'ERROR'"))
+                    .log("Error detected. Number of messages: ${body.resultMessages.size}")
+                    .to("direct:processErrors")
+                .otherwise()
+                    .log("API Call Successful")
+            .end();
+
+        // Route to generate a SUCCESS response (Marshal to JSON)
+        from("direct:createSuccessResponse")
+            .process(exchange -> {
+                BasicResponse response = new BasicResponse();
+                response.setResponseStatus(ResponseStatus.SUCCESS);
+                exchange.getIn().setBody(response);
+            })
+            .marshal().json(JsonLibrary.Jackson)
+            .log("Generated JSON: ${body}");
+            
+        from("direct:processErrors")
+            .split(simple("${body.resultMessages}"))
+                .log("Error Code: ${body.code} - ${body.message}");
+    }
+}

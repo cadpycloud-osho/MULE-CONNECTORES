@@ -1,0 +1,112 @@
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import lombok.AllArgsConstructor;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Spring Boot POJO representing the Asset/Content Schema.
+ * Includes nested static classes for deep object structures.
+ */
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+public class AssetDefinitionDTO {
+
+    private Integer id;
+    private String customerKey;
+    private String objectID;
+    private String contentType;
+    private AssetType assetType;
+    private String name;
+    private UserInfo owner;
+    private String createdDate;
+    private UserInfo createdBy;
+    private String modifiedDate;
+    private UserInfo modifiedBy;
+    private Integer enterpriseId;
+    private Integer memberId;
+    private Status status;
+    private Thumbnail thumbnail;
+    private Category category;
+    private Views views;
+    private List<String> availableViews;
+    private DataContainer data;
+    private LegacyData legacyData;
+    private Integer modelVersion;
+
+    @Data
+    public static class AssetType {
+        private Integer id;
+        private String name;
+        private String displayName;
+    }
+
+    @Data
+    public static class UserInfo {
+        private Integer id;
+        private String email;
+        private String name;
+        private String userid;
+    }
+
+    @Data
+    public static class Status {
+        private Integer id;
+        private String name;
+    }
+
+    @Data
+    public static class Thumbnail {
+        private String thumbnailUrl;
+    }
+
+    @Data
+    public static class Category {
+        private Integer id;
+        private String name;
+        private Integer parentId;
+    }
+
+    @Data
+    public static class Views {
+        private ViewDetail html;
+        private ViewDetail text;
+        private ViewDetail subjectline;
+        private ViewDetail preheader;
+    }
+
+    @Data
+    public static class ViewDetail {
+        private Map<String, Object> thumbnail;
+        private String content;
+        private Integer modelVersion;
+    }
+
+    @Data
+    public static class DataContainer {
+        private EmailData email;
+        private ViewDetail text;
+        private ViewDetail subjectline;
+        private ViewDetail preheader;
+    }
+
+    @Data
+    public static class EmailData {
+        private Options options;
+        private LegacyData legacy;
+    }
+
+    @Data
+    public static class Options {
+        private String characterEncoding;
+    }
+
+    @Data
+    public static class LegacyData {
+        private Integer legacyId;
+        private String legacyKey;
+        private String legacyType;
+        private Integer legacyCategoryId;
+    }
+}

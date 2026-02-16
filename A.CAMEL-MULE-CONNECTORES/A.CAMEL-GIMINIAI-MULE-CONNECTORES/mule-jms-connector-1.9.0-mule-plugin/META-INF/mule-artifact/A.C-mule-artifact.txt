@@ -1,0 +1,67 @@
+import org.apache.activemq.ActiveMQConnectionFactory;
+import org.apache.camel.CamelContext;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.component.jms.JmsComponent;
+import org.apache.camel.impl.DefaultCamelContext;
+
+import javax.jms.ConnectionFactory;
+
+/**
+ * Converted from Mule JMS Connector Descriptor (v1.9.0)
+ * Logic Mapping:
+ * 1. JmsConnector -> Camel JMS Component (jms:queue or jms:topic)
+ * 2. api.connection.factory.activemq -> ActiveMQConnectionFactory
+ * 3. api.ack -> acknowledgementModeName parameter
+ * 4. api.connection.caching -> CachingConnectionFactory (Spring/Camel)
+ * 5. api.destination -> URI destinationName
+ */
+public class JmsConnectorRoute {
+
+    public static void main(String[] args) throws Exception {
+        CamelContext context = new DefaultCamelContext();
+
+        // 1. Connection Factory Setup (Equivalent to Mule JMS Config)
+        // Matches org.mule.extensions.jms.api.connection.factory.activemq
+        ActiveMQConnectionFactory connectionFactory = new ActiveMQConnectionFactory();
+        connectionFactory.setBrokerURL("tcp://localhost:61616");
+        connectionFactory.setUserName("admin");
+        connectionFactory.setPassword("secret");
+
+        // 2. Component Configuration (Equivalent to org.mule.extensions.jms.api.config)
+        JmsComponent jms = new JmsComponent();
+        jms.setConnectionFactory(connectionFactory);
+        
+        // Handling Acknowledgement (org.mule.extensions.jms.api.ack)
+        jms.setAcknowledgementModeName("CLIENT_ACKNOWLEDGE");
+        
+        // Cache Level (org.mule.extensions.jms.api.connection.caching)
+        jms.setCacheLevelName("CACHE_CONSUMER");
+
+        context.addComponent("jms", jms);
+
+        context.addRoutes(new RouteBuilder() {
+            @Override
+            public void configure() {
+                
+                // 3. JMS LISTENER (Equivalent to Mule "On New Message")
+                // Destination logic matches org.mule.extensions.jms.api.destination
+                from("jms:queue:orders.inbound?concurrentConsumers=5")
+                    .routeId("jms-consumer-route")
+                    .log("Received JMS Message: ${body}")
+                    .to("direct:processOrder");
+
+                // 4. JMS PUBLISH (Equivalent to Mule "JMS: Publish")
+                from("direct:processOrder")
+                    .routeId("jms-producer-route")
+                    // Message logic matches org.mule.extensions.jms.api.message
+                    .setHeader("JMSCorrelationID", simple("${id}"))
+                    .setBody(simple("Processed Order: ${body}"))
+                    .to("jms:topic:orders.updates?deliveryPersistent=true");
+            }
+        });
+
+        context.start();
+        // Run indefinitely
+        Thread.sleep(Long.MAX_VALUE);
+    }
+}

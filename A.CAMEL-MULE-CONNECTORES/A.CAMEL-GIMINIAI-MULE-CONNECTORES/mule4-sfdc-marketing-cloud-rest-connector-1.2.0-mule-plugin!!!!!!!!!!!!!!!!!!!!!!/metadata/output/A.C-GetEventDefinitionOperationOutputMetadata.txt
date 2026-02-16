@@ -1,0 +1,124 @@
+package com.example.channel;
+
+import lombok.Data;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.stereotype.Component;
+
+import java.util.List;
+
+@SpringBootApplication
+public class EventDefinitionApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(EventDefinitionApplication.class, args);
+    }
+
+    @Component
+    public class EventDefinitionRoute extends RouteBuilder {
+
+        @Override
+        public void configure() throws Exception {
+
+            // Configure Camel REST DSL
+            restConfiguration()
+                .component("servlet")
+                .bindingMode(RestBindingMode.json)
+                .apiContextPath("/api-doc");
+
+            // Define the REST API
+            rest("/api/event-definition")
+                .post()
+                    .type(EventDefinitionRequest.class)
+                    .outType(EventDefinitionRequest.class)
+                    .to("direct:processEventDefinition")
+                
+                .get("/test")
+                    .outType(String.class)
+                    .to("direct:testEndpoint");
+
+            // Processing Route
+            from("direct:processEventDefinition")
+                .log("Processing Event Definition: ${body.name} (ID: ${body.id})")
+                .log("Data Extension: ${body.dataExtensionName}")
+                .log("Schedule State: ${body.metaData.scheduleState}")
+                .choice()
+                    .when(simple("${body.schema.fields.size} > 0"))
+                        .log("First Schema Field: ${body.schema.fields[0].name}")
+                .end()
+                .setBody(body());
+
+            from("direct:testEndpoint")
+                .transform().constant("Event Definition Camel Service is Active");
+        }
+    }
+
+    // ================= MODELS (Mapped from JSON Schema) =================
+
+    @Data
+    public static class EventDefinitionRequest {
+        private String id;
+        private String type;
+        private String name;
+        private String description;
+        private String createdDate;
+        private Integer createdBy;
+        private String modifiedDate;
+        private Integer modifiedBy;
+        private String mode;
+        private String eventDefinitionKey;
+        private String dataExtensionId;
+        private String dataExtensionName;
+        private EventSchema schema;
+        private String sourceApplicationExtensionId;
+        private String filterDefinitionId;
+        private String filterDefinitionTemplate;
+        private String iconUrl;
+        private Arguments arguments;
+        private MetaData metaData;
+        private Integer interactionCount;
+        private Boolean isVisibleInPicker;
+        private Boolean isPlatformObject;
+        private String category;
+        private Integer publishedInteractionCount;
+        private String automationId;
+        private Boolean disableDEDataLogging;
+    }
+
+    @Data
+    public static class EventSchema {
+        private String id;
+        private String name;
+        private List<SchemaField> fields;
+        private String sendableCustomObjectField;
+        private String sendableSubscriberField;
+        private Boolean isPlatformObject;
+    }
+
+    @Data
+    public static class SchemaField {
+        private String name;
+        private String dataType;
+        private String maxLength;
+        private Boolean isNullable;
+        private String defaultValue;
+        private Boolean isPrimaryKey;
+        private Boolean isDevicePreference;
+    }
+
+    @Data
+    public static class Arguments {
+        private Integer serializedObjectType;
+        private String eventDefinitionId;
+        private String eventDefinitionKey;
+        private String dataExtensionId;
+        private String criteria;
+    }
+
+    @Data
+    public static class MetaData {
+        private String scheduleState; // Required
+    }
+}

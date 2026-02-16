@@ -1,0 +1,142 @@
+package com.example.billing;
+
+import org.apache.camel.Exchange;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.stereotype.Component;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.List;
+
+@SpringBootApplication
+public class BillingApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(BillingApplication.class, args);
+    }
+
+    // ================= MODEL =================
+
+    public static class BillingDocument {
+
+        private String billingId;
+        private String customerId;
+        private BigDecimal netValue;
+        private BigDecimal taxValue;
+        private BigDecimal grossValue;
+        private List<String> billingDocumentItems;
+
+        public BillingDocument() {}
+
+        public String getBillingId() { return billingId; }
+        public void setBillingId(String billingId) { this.billingId = billingId; }
+
+        public String getCustomerId() { return customerId; }
+        public void setCustomerId(String customerId) { this.customerId = customerId; }
+
+        public BigDecimal getNetValue() { return netValue; }
+        public void setNetValue(BigDecimal netValue) { this.netValue = netValue; }
+
+        public BigDecimal getTaxValue() { return taxValue; }
+        public void setTaxValue(BigDecimal taxValue) { this.taxValue = taxValue; }
+
+        public BigDecimal getGrossValue() { return grossValue; }
+        public void setGrossValue(BigDecimal grossValue) { this.grossValue = grossValue; }
+
+        public List<String> getBillingDocumentItems() { return billingDocumentItems; }
+        public void setBillingDocumentItems(List<String> billingDocumentItems) {
+            this.billingDocumentItems = billingDocumentItems;
+        }
+    }
+
+    // ================= ROUTE =================
+
+    @Component
+    public static class BillingRoute extends RouteBuilder {
+
+        @Override
+        public void configure() {
+
+            restConfiguration()
+                    .component("servlet")
+                    .bindingMode(RestBindingMode.json);
+
+            // Global error handler
+            onException(Exception.class)
+                    .handled(true)
+                    .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(400))
+                    .setBody(simple("{\"error\": \"${exception.message}\"}"));
+
+            rest("/billing")
+                .post()
+                .type(BillingDocument.class)
+                .outType(BillingDocument.class)
+                .to("direct:processBilling");
+
+            from("direct:processBilling")
+                .process(exchange -> {
+
+                    BillingDocument doc =
+                            exchange.getIn().getBody(BillingDocument.class);
+
+                    // Validation
+                    if (doc.getNetValue() != null &&
+                            doc.getNetValue().compareTo(BigDecimal.ZERO) < 0) {
+                        throw new IllegalArgumentException("netValue must be >= 0");
+                    }
+
+                    if (doc.getTaxValue() != null &&
+                            doc.getTaxValue().compareTo(BigDecimal.ZERO) < 0) {
+                        throw new IllegalArgumentException("taxValue must be >= 0");
+                    }
+
+                    // Round to 2 decimals
+                    if (doc.getNetValue() != null) {
+                        doc.setNetValue(doc.getNetValue()
+                                .setScale(2, RoundingMode.HALF_UP));
+                    }
+
+                    if (doc.getTaxValue() != null) {
+                        doc.setTaxValue(doc.getTaxValue()
+                                .setScale(2, RoundingMode.HALF_UP));
+                    }
+
+                    // Auto calculate grossValue if missing
+                    if (doc.getGrossValue() == null &&
+                            doc.getNetValue() != null &&
+                            doc.getTaxValue() != null) {
+
+                        BigDecimal gross =
+                                doc.getNetValue().add(doc.getTaxValue());
+
+                        doc.setGrossValue(
+                                gross.setScale(2, RoundingMode.HALF_UP));
+                    }
+
+                    exchange.getMessage().setBody(doc);
+                });
+        }
+    }
+}
+
+
+
+Required Dependencies (pom.xml):
+
+<dependency>
+    <groupId>org.apache.camel.springboot</groupId>
+    <artifactId>camel-spring-boot-starter</artifactId>
+</dependency>
+
+<dependency>
+    <groupId>org.apache.camel.springboot</groupId>
+    <artifactId>camel-servlet-starter</artifactId>
+</dependency>
+
+<dependency>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-web</artifactId>
+</dependency>

@@ -1,0 +1,69 @@
+import org.apache.camel.CamelContext;
+import org.apache.camel.ProducerTemplate;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.impl.DefaultCamelContext;
+import org.apache.camel.component.aws2.ec2.AWS2EC2Constants;
+import software.amazon.awssdk.services.ec2.model.InstanceType;
+
+/**
+ * Pure Apache Camel implementation of the Amazon EC2 Mule Connector (v3.0.0).
+ * This replaces the Mule metadata descriptor with a functional Java DSL route.
+ */
+public class AmazonEC2CamelMigration {
+
+    public static void main(String[] args) throws Exception {
+        // 1. Initialize Camel Context (The Runtime)
+        CamelContext context = new DefaultCamelContext();
+
+        // 2. Define the Route (Equivalent to a Mule Flow)
+        context.addRoutes(new RouteBuilder() {
+            @Override
+            public void configure() throws Exception {
+                
+                // Connection Configuration (Mule Connector Config equivalent)
+                String accessKey = "YOUR_ACCESS_KEY";
+                String secretKey = "YOUR_SECRET_KEY";
+                String region = "us-east-1";
+
+                // The Camel AWS2-EC2 Endpoint URI
+                // The 'label' in the URI is a logical name for the producer
+                String ec2Endpoint = String.format(
+                    "aws2-ec2://mule-migrated-client?accessKey=%s&secretKey=%s&region=%s",
+                    accessKey, secretKey, region
+                );
+
+                from("direct:manageEC2")
+                    .routeId("mule-ec2-migration-route")
+                    .log("Initiating Amazon EC2 operation via Camel...")
+
+                    // Define the Operation (e.g., Run an Instance)
+                    // In Mule, you'd select the 'Run Instances' operation.
+                    // In Camel, we set the operation header.
+                    .setHeader(AWS2EC2Constants.OPERATION, constant("createAndRunInstances"))
+                    .process(exchange -> {
+                        // Setting parameters equivalent to Mule's 'exportedPackages' models
+                        exchange.getIn().setHeader(AWS2EC2Constants.IMAGE_ID, "ami-0abcdef1234567890");
+                        exchange.getIn().setHeader(AWS2EC2Constants.INSTANCE_TYPE, InstanceType.T2_MICRO);
+                        exchange.getIn().setHeader(AWS2EC2Constants.INSTANCES_MIN_COUNT, 1);
+                        exchange.getIn().setHeader(AWS2EC2Constants.INSTANCES_MAX_COUNT, 1);
+                    })
+
+                    // The actual call to AWS (Equivalent to the Mule Processor)
+                    .to(ec2Endpoint)
+
+                    .log("EC2 Operation completed. Instance ID: ${body.instances[0].instanceId}");
+            }
+        });
+
+        // 3. Start and Execute
+        context.start();
+
+        // Trigger the route
+        ProducerTemplate template = context.createProducerTemplate();
+        template.sendBody("direct:manageEC2", null);
+
+        // Allow time for processing before shutdown
+        Thread.sleep(5000);
+        context.stop();
+    }
+}

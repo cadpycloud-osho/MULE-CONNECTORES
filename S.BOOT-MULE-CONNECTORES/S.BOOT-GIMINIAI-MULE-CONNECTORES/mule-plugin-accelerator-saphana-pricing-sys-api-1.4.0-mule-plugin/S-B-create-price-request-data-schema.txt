@@ -1,0 +1,78 @@
+import com.fasterxml.jackson.annotation.*;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import lombok.AllArgsConstructor;
+import java.util.List;
+import java.time.LocalDateTime;
+
+/**
+ * Root class representing the array of PriceBookEntry items
+ */
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+class PriceBookEntryResponse {
+    private List<PriceBookEntry> priceBookEntries;
+}
+
+/**
+ * Detailed PriceBookEntry model based on definitions
+ */
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+@JsonInclude(JsonInclude.Include.NON_NULL)
+@JsonIgnoreProperties(ignoreUnknown = true)
+class PriceBookEntry {
+    private String id; // Required
+    private Integer minRequiredQuantity;
+    private Integer unitListPrice;
+    private List<String> product;
+    private Integer minRequiredOrderValue;
+    private Boolean isActive;
+    private Integer maxRequiredOrderValue;
+    private Boolean useStandardPrice;
+    private Integer servicePeriodCount;
+    private AuditInfo auditInfo;
+}
+
+/**
+ * Audit metadata for tracking entity lifecycle
+ */
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+class AuditInfo {
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'")
+    private LocalDateTime createdDate; // Required
+    
+    private String createdBy; // Required
+    
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'")
+    private LocalDateTime updatedDate; // Required
+    
+    private String updatedBy; // Required
+    
+    private Boolean isDeleted; // Required
+}
+
+/**
+ * Example REST Controller to handle Price Book Entry data
+ */
+@org.springframework.web.bind.annotation.RestController
+@org.springframework.web.bind.annotation.RequestMapping("/api/price-book-entries")
+class PriceBookEntryController {
+
+    @org.springframework.web.bind.annotation.GetMapping
+    public org.springframework.http.ResponseEntity<List<PriceBookEntry>> getAllEntries() {
+        // Business logic to fetch price book entries
+        return org.springframework.http.ResponseEntity.ok(java.util.Collections.emptyList());
+    }
+
+    @org.springframework.web.bind.annotation.PostMapping
+    public org.springframework.http.ResponseEntity<PriceBookEntry> createEntry(
+            @org.springframework.web.bind.annotation.RequestBody PriceBookEntry entry) {
+        // Business logic to save entry
+        return org.springframework.http.ResponseEntity.ok(entry);
+    }
+}

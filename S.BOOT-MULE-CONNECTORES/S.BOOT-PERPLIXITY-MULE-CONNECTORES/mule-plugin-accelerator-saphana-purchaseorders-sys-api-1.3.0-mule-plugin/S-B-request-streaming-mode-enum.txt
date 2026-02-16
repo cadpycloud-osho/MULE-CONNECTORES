@@ -1,0 +1,220 @@
+package com.accelerator.api;
+
+import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Service;
+import org.springframework.web.bind.annotation.*;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.HashMap;
+
+// ================================ CONFIGURATION ================================
+@SpringBootApplication
+public class ProductAvailabilityApplication {
+    public static void main(String[] args) {
+        SpringApplication.run(ProductAvailabilityApplication.class, args);
+    }
+}
+
+// ================================ SCHEMA ENUM ================================
+enum SchemaMode { AUTO, ALWAYS, NEVER }
+
+// ================================ BASIC RESPONSE DTOS ================================
+@Data @Builder @NoArgsConstructor @AllArgsConstructor @JsonInclude(JsonInclude.Include.NON_NULL)
+class BasicResponse {
+    @Builder.Default private ResponseStatus responseStatus = ResponseStatus.SUCCESS;
+    private List<ResultMessage> resultMessages;
+}
+
+enum ResponseStatus { SUCCESS, WARNING, ERROR }
+
+@Data @Builder @NoArgsConstructor @AllArgsConstructor @JsonInclude(JsonInclude.Include.NON_NULL)
+class ResultMessage {
+    private Severity severity;
+    private String code;
+    private String message;
+    private List<ResultParameter> parameters;
+}
+
+enum Severity { INFO, WARNING, ERROR }
+
+@Data @Builder @NoArgsConstructor @AllArgsConstructor @JsonInclude(JsonInclude.Include.NON_NULL)
+class ResultParameter {
+    private String paramName;
+    private String paramValue;
+}
+
+// ================================ PING RESPONSE DTOS ================================
+@Data @Builder @NoArgsConstructor @AllArgsConstructor @JsonInclude(JsonInclude.Include.NON_NULL)
+class PingResponse {
+    private PingStatus status;
+    private String apiName;
+    private String apiVersion;
+    @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'")
+    private LocalDateTime timestamp;
+    private List<PingStatusItem> dependencies;
+}
+
+enum PingStatus { OK, DEGRADED, OFFLINE }
+
+@Data @Builder @NoArgsConstructor @AllArgsConstructor
+class PingStatusItem {
+    private String name;
+    private PingDependencyStatus status;
+}
+
+enum PingDependencyStatus { UP, DOWN, ERROR }
+
+// ================================ PURCHASE ORDER DTOS (ARRAY ROOT) ================================
+@Data @Builder @NoArgsConstructor @AllArgsConstructor @JsonInclude(JsonInclude.Include.NON_NULL)
+class PurchaseOrderExtList {
+    private List<PurchaseOrderExt> schema;
+}
+
+@Data @Builder @NoArgsConstructor @AllArgsConstructor @JsonInclude(JsonInclude.Include.NON_NULL)
+class PurchaseOrderExt {
+    private String id;
+    private SchemaMode schemaMode;
+    private List<Object> orderLineItemsExt;
+    private String currency;
+    private String nativeId;
+    private String companyCode;
+    private String purchaseOrderNumber;
+    private String paymentTerms;
+    @JsonFormat(pattern = "yyyy-MM-dd")
+    private LocalDate purchaseOrderDate;
+    private String supplierId;
+    private String purchasingOrganization;
+    private Boolean exported;
+    private List<Object> orderLineItems;
+    private List<Object> externalIds;
+    private AuditInfo auditInfo;
+}
+
+@Data @Builder @NoArgsConstructor @AllArgsConstructor @JsonInclude(JsonInclude.Include.NON_NULL)
+class AuditInfo {
+    private Boolean isDeleted;
+    private String createdBy;
+    private String updatedBy;
+    @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'")
+    private LocalDateTime updatedDate;
+    @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'")
+    private LocalDateTime createdDate;
+}
+
+@Data @Builder @NoArgsConstructor @AllArgsConstructor @JsonInclude(JsonInclude.Include.NON_NULL)
+class PurchaseOrderItemExt {
+    private String id;
+    private String plant;
+    private String unit;
+    private String currency;
+    private String name;
+    private String code;
+    private BigDecimal unitPrice;
+    private Integer quantity;
+    private AuditInfo auditInfo;
+}
+
+@Data @Builder @NoArgsConstructor @AllArgsConstructor @JsonInclude(JsonInclude.Include.NON_NULL)
+class PurchaseOrderItem {
+    private String id;
+    private String name;
+    private String code;
+    private BigDecimal unitPrice;
+    private Integer quantity;
+    private AuditInfo auditInfo;
+}
+
+@Data @Builder @NoArgsConstructor @AllArgsConstructor @JsonInclude(JsonInclude.Include.NON_NULL)
+class ExternalId {
+    private String id;
+    private String externalId;
+    private List<Object> externalIdType;
+    private ExternalIdStatus status;
+    @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'")
+    private LocalDateTime statusLastChangedDate;
+}
+
+@Data @Builder @NoArgsConstructor @AllArgsConstructor @JsonInclude(JsonInclude.Include.NON_NULL)
+class ExternalIdType {
+    private String id;
+    private String name;
+}
+
+enum ExternalIdStatus { VALID, INVALID }
+
+// ================================ SERVICES ================================
+@Service
+class AvailabilityService {
+    public Map<String, Object> processStockRequest(String productId) {
+        Map<String, Object> response = new HashMap<>();
+        response.put("productId", productId);
+        response.put("system", "Spring Boot");
+        response.put("status", "active");
+        response.put("quantityInStock", 100);
+        return response;
+    }
+}
+
+@Service
+class HealthCheckService {
+    public PingResponse ping() {
+        return PingResponse.builder()
+            .status(PingStatus.OK)
+            .apiName("accelerator-product-availability-system-api")
+            .apiVersion("1.0.0")
+            .timestamp(LocalDateTime.now())
+            .dependencies(Arrays.asList(
+                PingStatusItem.builder().name("Database").status(PingDependencyStatus.UP).build(),
+                PingStatusItem.builder().name("Salesforce").status(PingDependencyStatus.UP).build()
+            ))
+            .build();
+    }
+}
+
+// ================================ CONTROLLERS ================================
+@RestController
+@RequestMapping("/api/availability")
+class ProductAvailabilityController {
+    
+    private final AvailabilityService availabilityService;
+    private final HealthCheckService healthCheckService;
+
+    public ProductAvailabilityController(AvailabilityService availabilityService, 
+                                       HealthCheckService healthCheckService) {
+        this.availabilityService = availabilityService;
+        this.healthCheckService = healthCheckService;
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<Map<String, Object>> checkAvailability(@PathVariable String id) {
+        return ResponseEntity.ok(availabilityService.processStockRequest(id));
+    }
+
+    @GetMapping("/ping")
+    public ResponseEntity<PingResponse> ping() {
+        return ResponseEntity.ok(healthCheckService.ping());
+    }
+
+    @PostMapping("/purchase-orders")
+    public ResponseEntity<PurchaseOrderExt> createPurchaseOrder(@RequestBody PurchaseOrderExt order) {
+        return ResponseEntity.ok(order);
+    }
+
+    @PostMapping("/purchase-orders/batch")
+    public ResponseEntity<PurchaseOrderExtList> processPurchaseOrdersBatch(@RequestBody PurchaseOrderExtList orders) {
+        return ResponseEntity.ok(orders);
+    }
+}

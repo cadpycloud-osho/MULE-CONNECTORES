@@ -1,0 +1,70 @@
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import org.springframework.cache.annotation.CachePut;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.cache.annotation.EnableCaching;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.stereotype.Service;
+import java.io.Serializable;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * 1. Configuration to enable storage capabilities (similar to minMuleVersion/bundleDescriptor)
+ */
+@Configuration
+@EnableCaching
+class ObjectStoreConfig {
+    // Configuration beans for Redis or Hazelcast would go here if not using in-memory
+}
+
+/**
+ * 2. The Extension Model equivalent (The "Connector" logic)
+ * Mapping: org.mule.extension.objectstore.api -> ObjectStoreService
+ */
+@Service
+class ObjectStoreService {
+
+    // Internal storage mimicking the ObjectStore Connector behavior
+    private final Map<String, Serializable> internalStore = new ConcurrentHashMap<>();
+
+    /**
+     * Corresponds to the 'Store' operation in Mule ObjectStore
+     */
+    public void store(String key, Serializable value) {
+        internalStore.put(key, value);
+    }
+
+    /**
+     * Corresponds to the 'Retrieve' operation in Mule ObjectStore
+     */
+    public Serializable retrieve(String key) {
+        return internalStore.get(key);
+    }
+
+    /**
+     * Corresponds to the 'Remove' operation
+     */
+    public void remove(String key) {
+        internalStore.remove(key);
+    }
+
+    public boolean contains(String key) {
+        return internalStore.containsKey(key);
+    }
+}
+
+/**
+ * 3. Metadata Descriptor representation
+ * Represents the attributes: id, type, version
+ */
+@Data
+@AllArgsConstructor
+@NoArgsConstructor
+class ExtensionMetadata {
+    private String id = "java-spring";
+    private String type = "ObjectStoreService";
+    private String version = "1.2.2";
+    private String minSpringBootVersion = "3.x";
+}

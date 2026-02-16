@@ -1,0 +1,191 @@
+package com.example.connector.config;
+
+/**
+ * Spring Boot representation of
+ * Accelerator SAP S/4HANA BillingDocument System API descriptor
+ */
+public class SapS4HanaBillingConnectorConfig {
+
+    private ExtensionModelLoaderDescriptor extensionModelLoaderDescriptor;
+    private String name;
+    private String requiredProduct;
+    private ClassLoaderModelLoaderDescriptor classLoaderModelLoaderDescriptor;
+    private BundleDescriptorLoader bundleDescriptorLoader;
+    private String minMuleVersion;
+
+    public SapS4HanaBillingConnectorConfig() {
+    }
+
+    public SapS4HanaBillingConnectorConfig(
+            ExtensionModelLoaderDescriptor extensionModelLoaderDescriptor,
+            String name,
+            String requiredProduct,
+            ClassLoaderModelLoaderDescriptor classLoaderModelLoaderDescriptor,
+            BundleDescriptorLoader bundleDescriptorLoader,
+            String minMuleVersion) {
+        this.extensionModelLoaderDescriptor = extensionModelLoaderDescriptor;
+        this.name = name;
+        this.requiredProduct = requiredProduct;
+        this.classLoaderModelLoaderDescriptor = classLoaderModelLoaderDescriptor;
+        this.bundleDescriptorLoader = bundleDescriptorLoader;
+        this.minMuleVersion = minMuleVersion;
+    }
+
+    public ExtensionModelLoaderDescriptor getExtensionModelLoaderDescriptor() {
+        return extensionModelLoaderDescriptor;
+    }
+
+    public void setExtensionModelLoaderDescriptor(ExtensionModelLoaderDescriptor extensionModelLoaderDescriptor) {
+        this.extensionModelLoaderDescriptor = extensionModelLoaderDescriptor;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public String getRequiredProduct() {
+        return requiredProduct;
+    }
+
+    public ClassLoaderModelLoaderDescriptor getClassLoaderModelLoaderDescriptor() {
+        return classLoaderModelLoaderDescriptor;
+    }
+
+    public BundleDescriptorLoader getBundleDescriptorLoader() {
+        return bundleDescriptorLoader;
+    }
+
+    public String getMinMuleVersion() {
+        return minMuleVersion;
+    }
+
+    public void setName(String name) {
+        this.name = name;
+    }
+
+    public void setRequiredProduct(String requiredProduct) {
+        this.requiredProduct = requiredProduct;
+    }
+
+    public void setClassLoaderModelLoaderDescriptor(
+            ClassLoaderModelLoaderDescriptor classLoaderModelLoaderDescriptor) {
+        this.classLoaderModelLoaderDescriptor = classLoaderModelLoaderDescriptor;
+    }
+
+    public void setBundleDescriptorLoader(BundleDescriptorLoader bundleDescriptorLoader) {
+        this.bundleDescriptorLoader = bundleDescriptorLoader;
+    }
+
+    public void setMinMuleVersion(String minMuleVersion) {
+        this.minMuleVersion = minMuleVersion;
+    }
+
+    /**
+     * Extension Model Loader Descriptor
+     */
+    public static class ExtensionModelLoaderDescriptor {
+
+        private String id;
+        private Attributes attributes;
+
+        public ExtensionModelLoaderDescriptor() {
+        }
+
+        public ExtensionModelLoaderDescriptor(String id, Attributes attributes) {
+            this.id = id;
+            this.attributes = attributes;
+        }
+
+        public String getId() {
+            return id;
+        }
+
+        public Attributes getAttributes() {
+            return attributes;
+        }
+
+        public void setId(String id) {
+            this.id = id;
+        }
+
+        public void setAttributes(Attributes attributes) {
+            this.attributes = attributes;
+        }
+
+        public static class Attributes {
+
+            private boolean validateXml;
+            private String resourceXml;
+
+            public Attributes() {
+            }
+
+            public Attributes(boolean validateXml, String resourceXml) {
+                this.validateXml = validateXml;
+                this.resourceXml = resourceXml;
+            }
+
+            public boolean isValidateXml() {
+                return validateXml;
+            }
+
+            public void setValidateXml(boolean validateXml) {
+                this.validateXml = validateXml;
+            }
+
+            public String getResourceXml() {
+                return resourceXml;
+            }
+
+            public void setResourceXml(String resourceXml) {
+                this.resourceXml = resourceXml;
+            }
+        }
+    }
+
+    /**
+     * ClassLoader Descriptor
+     */
+    public static class ClassLoaderModelLoaderDescriptor {
+
+        private String id;
+
+        public ClassLoaderModelLoaderDescriptor() {
+        }
+
+        public ClassLoaderModelLoaderDescriptor(String id) {
+            this.id = id;
+        }
+
+        public String getId() {
+            return id;
+        }
+
+        public void setId(String id) {
+            this.id = id;
+        }
+    }
+
+    /**
+     * Bundle Descriptor Loader
+     */
+    public static class BundleDescriptorLoader {
+
+        private String id;
+
+        public BundleDescriptorLoader() {
+        }
+
+        public BundleDescriptorLoader(String id) {
+            this.id = id;
+        }
+
+        public String getId() {
+            return id;
+        }
+
+        public void setId(String id) {
+            this.id = id;
+        }
+    }
+}

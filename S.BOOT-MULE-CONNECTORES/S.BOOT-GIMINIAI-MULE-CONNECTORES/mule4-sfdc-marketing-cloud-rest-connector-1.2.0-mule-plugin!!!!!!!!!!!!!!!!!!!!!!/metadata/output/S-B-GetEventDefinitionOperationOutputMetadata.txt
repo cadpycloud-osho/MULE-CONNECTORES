@@ -1,0 +1,74 @@
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import lombok.AllArgsConstructor;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import java.util.List;
+
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+@JsonIgnoreProperties(ignoreUnknown = true)
+public class EventDefinition {
+
+    private String id;
+    private String type;
+    private String name;
+    private String description;
+    private String createdDate;
+    private Integer createdBy;
+    private String modifiedDate;
+    private Integer modifiedBy;
+    private String mode;
+    private String eventDefinitionKey;
+    private String dataExtensionId;
+    private String dataExtensionName;
+    private Schema schema;
+    private String sourceApplicationExtensionId;
+    private String filterDefinitionId;
+    private String filterDefinitionTemplate;
+    private String iconUrl;
+    private Arguments arguments;
+    private MetaData metaData;
+    private Integer interactionCount;
+    private Boolean isVisibleInPicker;
+    private Boolean isPlatformObject;
+    private String category;
+    private Integer publishedInteractionCount;
+    private String automationId;
+    private Boolean disableDEDataLogging;
+
+    @Data
+    public static class Schema {
+        private String id;
+        private String name;
+        private List<Field> fields;
+        private String sendableCustomObjectField;
+        private String sendableSubscriberField;
+        private Boolean isPlatformObject;
+    }
+
+    @Data
+    public static class Field {
+        private String name;
+        private String dataType;
+        private String maxLength;
+        private Boolean isNullable;
+        private String defaultValue;
+        private Boolean isPrimaryKey;
+        private Boolean isDevicePreference;
+    }
+
+    @Data
+    public static class Arguments {
+        private Integer serializedObjectType;
+        private String eventDefinitionId;
+        private String eventDefinitionKey;
+        private String dataExtensionId;
+        private String criteria;
+    }
+
+    @Data
+    public static class MetaData {
+        private String scheduleState;
+    }
+}

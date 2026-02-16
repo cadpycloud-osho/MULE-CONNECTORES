@@ -1,0 +1,73 @@
+package com.example.deleteddefinition;
+
+import lombok.Data;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.annotation.Bean;
+
+@SpringBootApplication
+public class DeletedDefinitionApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(DeletedDefinitionApplication.class, args);
+    }
+
+    // ================= CAMEL ROUTES =================
+
+    @Bean
+    public RouteBuilder deletedDefinitionRoute() {
+        return new RouteBuilder() {
+            @Override
+            public void configure() {
+
+                restConfiguration()
+                        .component("servlet")
+                        .bindingMode(RestBindingMode.json);
+
+                rest("/api/definition")
+                        .post("/delete-response")
+                            .type(DeleteDefinitionResponse.class)
+                            .outType(DeleteDefinitionResponse.class)
+                            .to("direct:processDeleteResponse")
+
+                        .get("/health")
+                            .to("direct:healthCheck");
+
+                from("direct:processDeleteResponse")
+                        .log("Processing delete response for key: ${body.deletedDefinitionKey}")
+                        .process(exchange -> {
+
+                            DeleteDefinitionResponse request =
+                                    exchange.getIn().getBody(DeleteDefinitionResponse.class);
+
+                            // Required field validation
+                            if (request.getDeletedDefinitionKey() == null ||
+                                request.getMessage() == null ||
+                                request.getRequestId() == null) {
+
+                                throw new IllegalArgumentException(
+                                        "deletedDefinitionKey, message, and requestId are required");
+                            }
+
+                            // Echo response
+                            exchange.getMessage().setBody(request);
+                        });
+
+                from("direct:healthCheck")
+                        .setBody(constant("Delete Definition API Running"));
+            }
+        };
+    }
+
+    // ================= MODEL =================
+
+    @Data
+    public static class DeleteDefinitionResponse {
+
+        private String deletedDefinitionKey; // required
+        private String message;              // required
+        private String requestId;            // required
+    }
+}

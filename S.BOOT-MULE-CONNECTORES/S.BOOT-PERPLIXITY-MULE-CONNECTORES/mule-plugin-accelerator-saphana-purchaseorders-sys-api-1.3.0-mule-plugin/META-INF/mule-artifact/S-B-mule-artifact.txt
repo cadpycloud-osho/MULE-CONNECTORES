@@ -1,0 +1,117 @@
+package com.accelerator.api.dto;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.util.Map;
+
+// ================================ MULE PLUGIN DESCRIPTOR DTO ================================
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+@JsonInclude(JsonInclude.Include.NON_NULL)
+public class MulePluginDescriptor {
+    private ExtensionModelLoaderDescriptor extensionModelLoaderDescriptor;
+    private String name;
+    private String requiredProduct;
+    private ClassLoaderModelLoaderDescriptor classLoaderModelLoaderDescriptor;
+    private BundleDescriptorLoader bundleDescriptorLoader;
+    private String minMuleVersion;
+}
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+@JsonInclude(JsonInclude.Include.NON_NULL)
+public class ExtensionModelLoaderDescriptor {
+    private String id;
+    private Map<String, Object> attributes;
+}
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+@JsonInclude(JsonInclude.Include.NON_NULL)
+public class ClassLoaderModelLoaderDescriptor {
+    private String id;
+    private Map<String, Object> attributes;
+}
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+@JsonInclude(JsonInclude.Include.NON_NULL)
+public class BundleDescriptorLoader {
+    private String id;
+    private Map<String, Object> attributes;
+}
+
+
+
+
+
+ Complete Spring Boot Controller Integration:
+
+package com.accelerator.api;
+
+import com.accelerator.api.dto.MulePluginDescriptor;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/api/mule")
+public class MulePluginController {
+
+    private final ObjectMapper objectMapper;
+
+    public MulePluginController(ObjectMapper objectMapper) {
+        this.objectMapper = objectMapper;
+    }
+
+    @GetMapping("/descriptor")
+    public ResponseEntity<MulePluginDescriptor> getPluginDescriptor() {
+        MulePluginDescriptor descriptor = MulePluginDescriptor.builder()
+            .name("Accelerator Purchase Orders System API")
+            .requiredProduct("MULE")
+            .minMuleVersion("4.1.1")
+            .extensionModelLoaderDescriptor(
+                ExtensionModelLoaderDescriptor.builder()
+                    .id("xml-based")
+                    .attributes(Map.of(
+                        "validate-xml", false,
+                        "resource-xml", "module-accelerator-purchase-orders-system-api.xml"
+                    ))
+                    .build()
+            )
+            .classLoaderModelLoaderDescriptor(
+                ClassLoaderModelLoaderDescriptor.builder()
+                    .id("mule")
+                    .attributes(Map.of())
+                    .build()
+            )
+            .bundleDescriptorLoader(
+                BundleDescriptorLoader.builder()
+                    .id("mule")
+                    .attributes(Map.of())
+                    .build()
+            )
+            .build();
+        
+        return ResponseEntity.ok(descriptor);
+    }
+
+    @PostMapping("/descriptor")
+    public ResponseEntity<MulePluginDescriptor> validateDescriptor(@RequestBody MulePluginDescriptor descriptor) {
+        return ResponseEntity.ok(descriptor);
+    }
+}
+

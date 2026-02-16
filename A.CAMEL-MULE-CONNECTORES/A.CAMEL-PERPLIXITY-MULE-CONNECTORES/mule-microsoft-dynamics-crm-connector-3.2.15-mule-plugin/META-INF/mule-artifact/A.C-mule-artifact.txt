@@ -1,0 +1,208 @@
+import org.apache.camel.Exchange;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.impl.DefaultCamelContext;
+import org.apache.camel.component.jackson.JacksonDataFormat;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
+
+@JsonIgnoreProperties(ignoreUnknown = true)
+public class MuleConnectorMetadata {
+    @JsonProperty("extensionModelLoaderDescriptor")
+    private ExtensionModelLoaderDescriptor extensionModelLoaderDescriptor;
+    
+    @JsonProperty("license")
+    private License license;
+    
+    @JsonProperty("name")
+    private String name;
+    
+    @JsonProperty("requiredProduct")
+    private String requiredProduct;
+    
+    @JsonProperty("classLoaderModelLoaderDescriptor")
+    private ClassLoaderModelLoaderDescriptor classLoaderModelLoaderDescriptor;
+    
+    @JsonProperty("bundleDescriptorLoader")
+    private BundleDescriptorLoader bundleDescriptorLoader;
+    
+    @JsonProperty("minMuleVersion")
+    private String minMuleVersion;
+
+    // Nested POJOs matching the schema
+    public static class ExtensionModelLoaderDescriptor {
+        @JsonProperty("id") private String id;
+        @JsonProperty("attributes") private Attributes attributes;
+        public String getId() { return id; }
+        public void setId(String id) { this.id = id; }
+        public Attributes getAttributes() { return attributes; }
+        public void setAttributes(Attributes attributes) { this.attributes = attributes; }
+    }
+
+    public static class Attributes {
+        @JsonProperty("type") private String type;
+        @JsonProperty("version") private String version;
+        public String getType() { return type; }
+        public void setType(String type) { this.type = type; }
+        public String getVersion() { return version; }
+        public void setVersion(String version) { this.version = version; }
+    }
+
+    public static class License {
+        @JsonProperty("allowsEvaluation") private boolean allowsEvaluation;
+        public boolean isAllowsEvaluation() { return allowsEvaluation; }
+        public void setAllowsEvaluation(boolean allowsEvaluation) { this.allowsEvaluation = allowsEvaluation; }
+    }
+
+    public static class ClassLoaderModelLoaderDescriptor {
+        @JsonProperty("id") private String id;
+        @JsonProperty("attributes") private ClassLoaderAttributes attributes;
+        public String getId() { return id; }
+        public void setId(String id) { this.id = id; }
+        public ClassLoaderAttributes getAttributes() { return attributes; }
+        public void setAttributes(ClassLoaderAttributes attributes) { this.attributes = attributes; }
+    }
+
+    public static class ClassLoaderAttributes {
+        @JsonProperty("privilegedExportedPackages") private String[] privilegedExportedPackages = {};
+        @JsonProperty("privilegedArtifactIds") private String[] privilegedArtifactIds = {};
+        @JsonProperty("exportedPackages") private String[] exportedPackages = {};
+        @JsonProperty("exportedResources") private String[] exportedResources = {};
+        // getters
+        public String[] getPrivilegedExportedPackages() { return privilegedExportedPackages; }
+        public String[] getPrivilegedArtifactIds() { return privilegedArtifactIds; }
+        public String[] getExportedPackages() { return exportedPackages; }
+        public String[] getExportedResources() { return exportedResources; }
+    }
+
+    public static class BundleDescriptorLoader {
+        @JsonProperty("id") private String id;
+        @JsonProperty("attributes") private Object attributes;
+        public String getId() { return id; }
+        public void setId(String id) { this.id = id; }
+        public Object getAttributes() { return attributes; }
+        public void setAttributes(Object attributes) { this.attributes = attributes; }
+    }
+
+    // Standard getters
+    public ExtensionModelLoaderDescriptor getExtensionModelLoaderDescriptor() { return extensionModelLoaderDescriptor; }
+    public License getLicense() { return license; }
+    public String getName() { return name; }
+    public String getRequiredProduct() { return requiredProduct; }
+    public ClassLoaderModelLoaderDescriptor getClassLoaderModelLoaderDescriptor() { return classLoaderModelLoaderDescriptor; }
+    public BundleDescriptorLoader getBundleDescriptorLoader() { return bundleDescriptorLoader; }
+    public String getMinMuleVersion() { return minMuleVersion; }
+
+    @Override
+    public String toString() {
+        return String.format("Microsoft Dynamics CRM v%s (Mule EE, min %s)", 
+            getVersion(), minMuleVersion);
+    }
+    
+    private String getVersion() {
+        return extensionModelLoaderDescriptor != null && 
+               extensionModelLoaderDescriptor.attributes != null ? 
+               extensionModelLoaderDescriptor.attributes.version : "N/A";
+    }
+}
+
+class DynamicsCRMProcessor implements org.apache.camel.Processor {
+    @Override
+    public void process(Exchange exchange) throws Exception {
+        MuleConnectorMetadata metadata = exchange.getIn().getBody(MuleConnectorMetadata.class);
+        
+        System.out.println("\n=== Microsoft Dynamics CRM Connector Analysis ===");
+        System.out.println("Name: " + metadata.getName());
+        System.out.println("Version: " + metadata.getVersion());
+        System.out.println("Extension Type: " + 
+            (metadata.getExtensionModelLoaderDescriptor() != null ? 
+             metadata.getExtensionModelLoaderDescriptor().getAttributes().getType() : "N/A"));
+        System.out.println("Required: MULE_EE (min v" + metadata.getMinMuleVersion() + ")");
+        System.out.println("Evaluation: " + metadata.getLicense().isAllowsEvaluation());
+        System.out.println("Loader: " + metadata.getClassLoaderModelLoaderDescriptor().getId());
+        
+        exchange.getIn().setHeader("crm.version", metadata.getVersion());
+        exchange.getIn().setHeader("crm.evaluation", metadata.getLicense().isAllowsEvaluation());
+    }
+    
+    private String getVersion(MuleConnectorMetadata metadata) {
+        return metadata.getExtensionModelLoaderDescriptor() != null && 
+               metadata.getExtensionModelLoaderDescriptor().getAttributes() != null ? 
+               metadata.getExtensionModelLoaderDescriptor().getAttributes().getVersion() : "N/A";
+    }
+}
+
+class DynamicsCRMRoutes extends RouteBuilder {
+    @Override
+    public void configure() {
+        JacksonDataFormat jacksonDataFormat = new JacksonDataFormat(MuleConnectorMetadata.class);
+        
+        from("direct:processDynamicsCRM")
+            .routeId("dynamics-crm-metadata-route")
+            .unmarshal(jacksonDataFormat)
+            .process(new DynamicsCRMProcessor())
+            .marshal(jacksonDataFormat)
+            .to("log:output?showAll=true&multiline=true");
+    }
+}
+
+public class DynamicsCRMCamelApp {
+    public static void main(String[] args) throws Exception {
+        var context = new DefaultCamelContext();
+        context.addRoutes(new DynamicsCRMRoutes());
+        context.start();
+        System.out.println("🚀 Apache Camel processing Microsoft Dynamics CRM connector metadata...");
+        
+        String jsonInput = """
+            {
+              "extensionModelLoaderDescriptor": {
+                "id": "java",
+                "attributes": {
+                  "type": "com.mulesoft.connectors.microsoft.dynamics.crm.internal.extension.DynamicsCRMExtension",
+                  "version": "3.2.15"
+                }
+              },
+              "license": {
+                "allowsEvaluation": true
+              },
+              "name": "Microsoft Dynamics CRM",
+              "requiredProduct": "MULE_EE",
+              "classLoaderModelLoaderDescriptor": {
+                "id": "mule",
+                "attributes": {
+                  "privilegedExportedPackages": [],
+                  "privilegedArtifactIds": [],
+                  "exportedPackages": [],
+                  "exportedResources": []
+                }
+              },
+              "bundleDescriptorLoader": {
+                "id": "mule",
+                "attributes": {}
+              },
+              "minMuleVersion": "4.1.1"
+            }
+            """;
+
+        context.createProducerTemplate()
+               .sendBody("direct:processDynamicsCRM", jsonInput);
+        
+        Thread.sleep(3000);
+        context.stop();
+    }
+}
+
+Maven Dependencies:
+
+<dependencies>
+    <dependency>
+        <groupId>org.apache.camel</groupId>
+        <artifactId>camel-core</artifactId>
+        <version>4.8.0</version>
+    </dependency>
+    <dependency>
+        <groupId>org.apache.camel</groupId>
+        <artifactId>camel-jackson</artifactId>
+        <version>4.8.0</version>
+    </dependency>
+</dependencies>
+

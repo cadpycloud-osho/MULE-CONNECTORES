@@ -1,0 +1,271 @@
+package com.example.camel;
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.databind.JsonNode;
+import io camel.camel.CamelContext;
+import org.apache.camel.Exchange;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.component.jackson.JacksonDataFormat;
+import org.apache.camel.impl.DefaultCamelContext;
+import org.apache.camel.model.dataformat.JsonLibrary;
+
+@JsonIgnoreProperties(ignoreUnknown = true)
+public class MicrosoftMessageProcessor extends RouteBuilder {
+    
+    public static class Message {
+        private String id;
+        private String replyToId;
+        private From from;
+        private String etag;
+        private String messageType;
+        private String createdDateTime;
+        private String lastModifiedDateTime;
+        private String lastEditedDateTime;
+        private String deletedDateTime;
+        private String subject;
+        private Body body;
+        private String summary;
+        private Attachment[] attachments;
+        private Mention[] mentions;
+        private String importance;
+        private PolicyViolation policyViolation;
+        private String locale;
+        
+        // Getters and setters
+        public String getId() { return id; }
+        public void setId(String id) { this.id = id; }
+        
+        public String getReplyToId() { return replyToId; }
+        public void setReplyToId(String replyToId) { this.replyToId = replyToId; }
+        
+        public From getFrom() { return from; }
+        public void setFrom(From from) { this.from = from; }
+        
+        public String getEtag() { return etag; }
+        public void setEtag(String etag) { this.etag = etag; }
+        
+        public String getMessageType() { return messageType; }
+        public void setMessageType(String messageType) { this.messageType = messageType; }
+        
+        public String getCreatedDateTime() { return createdDateTime; }
+        public void setCreatedDateTime(String createdDateTime) { this.createdDateTime = createdDateTime; }
+        
+        public String getLastModifiedDateTime() { return lastModifiedDateTime; }
+        public void setLastModifiedDateTime(String lastModifiedDateTime) { this.lastModifiedDateTime = lastModifiedDateTime; }
+        
+        public String getLastEditedDateTime() { return lastEditedDateTime; }
+        public void setLastEditedDateTime(String lastEditedDateTime) { this.lastEditedDateTime = lastEditedDateTime; }
+        
+        public String getDeletedDateTime() { return deletedDateTime; }
+        public void setDeletedDateTime(String deletedDateTime) { this.deletedDateTime = deletedDateTime; }
+        
+        public String getSubject() { return subject; }
+        public void setSubject(String subject) { this.subject = subject; }
+        
+        public Body getBody() { return body; }
+        public void setBody(Body body) { this.body = body; }
+        
+        public String getSummary() { return summary; }
+        public void setSummary(String summary) { this.summary = summary; }
+        
+        public Attachment[] getAttachments() { return attachments; }
+        public void setAttachments(Attachment[] attachments) { this.attachments = attachments; }
+        
+        public Mention[] getMentions() { return mentions; }
+        public void setMentions(Mention[] mentions) { this.mentions = mentions; }
+        
+        public String getImportance() { return importance; }
+        public void setImportance(String importance) { this.importance = importance; }
+        
+        public PolicyViolation getPolicyViolation() { return policyViolation; }
+        public void setPolicyViolation(PolicyViolation policyViolation) { this.policyViolation = policyViolation; }
+        
+        public String getLocale() { return locale; }
+        public void setLocale(String locale) { this.locale = locale; }
+    }
+    
+    public static class From {
+        private Entity application;
+        private Entity device;
+        private Entity user;
+        
+        // Getters and setters
+        public Entity getApplication() { return application; }
+        public void setApplication(Entity application) { this.application = application; }
+        
+        public Entity getDevice() { return device; }
+        public void setDevice(Entity device) { this.device = device; }
+        
+        public Entity getUser() { return user; }
+        public void setUser(Entity user) { this.user = user; }
+    }
+    
+    public static class Entity {
+        private String id;
+        private String displayName;
+        
+        // Getters and setters
+        public String getId() { return id; }
+        public void setId(String id) { this.id = id; }
+        
+        public String getDisplayName() { return displayName; }
+        public void setDisplayName(String displayName) { this.displayName = displayName; }
+    }
+    
+    public static class Body {
+        private String content;
+        private String contentType;
+        
+        // Getters and setters
+        public String getContent() { return content; }
+        public void setContent(String content) { this.content = content; }
+        
+        public String getContentType() { return contentType; }
+        public void setContentType(String contentType) { this.contentType = contentType; }
+    }
+    
+    public static class Attachment {
+        private String id;
+        private String contentType;
+        private String contentUrl;
+        private String content;
+        private String name;
+        private String thumbnailUrl;
+        
+        // Getters and setters
+        public String getId() { return id; }
+        public void setId(String id) { this.id = id; }
+        
+        public String getContentType() { return contentType; }
+        public void setContentType(String contentType) { this.contentType = contentType; }
+        
+        public String getContentUrl() { return contentUrl; }
+        public void setContentUrl(String contentUrl) { this.contentUrl = contentUrl; }
+        
+        public String getContent() { return content; }
+        public void setContent(String content) { this.content = content; }
+        
+        public String getName() { return name; }
+        public void setName(String name) { this.name = name; }
+        
+        public String getThumbnailUrl() { return thumbnailUrl; }
+        public void setThumbnailUrl(String thumbnailUrl) { this.thumbnailUrl = thumbnailUrl; }
+    }
+    
+    public static class Mention {
+        private int id;
+        private String mentionText;
+        private From mentioned;
+        
+        // Getters and setters
+        public int getId() { return id; }
+        public void setId(int id) { this.id = id; }
+        
+        public String getMentionText() { return mentionText; }
+        public void setMentionText(String mentionText) { this.mentionText = mentionText; }
+        
+        public From getMentioned() { return mentioned; }
+        public void setMentioned(From mentioned) { this.mentioned = mentioned; }
+    }
+    
+    public static class PolicyViolation {
+        private String dlpAction;
+        private String justificationText;
+        private PolicyTip policyTip;
+        private String userAction;
+        private String verdictDetails;
+        
+        // Getters and setters
+        public String getDlpAction() { return dlpAction; }
+        public void setDlpAction(String dlpAction) { this.dlpAction = dlpAction; }
+        
+        public String getJustificationText() { return justificationText; }
+        public void setJustificationText(String justificationText) { this.justificationText = justificationText; }
+        
+        public PolicyTip getPolicyTip() { return policyTip; }
+        public void setPolicyTip(PolicyTip policyTip) { this.policyTip = policyTip; }
+        
+        public String getUserAction() { return userAction; }
+        public void setUserAction(String userAction) { this.userAction = userAction; }
+        
+        public String getVerdictDetails() { return verdictDetails; }
+        public void setVerdictDetails(String verdictDetails) { this.verdictDetails = verdictDetails; }
+    }
+    
+    public static class PolicyTip {
+        private String complianceUrl;
+        private String generalText;
+        private String[] matchedConditionDescriptions;
+        
+        // Getters and setters
+        public String getComplianceUrl() { return complianceUrl; }
+        public void setComplianceUrl(String complianceUrl) { this.complianceUrl = complianceUrl; }
+        
+        public String getGeneralText() { return generalText; }
+        public void setGeneralText(String generalText) { this.generalText = generalText; }
+        
+        public String[] getMatchedConditionDescriptions() { return matchedConditionDescriptions; }
+        public void setMatchedConditionDescriptions(String[] matchedConditionDescriptions) { this.matchedConditionDescriptions = matchedConditionDescriptions; }
+    }
+    
+    @Override
+    public void configure() throws Exception {
+        // Direct start route for JSON processing
+        from("direct:microsoftMessage")
+            .routeId("microsoft-message-processor")
+            .unmarshal().json(JsonLibrary.Jackson, Message.class)
+            .log("Processing message: ${body.id} from ${body.from.user.displayName}")
+            .choice()
+                .when(body().get("importance").isEqualTo("high"))
+                    .log("High importance message: ${body.subject}")
+                    .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(200))
+                .when(body().hasAttachments())
+                    .log("Message has ${body.attachments.length} attachments")
+                    .split(body().get("attachments"))
+                        .log("Processing attachment: ${body.name}")
+                    .end()
+                .otherwise()
+                    .log("Regular message: ${body.summary}")
+            .end()
+            .marshal().json(JsonLibrary.Jackson)
+            .to("log:output?showAll=true");
+        
+        // Policy violation processing
+        from("direct:policyCheck")
+            .routeId("policy-violation-processor")
+            .unmarshal().json(JsonLibrary.Jackson, Message.class)
+            .filter(body().get("policyViolation") != null)
+                .log("Policy violation: ${body.policyViolation.dlpAction}")
+                .choice()
+                    .when(body().get("policyViolation.dlpAction").isEqualTo("BlockAccess"))
+                        .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(403))
+                    .end()
+            .end()
+            .to("direct:microsoftMessage");
+    }
+    
+    public static void main(String[] args) throws Exception {
+        CamelContext context = new DefaultCamelContext();
+        context.addRoutes(new MicrosoftMessageProcessor());
+        context.start();
+        
+        // Example usage
+        Thread.sleep(10000);
+        context.stop();
+    }
+}
+
+
+
+Maven Dependencies needed:
+
+<dependency>
+    <groupId>org.apache.camel.springboot</groupId>
+    <artifactId>camel-spring-boot-starter</artifactId>
+</dependency>
+<dependency>
+    <groupId>org.apache.camel</groupId>
+    <artifactId>camel-jackson-starter</artifactId>
+</dependency>
+

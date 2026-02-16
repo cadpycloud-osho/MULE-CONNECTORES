@@ -1,0 +1,85 @@
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import lombok.AllArgsConstructor;
+import javax.validation.constraints.NotNull;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Spring Boot Model for Event Definition Schema
+ * Consolidated DTO encompassing Event Schema, Arguments, and Schedules.
+ */
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+public class EventDefinitionDTO {
+
+    @NotNull private String type;
+    @NotNull private String name;
+    private String description;
+    private String mode;
+    @NotNull private String eventDefinitionKey;
+    private String sourceApplicationExtensionId;
+    private String iconUrl;
+    private Boolean isVisibleInPicker;
+    private String category;
+    
+    private EventArguments arguments;
+    private Map<String, Object> configuration;
+    private Map<String, Object> metaData;
+    
+    @NotNull private String dataExtensionId;
+    private String dataExtensionName;
+    private String filterDefinitionTemplate;
+    
+    @NotNull private EventSchema schema;
+    private EventSchedule schedule;
+
+    // --- Inner Definitions ---
+
+    @Data
+    public static class EventSchema {
+        private String sendableCustomObjectField;
+        private String sendableSubscriberField;
+        private List<EventSchemaField> fields;
+    }
+
+    @Data
+    public static class EventSchemaField {
+        private String name;
+        private String dataType;
+        private String maxLength;
+        private Boolean isNullable;
+        private String defaultValue;
+    }
+
+    @Data
+    public static class EventArguments {
+        private String criteria;
+    }
+
+    @Data
+    public static class EventSchedule {
+        @NotNull private String startDateTime;
+        private String endDateTime;
+        private Double occurrences;
+        @NotNull private String endType;
+        @NotNull private String frequency;
+        @NotNull private String recurrencePattern;
+        private Double interval;
+        
+        private Boolean sunday;
+        private Boolean monday;
+        private Boolean tuesday;
+        private Boolean wednesday;
+        private Boolean thursday;
+        private Boolean friday;
+        private Boolean saturday;
+        
+        private Double scheduledDay;
+        private String scheduledDayOfWeek;
+        private String scheduledWeek;
+        private String scheduledMonth;
+        private String timezone;
+    }
+}

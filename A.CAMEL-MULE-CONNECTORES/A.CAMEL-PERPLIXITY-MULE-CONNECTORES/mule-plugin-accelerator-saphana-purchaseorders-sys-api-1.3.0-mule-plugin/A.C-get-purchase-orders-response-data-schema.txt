@@ -1,0 +1,265 @@
+package com.example.camel;
+
+import org.apache.camel.Exchange;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.springframework.stereotype.Component;
+
+import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import lombok.Data;
+import lombok.Builder;
+import lombok.NoArgsConstructor;
+import lombok.AllArgsConstructor;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.ZonedDateTime;
+import java.util.List;
+import java.util.ArrayList;
+
+/**
+ * Apache Camel Array-of-PurchaseOrderExt Schema Processing
+ * Complete MuleSoft → Camel conversion for ROOT ARRAY schema
+ * Single-file with full validation & batch processing
+ */
+@Component
+public class PurchaseOrderExtArrayCamelRoutes extends RouteBuilder {
+
+    @Override
+    public void configure() throws Exception {
+
+        // REST Configuration - JSON auto-binding
+        restConfiguration()
+            .component("servlet")
+            .bindingMode(RestBindingMode.json)
+            .port(8080)
+            .host("0.0.0.0");
+
+        // MAIN ROUTE: POST /api/purchase-orders/batch - Array root schema
+        from("rest:post:/api/purchase-orders/batch")
+            .routeId("purchase-order-ext-array")
+            .log("Processing PurchaseOrderExt[] array: ${body}")
+            
+            // Validate array schema + individual orders
+            .process(this::validatePurchaseOrderArray)
+            
+            // Business processing
+            .process(this::processOrderBatch)
+            
+            .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(200))
+            .log("Batch processed: ${header.orderCount} orders, total: ${header.totalAmount}")
+            .to("rest:post:/api/purchase-orders/batch/response");
+
+        // Single order endpoint (for compatibility)
+        from("rest:post:/api/purchase-orders")
+            .routeId("purchase-order-single")
+            .process(exchange -> {
+                List<PurchaseOrderExt> single = new ArrayList<>();
+                single.add(exchange.getIn().getBody(PurchaseOrderExt.class));
+                exchange.getIn().setBody(single);
+            })
+            .to("direct:batchProcess");
+
+        // GET sample batch
+        from("rest:get:/api/purchase-orders/sample")
+            .routeId("purchase-order-sample-batch")
+            .process(this::createSampleBatch);
+
+        // Health check integration
+        from("rest:get:/api/ping")
+            .routeId("purchase-order-ping")
+            .process(this::createPingResponse);
+
+        // Global error handling
+        onException(IllegalArgumentException.class)
+            .handled(true)
+            .setBody(simple("{\"error\":\"Validation failed\",\"message\":\"${exception.message}\"}"))
+            .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(400));
+    }
+
+    /**
+     * Validate ROOT ARRAY schema + all PurchaseOrderExt items
+     */
+    private void validatePurchaseOrderArray(Exchange exchange) {
+        @SuppressWarnings("unchecked")
+        List<PurchaseOrderExt> orders = exchange.getIn().getBody(List.class);
+        
+        if (orders == null || orders.isEmpty()) {
+            throw new IllegalArgumentException("Root array cannot be empty");
+        }
+        
+        BigDecimal batchTotal = BigDecimal.ZERO;
+        for (int i = 0; i < orders.size(); i++) {
+            PurchaseOrderExt order = orders.get(i);
+            validateSingleOrder(order, i);
+            batchTotal = batchTotal.add(order.getTotalAmount() != null ? order.getTotalAmount() : BigDecimal.ZERO);
+        }
+        
+        exchange.getIn().setHeader("orderCount", orders.size());
+        exchange.getIn().setHeader("totalAmount", batchTotal);
+        exchange.getIn().setBody(orders);
+    }
+
+    private void validateSingleOrder(PurchaseOrderExt order, int index) {
+        if (order.getId() == null) {
+            throw new IllegalArgumentException("PurchaseOrderExt[" + index + "].id is required");
+        }
+        
+        // Polymorphic array validation
+        if (order.getOrderLineItemsExt() != null) {
+            for (int j = 0; j < order.getOrderLineItemsExt().size(); j++) {
+                Object item = order.getOrderLineItemsExt().get(j);
+                if (!(item instanceof String || item instanceof PurchaseOrderItemExt)) {
+                    throw new IllegalArgumentException("orderLineItemsExt[" + j + "] invalid type: " + 
+                        (item != null ? item.getClass().getSimpleName() : "null"));
+                }
+            }
+        }
+        
+        // ExternalIds validation
+        if (order.getExternalIds() != null) {
+            for (ExternalId extId : order.getExternalIds()) {
+                if (extId.getId() == null || extId.getExternalId() == null || extId.getExternalIdType() == null) {
+                    throw new IllegalArgumentException("ExternalId missing required fields");
+                }
+            }
+        }
+    }
+
+    private void processOrderBatch(Exchange exchange) {
+        @SuppressWarnings("unchecked")
+        List<PurchaseOrderExt> orders = exchange.getIn().getBody(List.class);
+        
+        orders.forEach(order -> {
+            if (order.getOrderLineItemsExt() != null) {
+                BigDecimal orderTotal = BigDecimal.ZERO;
+                for (Object itemObj : order.getOrderLineItemsExt()) {
+                    if (itemObj instanceof PurchaseOrderItemExt) {
+                        PurchaseOrderItemExt item = (PurchaseOrderItemExt) itemObj;
+                        if (item.getUnitPrice() != null && item.getQuantity() != null) {
+                            orderTotal = orderTotal.add(
+                                item.getUnitPrice().multiply(BigDecimal.valueOf(item.getQuantity())));
+                        }
+                    }
+                }
+                order.setTotalAmount(orderTotal);
+            }
+        });
+        
+        exchange.getIn().setBody(orders);
+    }
+
+    private void createSampleBatch(Exchange exchange) {
+        List<PurchaseOrderExt> sampleBatch = List.of(
+            createSampleOrder("PO-001", "Widget Order", BigDecimal.valueOf(299.90)),
+            createSampleOrder("PO-002", "Gadget Order", BigDecimal.valueOf(150.00))
+        );
+        exchange.getIn().setBody(sampleBatch);
+    }
+
+    private PurchaseOrderExt createSampleOrder(String id, String desc, BigDecimal total) {
+        return PurchaseOrderExt.builder()
+            .id(id)
+            .purchaseOrderNumber("PO" + id)
+            .currency("USD")
+            .purchaseOrderDate(LocalDate.now())
+            .orderLineItemsExt(List.of(
+                PurchaseOrderItemExt.builder()
+                    .id("ITEM-1")
+                    .name(desc)
+                    .code("ITEM" + id)
+                    .unitPrice(total.divide(BigDecimal.valueOf(2), 2, 2))
+                    .quantity(2)
+                    .build(),
+                "legacy-item-ref"
+            ))
+            .externalIds(List.of(
+                ExternalId.builder()
+                    .id("EXT-1")
+                    .externalId("SAP-" + id)
+                    .externalIdType(List.of("SAP", ExternalIdType.builder()
+                        .id("sap").name("SAP Connector").build()))
+                    .status("VALID")
+                    .build()
+            ))
+            .auditInfo(AuditInfo.builder()
+                .createdBy("camel")
+                .updatedBy("camel")
+                .createdDate(ZonedDateTime.now())
+                .updatedDate(ZonedDateTime.now())
+                .isDeleted(false)
+                .build())
+            .totalAmount(total)
+            .build();
+    }
+
+    private void createPingResponse(Exchange exchange) {
+        exchange.getIn().setBody(Map.of(
+            "status", "OK",
+            "apiName", "PurchaseOrderBatchAPI",
+            "apiVersion", "1.0.0",
+            "timestamp", ZonedDateTime.now()
+        ));
+    }
+
+    // ========== COMPLETE DTOs - ROOT ARRAY OF PurchaseOrderExt ==========
+
+    @Data @Builder @NoArgsConstructor @AllArgsConstructor
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public static class PurchaseOrderExt {
+        private String id; // REQUIRED
+        private List<Object> orderLineItemsExt; // string | PurchaseOrderItemExt[]
+        private String currency, nativeId, companyCode, purchaseOrderNumber, paymentTerms;
+        private String supplierId, purchasingOrganization;
+        @JsonFormat(pattern = "yyyy-MM-dd")
+        private LocalDate purchaseOrderDate;
+        private Boolean exported;
+        private List<Object> orderLineItems;
+        private List<ExternalId> externalIds;
+        private AuditInfo auditInfo;
+        private BigDecimal totalAmount; // Calculated
+    }
+
+    @Data @Builder @NoArgsConstructor @AllArgsConstructor
+    public static class AuditInfo {
+        @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ssX")
+        private ZonedDateTime createdDate, updatedDate;
+        private String createdBy, updatedBy;
+        private Boolean isDeleted;
+    }
+
+    @Data @Builder @NoArgsConstructor @AllArgsConstructor
+    public static class PurchaseOrderItemExt {
+        private String id; // REQUIRED
+        private String plant, unit, currency, name, code;
+        private BigDecimal unitPrice;
+        private Integer quantity;
+        private AuditInfo auditInfo;
+    }
+
+    @Data @Builder @NoArgsConstructor @AllArgsConstructor
+    public static class PurchaseOrderItem {
+        private String id; // REQUIRED
+        private String name, code;
+        private BigDecimal unitPrice;
+        private Integer quantity;
+        private AuditInfo auditInfo;
+    }
+
+    @Data @Builder @NoArgsConstructor @AllArgsConstructor
+    public static class ExternalId {
+        private String id; // REQUIRED
+        private String externalId; // REQUIRED
+        private List<Object> externalIdType; // string | ExternalIdType
+        private String status; // VALID|INVALID
+        @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ssX")
+        private ZonedDateTime statusLastChangedDate;
+    }
+
+    @Data @Builder @NoArgsConstructor @AllArgsConstructor
+    public static class ExternalIdType {
+        private String id; // REQUIRED
+        private String name; // REQUIRED
+    }
+}

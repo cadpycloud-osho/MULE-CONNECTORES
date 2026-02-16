@@ -1,0 +1,77 @@
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.dataformat.JsonLibrary;
+import java.math.BigDecimal;
+import java.util.List;
+
+/**
+ * 1. THE DATA MODEL (POJO)
+ * Represents the "BillingDocument" definition.
+ * BigDecimal is used for 'number' types to maintain financial precision.
+ */
+class BillingDocument {
+    private String billingId;
+    private String customerId;
+    private BigDecimal netValue;
+    private BigDecimal taxValue;
+    private BigDecimal grossValue;
+    private List<String> billingDocumentItems;
+
+    // Getters and Setters
+    public String getBillingId() { return billingId; }
+    public void setBillingId(String billingId) { this.billingId = billingId; }
+
+    public String getCustomerId() { return customerId; }
+    public void setCustomerId(String customerId) { this.customerId = customerId; }
+
+    public BigDecimal getNetValue() { return netValue; }
+    public void setNetValue(BigDecimal netValue) { this.netValue = netValue; }
+
+    public BigDecimal getTaxValue() { return taxValue; }
+    public void setTaxValue(BigDecimal taxValue) { this.taxValue = taxValue; }
+
+    public BigDecimal getGrossValue() { return grossValue; }
+    public void setGrossValue(BigDecimal grossValue) { this.grossValue = grossValue; }
+
+    public List<String> getBillingDocumentItems() { return billingDocumentItems; }
+    public void setBillingDocumentItems(List<String> billingDocumentItems) { this.billingDocumentItems = billingDocumentItems; }
+}
+
+/**
+ * 2. THE CAMEL ROUTE
+ */
+public class BillingRoute extends RouteBuilder {
+
+    @Override
+    public void configure() throws Exception {
+        
+        // Error handling for JSON validation or parsing errors
+        onException(Exception.class)
+            .log("Error processing billing document: ${exception.message}")
+            .handled(true)
+            .setBody(constant("Error: Processing Failed"));
+
+        from("direct:processSingleBilling")
+            .routeId("billing-document-handler")
+            
+            // Convert incoming JSON string to BillingDocument object
+            .unmarshal().json(JsonLibrary.Jackson, BillingDocument.class)
+            
+            .log("Processing Billing ID: ${body.billingId} for Customer: ${body.customerId}")
+            
+            // Business Logic: Routing based on Gross Value
+            .choice()
+                .when(simple("${body.grossValue} > 1000"))
+                    .log("High-value billing document detected.")
+                    .to("direct:highValueProcessing")
+                .otherwise()
+                    .log("Standard billing document.")
+                    .to("direct:standardProcessing")
+            .end();
+
+        // Placeholder destinations
+        from("direct:highValueProcessing").log("Routing to high-value workflow...");
+        from("direct:standardProcessing").log("Routing to standard workflow...");
+    }
+}
+
+

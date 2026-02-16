@@ -1,0 +1,49 @@
+import org.apache.camel.CamelContext;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.impl.DefaultCamelContext;
+import org.apache.camel.model.dataformat.JsonLibrary;
+import java.io.Serializable;
+
+/**
+ * Single file implementation for the Enumeration JSON Schema.
+ * Includes the Camel route logic and the corresponding Enum model.
+ */
+public class ConfigEnumCamelApp {
+
+    public static void main(String[] args) throws Exception {
+        CamelContext context = new DefaultCamelContext();
+
+        context.addRoutes(new RouteBuilder() {
+            @Override
+            public void configure() throws Exception {
+                // Route to unmarshal a JSON string into the ConfigurationEnum
+                from("direct:processConfig")
+                    .unmarshal().json(JsonLibrary.Jackson, ConfigurationEnum.class)
+                    .choice()
+                        .when(body().isEqualTo(ConfigurationEnum.ALWAYS))
+                            .log("Strategy set to: Force execution (ALWAYS)")
+                        .when(body().isEqualTo(ConfigurationEnum.NEVER))
+                            .log("Strategy set to: Disable execution (NEVER)")
+                        .otherwise()
+                            .log("Strategy set to: Automatic detection (AUTO)")
+                    .end()
+                    .to("mock:configOutcome");
+            }
+        });
+
+        context.start();
+        Thread.sleep(1000);
+        context.stop();
+    }
+
+    // --- DATA MODEL ---
+
+    /**
+     * Maps directly to the "enum" definition in the JSON schema.
+     */
+    public enum ConfigurationEnum implements Serializable {
+        AUTO,
+        ALWAYS,
+        NEVER
+    }
+}

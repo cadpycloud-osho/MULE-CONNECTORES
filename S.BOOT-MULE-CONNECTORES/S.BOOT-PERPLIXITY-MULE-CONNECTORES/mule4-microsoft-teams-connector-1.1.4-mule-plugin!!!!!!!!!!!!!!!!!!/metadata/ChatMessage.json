@@ -1,0 +1,220 @@
+{
+  "$schema": "http://json-schema.org/draft-04/schema#",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "replyToId": {
+      "type": "string"
+    },
+    "from": {
+      "type": "object",
+      "properties": {
+        "application": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "displayName": {
+              "type": "string"
+            }
+          }
+        },
+        "device": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "displayName": {
+              "type": "string"
+            }
+          }
+        },
+        "user": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "displayName": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "etag": {
+      "type": "string"
+    },
+    "messageType": {
+      "type": "string"
+    },
+    "createdDateTime": {
+      "type": "string"
+    },
+    "lastModifiedDateTime": {
+      "type": "string"
+    },
+    "lastEditedDateTime": {
+      "type": "string"
+    },
+    "deletedDateTime": {
+      "type": "string"
+    },
+    "subject": {
+      "type": "string"
+    },
+    "body": {
+      "type": "object",
+      "properties": {
+        "content": {
+          "type": "string"
+        },
+        "contentType": {
+          "type": "string"
+        }
+      }
+    },
+    "summary": {
+      "type": "string"
+    },
+    "attachments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "contentType": {
+            "type": "string"
+          },
+          "contentUrl": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "thumbnailUrl": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "mentions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "mentionText": {
+            "type": "string"
+          },
+          "mentioned": {
+            "type": "object",
+            "properties": {
+              "application": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "displayName": {
+                    "type": "string"
+                  }
+                }
+              },
+              "device": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "displayName": {
+                    "type": "string"
+                  }
+                }
+              },
+              "user": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "displayName": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "importance": {
+      "type": "string"
+    },
+    "policyViolation": {
+      "type": "object",
+      "properties": {
+        "dlpAction": {
+          "type": "string",
+          "enum": [
+            "None",
+            "NotifySender",
+            "BlockAccess",
+            "BlockAccessExternal"
+          ]
+        },
+        "justificationText": {
+          "type": "string"
+        },
+        "policyTip": {
+          "type": "object",
+          "properties": {
+            "complianceUrl": {
+              "type": "string"
+            },
+            "generalText": {
+              "type": "string"
+            },
+            "matchedConditionDescriptions": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "userAction": {
+          "type": "string",
+          "enum": [
+            "None",
+            "Override",
+            "ReportFalsePositive"
+          ]
+        },
+        "verdictDetails": {
+          "type": "string",
+          "enum": [
+            "None",
+            "AllowFalsePositiveOverride",
+            "AllowOverrideWithoutJustification",
+            "AllowOverrideWithJustification"
+          ]
+        }
+      }
+    },
+    "locale": {
+      "type": "string"
+    }
+  }
+}

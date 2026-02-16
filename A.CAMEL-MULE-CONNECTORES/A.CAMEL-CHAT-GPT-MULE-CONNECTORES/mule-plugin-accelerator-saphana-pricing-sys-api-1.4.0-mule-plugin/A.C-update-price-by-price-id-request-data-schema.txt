@@ -1,0 +1,114 @@
+package com.example.camel;
+
+import org.apache.camel.CamelContext;
+import org.apache.camel.Exchange;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.impl.DefaultCamelContext;
+import org.apache.camel.model.rest.RestBindingMode;
+
+import java.util.List;
+import java.util.Map;
+
+public class PriceBookEntryCamelApp {
+
+    public static void main(String[] args) throws Exception {
+
+        CamelContext context = new DefaultCamelContext();
+
+        context.addRoutes(new RouteBuilder() {
+
+            @Override
+            public void configure() {
+
+                // Global Exception Handling
+                onException(Exception.class)
+                        .handled(true)
+                        .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(400))
+                        .setBody(simple("{\"status\":\"ERROR\",\"message\":\"${exception.message}\"}"));
+
+                // REST Configuration
+                restConfiguration()
+                        .component("jetty")
+                        .host("0.0.0.0")
+                        .port(8080)
+                        .bindingMode(RestBindingMode.off);
+
+                // REST Endpoint
+                rest("/pricebook")
+                        .post()
+                        .consumes("application/json")
+                        .produces("application/json")
+                        .to("direct:validatePriceBook");
+
+                from("direct:validatePriceBook")
+                        .unmarshal().json()
+                        .process(exchange -> {
+
+                            Map<String, Object> body =
+                                    exchange.getIn().getBody(Map.class);
+
+                            if (body == null) {
+                                throw new IllegalArgumentException("Request body cannot be null");
+                            }
+
+                            // Required: id
+                            Object id = body.get("id");
+                            if (id == null || id.toString().isEmpty()) {
+                                throw new IllegalArgumentException("Field 'id' is required");
+                            }
+
+                            // Optional: product must be array of strings if present
+                            Object product = body.get("product");
+                            if (product != null) {
+                                if (!(product instanceof List)) {
+                                    throw new IllegalArgumentException("Field 'product' must be an array of strings");
+                                }
+                            }
+
+                            // Validate auditInfo if present
+                            Object auditObj = body.get("auditInfo");
+                            if (auditObj != null) {
+
+                                if (!(auditObj instanceof Map)) {
+                                    throw new IllegalArgumentException("Field 'auditInfo' must be an object");
+                                }
+
+                                Map<String, Object> audit =
+                                        (Map<String, Object>) auditObj;
+
+                                validateAuditField(audit, "createdBy");
+                                validateAuditField(audit, "updatedBy");
+                                validateAuditField(audit, "createdDate");
+                                validateAuditField(audit, "updatedDate");
+
+                                if (!audit.containsKey("isDeleted")) {
+                                    throw new IllegalArgumentException(
+                                            "Field 'isDeleted' is required inside auditInfo"
+                                    );
+                                }
+                            }
+
+                            exchange.getMessage().setHeader(
+                                    Exchange.HTTP_RESPONSE_CODE, 200
+                            );
+                            exchange.getMessage().setBody(
+                                    "{\"status\":\"SUCCESS\",\"message\":\"PriceBookEntry validated successfully\"}"
+                            );
+                        });
+            }
+
+            private void validateAuditField(Map<String, Object> audit, String field) {
+                if (!audit.containsKey(field) || audit.get(field) == null) {
+                    throw new IllegalArgumentException(
+                            "Field '" + field + "' is required inside auditInfo"
+                    );
+                }
+            }
+        });
+
+        context.start();
+        System.out.println("Server started at http://localhost:8080/pricebook");
+        Thread.sleep(Long.MAX_VALUE);
+        context.stop();
+    }
+}

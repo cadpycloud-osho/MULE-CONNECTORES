@@ -1,0 +1,241 @@
+import org.apache.camel.Exchange;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.impl.DefaultCamelContext;
+import org.apache.camel.component.jackson.JacksonDataFormat;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
+
+@JsonIgnoreProperties(ignoreUnknown = true)
+public class MuleConnectorMetadata {
+    @JsonProperty("extensionModelLoaderDescriptor")
+    private ExtensionModelLoaderDescriptor extensionModelLoaderDescriptor;
+    
+    @JsonProperty("license")
+    private License license;
+    
+    @JsonProperty("name")
+    private String name;
+    
+    @JsonProperty("requiredProduct")
+    private String requiredProduct;
+    
+    @JsonProperty("classLoaderModelLoaderDescriptor")
+    private ClassLoaderModelLoaderDescriptor classLoaderModelLoaderDescriptor;
+    
+    @JsonProperty("bundleDescriptorLoader")
+    private BundleDescriptorLoader bundleDescriptorLoader;
+    
+    @JsonProperty("minMuleVersion")
+    private String minMuleVersion;
+
+    // Nested classes
+    public static class ExtensionModelLoaderDescriptor {
+        @JsonProperty("id")
+        private String id;
+        
+        @JsonProperty("attributes")
+        private Attributes attributes;
+        
+        // Getters/Setters
+        public String getId() { return id; }
+        public void setId(String id) { this.id = id; }
+        public Attributes getAttributes() { return attributes; }
+        public void setAttributes(Attributes attributes) { this.attributes = attributes; }
+    }
+
+    public static class Attributes {
+        @JsonProperty("type")
+        private String type;
+        
+        @JsonProperty("version")
+        private String version;
+        
+        // Getters/Setters
+        public String getType() { return type; }
+        public void setType(String type) { this.type = type; }
+        public String getVersion() { return version; }
+        public void setVersion(String version) { this.version = version; }
+    }
+
+    public static class License {
+        @JsonProperty("allowsEvaluation")
+        private boolean allowsEvaluation;
+        
+        // Getter/Setter
+        public boolean isAllowsEvaluation() { return allowsEvaluation; }
+        public void setAllowsEvaluation(boolean allowsEvaluation) { this.allowsEvaluation = allowsEvaluation; }
+    }
+
+    public static class ClassLoaderModelLoaderDescriptor {
+        @JsonProperty("id")
+        private String id;
+        
+        @JsonProperty("attributes")
+        private ClassLoaderAttributes attributes;
+        
+        // Getters/Setters
+        public String getId() { return id; }
+        public void setId(String id) { this.id = id; }
+        public ClassLoaderAttributes getAttributes() { return attributes; }
+        public void setAttributes(ClassLoaderAttributes attributes) { this.attributes = attributes; }
+    }
+
+    public static class ClassLoaderAttributes {
+        @JsonProperty("privilegedExportedPackages")
+        private String[] privilegedExportedPackages = {};
+        
+        @JsonProperty("privilegedArtifactIds")
+        private String[] privilegedArtifactIds = {};
+        
+        @JsonProperty("exportedPackages")
+        private String[] exportedPackages = {};
+        
+        @JsonProperty("exportedResources")
+        private String[] exportedResources = {};
+        
+        // Getters
+        public String[] getPrivilegedExportedPackages() { return privilegedExportedPackages; }
+        public String[] getPrivilegedArtifactIds() { return privilegedArtifactIds; }
+        public String[] getExportedPackages() { return exportedPackages; }
+        public String[] getExportedResources() { return exportedResources; }
+    }
+
+    public static class BundleDescriptorLoader {
+        @JsonProperty("id")
+        private String id;
+        
+        @JsonProperty("attributes")
+        private Object attributes;
+        
+        // Getters/Setters
+        public String getId() { return id; }
+        public void setId(String id) { this.id = id; }
+        public Object getAttributes() { return attributes; }
+        public void setAttributes(Object attributes) { this.attributes = attributes; }
+    }
+
+    // Standard getters
+    public ExtensionModelLoaderDescriptor getExtensionModelLoaderDescriptor() { return extensionModelLoaderDescriptor; }
+    public License getLicense() { return license; }
+    public String getName() { return name; }
+    public String getRequiredProduct() { return requiredProduct; }
+    public ClassLoaderModelLoaderDescriptor getClassLoaderModelLoaderDescriptor() { return classLoaderModelLoaderDescriptor; }
+    public BundleDescriptorLoader getBundleDescriptorLoader() { return bundleDescriptorLoader; }
+    public String getMinMuleVersion() { return minMuleVersion; }
+
+    @Override
+    public String toString() {
+        return "MuleConnectorMetadata{" +
+                "name='" + name + '\'' +
+                ", version='" + (extensionModelLoaderDescriptor != null && 
+                               extensionModelLoaderDescriptor.attributes != null ? 
+                               extensionModelLoaderDescriptor.attributes.version : "N/A") + '\'' +
+                ", requiredProduct='" + requiredProduct + '\'' +
+                ", allowsEvaluation=" + (license != null ? license.allowsEvaluation : false) +
+                '}';
+    }
+}
+
+// Camel Processor to handle the connector metadata
+class ConnectorMetadataProcessor implements org.apache.camel.Processor {
+    @Override
+    public void process(Exchange exchange) throws Exception {
+        MuleConnectorMetadata metadata = exchange.getIn().getBody(MuleConnectorMetadata.class);
+        
+        System.out.println("=== Processing Mule Connector Metadata ===");
+        System.out.println("Connector: " + metadata.getName());
+        System.out.println("Version: " + 
+            (metadata.getExtensionModelLoaderDescriptor() != null && 
+             metadata.getExtensionModelLoaderDescriptor().getAttributes() != null ?
+             metadata.getExtensionModelLoaderDescriptor().getAttributes().getVersion() : "N/A"));
+        System.out.println("Required Product: " + metadata.getRequiredProduct());
+        System.out.println("Evaluation Allowed: " + 
+            (metadata.getLicense() != null ? metadata.getLicense().isAllowsEvaluation() : "N/A"));
+        System.out.println("Min Mule Version: " + metadata.getMinMuleVersion());
+        System.out.println("Extension Type: " + 
+            (metadata.getExtensionModelLoaderDescriptor() != null ?
+             metadata.getExtensionModelLoaderDescriptor().getId() : "N/A"));
+        
+        // Set processed metadata as response
+        exchange.getIn().setBody(metadata);
+        exchange.getIn().setHeader("connector.name", metadata.getName());
+    }
+}
+
+// Camel RouteBuilder
+class MuleConnectorRoute extends RouteBuilder {
+    @Override
+    public void configure() throws Exception {
+        JacksonDataFormat jacksonDataFormat = new JacksonDataFormat(MuleConnectorMetadata.class);
+        
+        from("direct:processConnectorMetadata")
+            .unmarshal(jacksonDataFormat)
+            .process(new ConnectorMetadataProcessor())
+            .marshal(jacksonDataFormat)
+            .to("log:output?showAll=true");
+    }
+}
+
+public class MuleConnectorCamelApp {
+    public static void main(String[] args) throws Exception {
+        DefaultCamelContext context = new DefaultCamelContext();
+        context.addRoutes(new MuleConnectorRoute());
+        context.start();
+        
+        // Your exact JSON input
+        String jsonInput = """
+            {
+              "extensionModelLoaderDescriptor": {
+                "id": "java",
+                "attributes": {
+                  "type": "com.mulesoft.connector.microsoftdynamics365foroperations.internal.extension.DynamicsForOperationsConnector",
+                  "version": "3.1.13"
+                }
+              },
+              "license": {
+                "allowsEvaluation": true
+              },
+              "name": "Dynamics 365 For Operations",
+              "requiredProduct": "MULE_EE",
+              "classLoaderModelLoaderDescriptor": {
+                "id": "mule",
+                "attributes": {
+                  "privilegedExportedPackages": [],
+                  "privilegedArtifactIds": [],
+                  "exportedPackages": [],
+                  "exportedResources": []
+                }
+              },
+              "bundleDescriptorLoader": {
+                "id": "mule",
+                "attributes": {}
+              },
+              "minMuleVersion": "4.2.1"
+            }
+            """;
+
+        context.createProducerTemplate().sendBody("direct:processConnectorMetadata", jsonInput);
+        
+        Thread.sleep(2000);
+        context.stop();
+    }
+}
+
+
+
+
+Maven Dependencies Needed:
+
+<dependencies>
+    <dependency>
+        <groupId>org.apache.camel</groupId>
+        <artifactId>camel-core</artifactId>
+        <version>4.8.0</version>
+    </dependency>
+    <dependency>
+        <groupId>org.apache.camel</groupId>
+        <artifactId>camel-jackson</artifactId>
+        <version>4.8.0</version>
+    </dependency>
+</dependencies>
+

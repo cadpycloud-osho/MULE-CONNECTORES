@@ -1,0 +1,45 @@
+package com.accelerator.api.dto;
+
+import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+// ================================ PING RESPONSE DTOs ================================
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+@JsonInclude(JsonInclude.Include.NON_NULL)
+public class PingResponse {
+    private PingStatus status;        // REQUIRED - enum
+    private String apiName;           // REQUIRED - maxLength 128
+    private String apiVersion;        // REQUIRED - minLength 5, maxLength 11
+    @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'")
+    private LocalDateTime timestamp;  // REQUIRED - date-time
+    private List<PingStatusItem> dependencies;
+}
+
+enum PingStatus {
+    OK, DEGRADED, OFFLINE
+}
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+@JsonInclude(JsonInclude.Include.NON_NULL)
+public class PingStatusItem {
+    private String name;           // REQUIRED
+    private PingDependencyStatus status;  // REQUIRED
+}
+
+enum PingDependencyStatus {
+    UP, DOWN, ERROR
+}

@@ -1,0 +1,82 @@
+package com.example.sms;
+
+import lombok.Data;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.annotation.Bean;
+
+@SpringBootApplication
+public class SmsCodeApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(SmsCodeApplication.class, args);
+    }
+
+    // ================= CAMEL ROUTE =================
+
+    @Bean
+    public RouteBuilder smsRoute() {
+        return new RouteBuilder() {
+            @Override
+            public void configure() {
+
+                restConfiguration()
+                        .component("servlet")
+                        .bindingMode(RestBindingMode.json);
+
+                rest("/api/sms-code")
+                        .post()
+                            .type(SmsCodeRequest.class)
+                            .outType(SmsCodeRequest.class)
+                            .to("direct:processSms")
+
+                        .get("/test")
+                            .to("direct:testRoute");
+
+                from("direct:processSms")
+                        .log("Received SMS Code Request: ${body}")
+                        .setBody(simple("${body}"));
+
+                from("direct:testRoute")
+                        .setBody(constant("SMS Code Camel Application Running"));
+            }
+        };
+    }
+
+    // ================= MODEL =================
+
+    @Data
+    public static class SmsCodeRequest {
+
+        private String longCode;
+        private String shortCode;
+        private String keyword;
+        private String countryCode;
+    }
+}
+
+
+
+
+
+
+Required Maven Dependencies:
+
+
+<dependency>
+    <groupId>org.apache.camel.springboot</groupId>
+    <artifactId>camel-spring-boot-starter</artifactId>
+</dependency>
+
+<dependency>
+    <groupId>org.apache.camel.springboot</groupId>
+    <artifactId>camel-servlet-starter</artifactId>
+</dependency>
+
+<dependency>
+    <groupId>org.apache.camel</groupId>
+    <artifactId>camel-jackson</artifactId>
+</dependency>
+

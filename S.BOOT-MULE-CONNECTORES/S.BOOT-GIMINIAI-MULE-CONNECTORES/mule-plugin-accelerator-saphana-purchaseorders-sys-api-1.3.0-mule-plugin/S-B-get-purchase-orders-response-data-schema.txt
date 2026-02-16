@@ -1,0 +1,124 @@
+import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.util.List;
+
+/**
+ * 1. PURCHASE ORDER EXTENSION (Core Object)
+ */
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+@JsonInclude(JsonInclude.Include.NON_NULL)
+class PurchaseOrderExt {
+    @NotNull
+    private String id;
+    private String currency;
+    private String nativeId;
+    private String companyCode;
+    private String purchaseOrderNumber;
+    private String paymentTerms;
+    private String supplierId;
+    private String purchasingOrganization;
+    private Boolean exported;
+
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
+    private LocalDate purchaseOrderDate;
+
+    // Supports anyOf: [String (ID reference) or full PurchaseOrderItemExt object]
+    private List<Object> orderLineItemsExt;
+    
+    // Supports anyOf: [String (ID reference) or full PurchaseOrderItem object]
+    private List<Object> orderLineItems;
+    
+    // Supports anyOf: [String (ID reference) or full ExternalId object]
+    private List<Object> externalIds;
+
+    @Valid
+    private AuditInfo auditInfo;
+}
+
+/**
+ * 2. ORDER ITEM DEFINITIONS
+ */
+@Data @NoArgsConstructor @AllArgsConstructor
+class PurchaseOrderItemExt {
+    @NotNull private String id;
+    private String name;
+    private String code;
+    private String plant;
+    private String unit;
+    private String currency;
+    private Double unitPrice;
+    private Integer quantity;
+    private AuditInfo auditInfo;
+}
+
+@Data @NoArgsConstructor @AllArgsConstructor
+class PurchaseOrderItem {
+    @NotNull private String id;
+    private String name;
+    private String code;
+    private Double unitPrice;
+    private Integer quantity;
+    private AuditInfo auditInfo;
+}
+
+/**
+ * 3. EXTERNAL IDENTIFIERS
+ */
+@Data @NoArgsConstructor @AllArgsConstructor
+class ExternalId {
+    @NotNull private String id;
+    @NotNull private String externalId;
+    @NotNull private List<Object> externalIdType; // anyOf [String, ExternalIdType]
+    private Status status;
+
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd'T'HH:mm:ss.SSSXXX")
+    private OffsetDateTime statusLastChangedDate;
+
+    public enum Status { VALID, INVALID }
+}
+
+@Data @NoArgsConstructor @AllArgsConstructor
+class ExternalIdType {
+    @NotNull private String id;
+    @NotNull private String name;
+}
+
+/**
+ * 4. SHARED AUDIT COMPONENT
+ */
+@Data @NoArgsConstructor @AllArgsConstructor
+class AuditInfo {
+    @NotNull private Boolean isDeleted;
+    @NotNull private String createdBy;
+    @NotNull private String updatedBy;
+
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd'T'HH:mm:ss.SSSXXX")
+    private OffsetDateTime createdDate;
+
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd'T'HH:mm:ss.SSSXXX")
+    private OffsetDateTime updatedDate;
+}
+
+/**
+ * 5. REST CONTROLLER (Handles the Array/Schema root)
+ */
+@org.springframework.web.bind.annotation.RestController
+@org.springframework.web.bind.annotation.RequestMapping("/api/v1/purchase-orders")
+class PurchaseOrderController {
+
+    @org.springframework.web.bind.annotation.PostMapping
+    public org.springframework.http.ResponseEntity<List<PurchaseOrderExt>> processOrders(
+            @Valid @org.springframework.web.bind.annotation.RequestBody List<PurchaseOrderExt> orders) {
+        // Logic to process the collection of orders
+        return org.springframework.http.ResponseEntity.ok(orders);
+    }
+}

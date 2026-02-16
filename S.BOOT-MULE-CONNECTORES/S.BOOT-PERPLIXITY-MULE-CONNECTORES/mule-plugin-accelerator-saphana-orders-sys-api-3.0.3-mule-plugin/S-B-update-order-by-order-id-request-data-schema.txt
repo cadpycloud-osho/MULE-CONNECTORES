@@ -1,0 +1,111 @@
+package com.example.order;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.*;
+import java.math.BigDecimal;
+import java.time.OffsetDateTime;
+import java.util.List;
+
+/**
+ * Update Order By Order ID Request
+ * Generated from update-order-by-order-id-request-data-schema.json
+ */
+public class UpdateOrderRequest {
+
+    @NotBlank
+    private String orderId;
+
+    private String orderStatus;
+    private String description;
+
+    @Valid
+    private List<OrderItem> items;
+
+    @DecimalMin(value = "0.0", inclusive = true)
+    private BigDecimal totalAmount;
+
+    private OffsetDateTime orderStartDate;
+    private OffsetDateTime orderEndDate;
+
+    public UpdateOrderRequest() {
+    }
+
+    public UpdateOrderRequest(String orderId,
+                              String orderStatus,
+                              String description,
+                              List<OrderItem> items,
+                              BigDecimal totalAmount,
+                              OffsetDateTime orderStartDate,
+                              OffsetDateTime orderEndDate) {
+        this.orderId = orderId;
+        this.orderStatus = orderStatus;
+        this.description = description;
+        this.items = items;
+        this.totalAmount = totalAmount;
+        this.orderStartDate = orderStartDate;
+        this.orderEndDate = orderEndDate;
+    }
+
+    public String getOrderId() { return orderId; }
+    public void setOrderId(String orderId) { this.orderId = orderId; }
+
+    public String getOrderStatus() { return orderStatus; }
+    public void setOrderStatus(String orderStatus) { this.orderStatus = orderStatus; }
+
+    public String getDescription() { return description; }
+    public void setDescription(String description) { this.description = description; }
+
+    public List<OrderItem> getItems() { return items; }
+    public void setItems(List<OrderItem> items) { this.items = items; }
+
+    public BigDecimal getTotalAmount() { return totalAmount; }
+    public void setTotalAmount(BigDecimal totalAmount) { this.totalAmount = totalAmount; }
+
+    public OffsetDateTime getOrderStartDate() { return orderStartDate; }
+    public void setOrderStartDate(OffsetDateTime orderStartDate) { this.orderStartDate = orderStartDate; }
+
+    public OffsetDateTime getOrderEndDate() { return orderEndDate; }
+    public void setOrderEndDate(OffsetDateTime orderEndDate) { this.orderEndDate = orderEndDate; }
+
+    /**
+     * Order Item
+     */
+    public static class OrderItem {
+
+        @NotBlank
+        private String productId;
+
+        @DecimalMin(value = "0.0", inclusive = true)
+        private BigDecimal quantity;
+
+        @DecimalMin(value = "0.0", inclusive = true)
+        private BigDecimal unitPrice;
+
+        @DecimalMin(value = "0.0", inclusive = true)
+        private BigDecimal lineTotal;
+
+        public OrderItem() {}
+
+        public OrderItem(String productId,
+                         BigDecimal quantity,
+                         BigDecimal unitPrice,
+                         BigDecimal lineTotal) {
+            this.productId = productId;
+            this.quantity = quantity;
+            this.unitPrice = unitPrice;
+            this.lineTotal = lineTotal;
+        }
+
+        public String getProductId() { return productId; }
+        public void setProductId(String productId) { this.productId = productId; }
+
+        public BigDecimal getQuantity() { return quantity; }
+        public void setQuantity(BigDecimal quantity) { this.quantity = quantity; }
+
+        public BigDecimal getUnitPrice() { return unitPrice; }
+        public void setUnitPrice(BigDecimal unitPrice) { this.unitPrice = unitPrice; }
+
+        public BigDecimal getLineTotal() { return lineTotal; }
+        public void setLineTotal(BigDecimal lineTotal) { this.lineTotal = lineTotal; }
+    }
+}

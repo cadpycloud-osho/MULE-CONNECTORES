@@ -1,0 +1,53 @@
+import org.apache.camel.CamelContext;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.component.hazelcast.processor.idempotent.HazelcastIdempotentRepository;
+import org.apache.camel.impl.DefaultCamelContext;
+import com.hazelcast.core.Hazelcast;
+import com.hazelcast.core.HazelcastInstance;
+
+/**
+ * MULE TO CAMEL CONVERSION: OBJECT STORE EQUIVALENT
+ * Mule Object Store Connector (v1.2.2) -> Camel Hazelcast Idempotent Repository
+ */
+public class ObjectStoreReplacementRoute extends RouteBuilder {
+
+    public static void main(String[] args) throws Exception {
+        CamelContext context = new DefaultCamelContext();
+        context.addRoutes(new ObjectStoreReplacementRoute());
+        context.start();
+        Thread.sleep(5000);
+        context.stop();
+    }
+
+    @Override
+    public void configure() throws Exception {
+        
+        // 1. Initialize the 'Object Store' equivalent (Hazelcast Instance)
+        // In Mule, this is managed by the runtime; in Camel, we define the bean.
+        HazelcastInstance hzInstance = Hazelcast.newHazelcastInstance();
+        HazelcastIdempotentRepository myObjectStore = new HazelcastIdempotentRepository(hzInstance, "mule-style-object-store");
+
+        // 2. The Route Logic
+        from("direct:storeData")
+            .routeId("mule-object-store-migration")
+            
+            // This replicates the 'Store' or 'Is Present' logic of Mule Object Store
+            // It uses a unique header (e.g., CorrelationId) as the Key
+            .idempotentConsumer(header("CorrelationId"), myObjectStore)
+                .eager(true)           // Check before processing (similar to Mule)
+                .skipDuplicate(true)    // If key exists, it won't process again
+                
+                .log("Key not found in Object Store. Processing and storing: ${header.CorrelationId}")
+                .to("mock:processPayload")
+            .end()
+            
+            .log("Finished check for CorrelationId: ${header.CorrelationId}");
+
+        // Example of "Retrieve" or "Remove" logic via Hazelcast Component
+        from("direct:getFromStore")
+            .setHeader("hazelcast.operation", constant("get"))
+            .setHeader("hazelcast.objectId", header("CorrelationId"))
+            .to("hazelcast-map:mule-style-object-store")
+            .log("Retrieved value from store: ${body}");
+    }
+}

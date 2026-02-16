@@ -1,0 +1,204 @@
+package com.example.demo.model;
+
+import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.io.Serializable;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.util.List;
+
+/**
+ * PurchaseOrderExt Model
+ */
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+@JsonInclude(JsonInclude.Include.NON_NULL)
+public class PurchaseOrderExt implements Serializable {
+
+    private static final long serialVersionUID = 1L;
+
+    /**
+     * Required
+     * anyOf: string | null
+     */
+    @NotNull(message = "id is required")
+    private String id;
+
+    /**
+     * anyOf: string | PurchaseOrderItemExt
+     */
+    private List<Object> orderLineItemsExt;
+
+    private String currency;
+    private String nativeId;
+    private String companyCode;
+    private String purchaseOrderNumber;
+    private String paymentTerms;
+
+    /**
+     * format: date
+     */
+    @JsonFormat(pattern = "yyyy-MM-dd")
+    private LocalDate purchaseOrderDate;
+
+    private String supplierId;
+    private String purchasingOrganization;
+
+    /**
+     * anyOf: boolean | null
+     */
+    private Boolean exported;
+
+    /**
+     * anyOf: string | PurchaseOrderItem
+     */
+    private List<Object> orderLineItems;
+
+    /**
+     * anyOf: string | ExternalId
+     */
+    private List<Object> externalIds;
+
+    @Valid
+    private AuditInfo auditInfo;
+
+    // ===========================
+    // AuditInfo
+    // ===========================
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public static class AuditInfo implements Serializable {
+
+        private static final long serialVersionUID = 1L;
+
+        @NotNull
+        private Boolean isDeleted;
+
+        @NotBlank
+        private String createdBy;
+
+        @NotBlank
+        private String updatedBy;
+
+        @NotNull
+        @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ssXXX")
+        private OffsetDateTime updatedDate;
+
+        @NotNull
+        @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ssXXX")
+        private OffsetDateTime createdDate;
+    }
+
+    // ===========================
+    // PurchaseOrderItemExt
+    // ===========================
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public static class PurchaseOrderItemExt implements Serializable {
+
+        private static final long serialVersionUID = 1L;
+
+        private String plant;
+        private String unit;
+        private String currency;
+
+        @NotNull
+        private String id;
+
+        private String name;
+        private String code;
+        private BigDecimal unitPrice;
+        private Integer quantity;
+
+        @Valid
+        private AuditInfo auditInfo;
+    }
+
+    // ===========================
+    // PurchaseOrderItem
+    // ===========================
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public static class PurchaseOrderItem implements Serializable {
+
+        private static final long serialVersionUID = 1L;
+
+        @NotNull
+        private String id;
+
+        private String name;
+        private String code;
+        private BigDecimal unitPrice;
+        private Integer quantity;
+
+        @Valid
+        private AuditInfo auditInfo;
+    }
+
+    // ===========================
+    // ExternalId
+    // ===========================
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public static class ExternalId implements Serializable {
+
+        private static final long serialVersionUID = 1L;
+
+        @NotNull
+        private String id;
+
+        @NotBlank
+        private String externalId;
+
+        /**
+         * anyOf: string | ExternalIdType
+         */
+        @NotNull
+        private List<Object> externalIdType;
+
+        private Status status;
+
+        @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ssXXX")
+        private OffsetDateTime statusLastChangedDate;
+
+        public enum Status {
+            VALID,
+            INVALID
+        }
+    }
+
+    // ===========================
+    // ExternalIdType
+    // ===========================
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public static class ExternalIdType implements Serializable {
+
+        private static final long serialVersionUID = 1L;
+
+        @NotNull
+        private String id;
+
+        @NotBlank
+        private String name;
+    }
+}

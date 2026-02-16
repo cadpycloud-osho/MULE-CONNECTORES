@@ -1,0 +1,146 @@
+package com.enterprise.camel;
+
+import org.apache.camel.*;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.impl.DefaultCamelContext;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.apache.camel.support.processor.idempotent.MemoryIdempotentRepository;
+import org.apache.camel.component.jackson.JacksonDataFormat;
+
+import java.time.OffsetDateTime;
+import java.util.*;
+
+public class EnterpriseGetOrdersApp {
+
+    public static void main(String[] args) throws Exception {
+
+        CamelContext context = new DefaultCamelContext();
+        MemoryIdempotentRepository repo =
+                MemoryIdempotentRepository.memoryIdempotentRepository(2000);
+
+        context.addRoutes(new RouteBuilder() {
+            @Override
+            public void configure() {
+
+                JacksonDataFormat jackson = new JacksonDataFormat(List.class);
+
+                // ======================================================
+                // GLOBAL ERROR HANDLER
+                // ======================================================
+
+                errorHandler(deadLetterChannel("direct:dlq")
+                        .maximumRedeliveries(3)
+                        .redeliveryDelay(2000)
+                        .retryAttemptedLogLevel(LoggingLevel.WARN));
+
+                onException(Exception.class)
+                        .handled(true)
+                        .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(500))
+                        .setBody(simple("{\"status\":\"ERROR\",\"message\":\"${exception.message}\"}"));
+
+                // ======================================================
+                // REST CONFIG
+                // ======================================================
+
+                restConfiguration()
+                        .component("netty-http")
+                        .host("0.0.0.0")
+                        .port(8080)
+                        .bindingMode(RestBindingMode.off);
+
+                rest("/enterprise/orders")
+                        .get()
+                        .produces("application/json")
+                        .to("direct:get-orders");
+
+                // ======================================================
+                // GET ORDERS ROUTE
+                // ======================================================
+
+                from("direct:get-orders")
+                        .routeId("enterprise-get-orders")
+
+                        // Correlation ID
+                        .process(e ->
+                                e.getIn().setHeader("X-Correlation-ID",
+                                        UUID.randomUUID().toString()))
+
+                        .log("Fetching Orders | CorrelationId=${header.X-Correlation-ID}")
+
+                        // Optional pagination
+                        .process(exchange -> {
+                            String offset =
+                                    exchange.getIn().getHeader("offset", String.class);
+                            String limit =
+                                    exchange.getIn().getHeader("limit", String.class);
+
+                            exchange.setProperty("OFFSET",
+                                    offset == null ? 0 : Integer.parseInt(offset));
+                            exchange.setProperty("LIMIT",
+                                    limit == null ? 10 : Integer.parseInt(limit));
+                        })
+
+                        // Idempotent GET (safe)
+                        .idempotentConsumer(simple("${header.X-Correlation-ID}"), repo)
+                        .skipDuplicate(false)
+
+                        // Simulated DB fetch
+                        .process(exchange -> {
+
+                            int offset =
+                                    exchange.getProperty("OFFSET", Integer.class);
+                            int limit =
+                                    exchange.getProperty("LIMIT", Integer.class);
+
+                            List<Map<String, Object>> orders = new ArrayList<>();
+
+                            for (int i = offset; i < offset + limit; i++) {
+
+                                Map<String, Object> order = new LinkedHashMap<>();
+                                order.put("id", String.valueOf(i));
+                                order.put("orderNumber", "ORD-" + i);
+                                order.put("requestedStartDate",
+                                        OffsetDateTime.now().toLocalDate().toString());
+                                order.put("salesOrderStatus", "CREATED");
+                                order.put("salesOrderType", "INITIAL");
+                                order.put("orderCurrency", "AUD");
+
+                                // Line Items
+                                Map<String, Object> item = new LinkedHashMap<>();
+                                item.put("id", UUID.randomUUID().toString());
+                                item.put("orderProductNumber", "PROD-" + i);
+                                item.put("orderedQuantity", 1);
+                                item.put("orderedQuantityUnitOfMeasure", "UNIT");
+                                item.put("allocatedQuantityUnitOfMeasure", "UNIT");
+                                item.put("totalPrice", 100);
+
+                                order.put("orderLineItems",
+                                        Collections.singletonList(item));
+
+                                orders.add(order);
+                            }
+
+                            exchange.getIn().setBody(orders);
+                        })
+
+                        .marshal(jackson)
+
+                        // Schema validation
+                        .to("json-validator:get-orders-response-data-schema.json");
+
+                // ======================================================
+                // DLQ
+                // ======================================================
+
+                from("direct:dlq")
+                        .routeId("dead-letter")
+                        .log(LoggingLevel.ERROR,
+                                "Moved to DLQ | CorrelationId=${header.X-Correlation-ID}");
+            }
+        });
+
+        context.start();
+        System.out.println("Enterprise GET Orders API running on port 8080");
+        Thread.sleep(Long.MAX_VALUE);
+    }
+}

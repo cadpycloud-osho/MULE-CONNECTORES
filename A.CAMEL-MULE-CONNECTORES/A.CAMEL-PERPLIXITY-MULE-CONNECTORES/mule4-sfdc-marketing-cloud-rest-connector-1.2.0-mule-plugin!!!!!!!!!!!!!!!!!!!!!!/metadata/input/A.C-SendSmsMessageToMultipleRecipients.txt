@@ -1,0 +1,144 @@
+package com.example.channel;
+
+import lombok.Data;
+import org.apache.camel.Exchange;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.apache.camel.main.SimpleMain;
+import org.apache.camel.validator.jsonschema.JsonSchemaValidator;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.util.List;
+import java.util.Map;
+
+public class SmsResponseCamelApp {
+    private static final Logger log = LoggerFactory.getLogger(SmsResponseCamelApp.class);
+
+    public static void main(String[] args) throws Exception {
+        SimpleMain main = new SimpleMain();
+        main.configure().addRoutesBuilder(new SmsResponseRouteBuilder());
+        main.run(args);
+    }
+
+    // ================= ROUTE BUILDER =================
+    public static class SmsResponseRouteBuilder extends RouteBuilder {
+        @Override
+        public void configure() {
+            // Configure REST DSL
+            restConfiguration()
+                .component("servlet")
+                .host("0.0.0.0")
+                .port(8080)
+                .bindingMode(RestBindingMode.json);
+
+            // Test endpoint
+            rest("/api")
+                .get("/test")
+                .route()
+                .transform(constant("SMS Response API Running"))
+                .log("Test endpoint called");
+
+            // Response validation endpoint
+            rest("/api/sms-response/validate")
+                .post()
+                .consumes("application/json")
+                .route()
+                .routeId("sms-response-validate")
+                .log("Validating SMS Response payload")
+                .to("direct:validateSmsResponse")
+                .choice()
+                    .when(header(Exchange.VALIDATION_RESULT).isEqualTo(true))
+                        .setHeader("CamelHttpResponseCode", constant(200))
+                        .setBody(simple("VALID SMS Response - RequestId: ${body.requestId}, ErrorCode: ${body.errorcode}"))
+                        .log("SMS Response VALID: ${body.requestId}")
+                    .otherwise()
+                        .setHeader("CamelHttpResponseCode", constant(400))
+                        .setBody(simple("SMS Response validation failed: ${header.CamelValidationException}"))
+                        .log("SMS Response validation FAILED");
+
+            // Main SMS Response endpoint
+            rest("/api/sms-response")
+                .post()
+                .type(SmsResponse.class)
+                .outType(SmsResponse.class)
+                .route()
+                .routeId("sms-response-main")
+                .log("Processing SMS Response: RequestId=${body.requestId}, ErrorCode=${body.errorcode}")
+                .to("direct:validateSmsResponse")
+                .choice()
+                    .when(header(Exchange.VALIDATION_RESULT).isEqualTo(true))
+                        .log("✓ SMS Response processed - ${body.responses.size()} recipients")
+                        .setHeader("CamelHttpResponseCode", constant(200))
+                        .setBody(exchange -> exchange.getIn().getBody(SmsResponse.class))
+                    .otherwise()
+                        .setHeader("CamelHttpResponseCode", constant(400))
+                        .setBody(simple("Invalid SMS Response: ${header.CamelValidationException}"))
+                        .log("✗ SMS Response validation FAILED");
+
+            // Response validation route
+            from("direct:validateSmsResponse")
+                .routeId("validate-sms-response")
+                .to("direct:loadSmsResponseSchema")
+                .setHeader(JsonSchemaValidator.SCHEMA, simple("${body}"))
+                .to("validator:json-schema")
+                .log("SMS Response schema validation completed");
+        }
+
+        private String getSmsResponseSchema() {
+            return """
+                {
+                  "$schema": "http://json-schema.org/draft-04/schema#",
+                  "$ref": "#/definitions/schema",
+                  "definitions": {
+                    "schema": {
+                      "additionalProperties": true,
+                      "type": "object",
+                      "required": ["requestId","errorcode","responses"],
+                      "properties": {
+                        "definitionKey": {"type": "string"},
+                        "recipients": {
+                          "type": "array",
+                          "items": {"$ref": "#/definitions/recipient"}
+                        },
+                        "attributes": {"type": "object"}
+                      }
+                    },
+                    "recipient": {
+                      "additionalProperties": true,
+                      "type": "object",
+                      "properties": {
+                        "contactKey": {"type": "string"},
+                        "to": {"type": "string"},
+                        "messageKey": {"type": "string"},
+                        "attributes": {"type": "object"}
+                      }
+                    }
+                  }
+                }
+                """;
+        }
+
+        from("direct:loadSmsResponseSchema")
+            .setBody(constant(getSmsResponseSchema()));
+    }
+
+    // ================= MODEL CLASSES =================
+    @Data
+    public static class SmsResponse {
+        private String requestId;
+        private String errorcode;
+        private List<Recipient> responses;
+        private String definitionKey;
+        private List<Recipient> recipients;
+        private Map<String, Object> attributes;
+    }
+
+    @Data
+    public static class Recipient {
+        private String contactKey;
+        private String to;
+        private String messageKey;
+        private Map<String, Object> attributes;
+    }
+}

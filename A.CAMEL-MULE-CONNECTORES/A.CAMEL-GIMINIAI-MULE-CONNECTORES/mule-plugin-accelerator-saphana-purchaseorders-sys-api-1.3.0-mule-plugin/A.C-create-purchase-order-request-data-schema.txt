@@ -1,0 +1,94 @@
+import org.apache.camel.CamelContext;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.impl.DefaultCamelContext;
+import org.apache.camel.model.dataformat.JsonLibrary;
+import java.util.List;
+import java.io.Serializable;
+
+/**
+ * Single file implementation for Purchase Order Schema processing.
+ * Includes Camel Route and POJO Data Models.
+ */
+public class PurchaseOrderCamelApp {
+
+    public static void main(String[] args) throws Exception {
+        CamelContext context = new DefaultCamelContext();
+        
+        context.addRoutes(new RouteBuilder() {
+            @Override
+            public void configure() throws Exception {
+                // Route to transform JSON input to PurchaseOrderExt Objects
+                from("direct:processPurchaseOrder")
+                    .unmarshal().json(JsonLibrary.Jackson, PurchaseOrderExt[].class)
+                    .split(body())
+                    .log("Processing PO Number: ${body.purchaseOrderNumber}")
+                    .to("mock:result");
+            }
+        });
+
+        context.start();
+        Thread.sleep(2000);
+        context.stop();
+    }
+
+    // --- DATA MODELS (Definitions from JSON Schema) ---
+
+    public static class PurchaseOrderExt implements Serializable {
+        public String id;
+        public List<Object> orderLineItemsExt; // Can be String or PurchaseOrderItemExt
+        public String currency;
+        public String nativeId;
+        public String companyCode;
+        public String purchaseOrderNumber;
+        public String paymentTerms;
+        public String purchaseOrderDate; // Format: date
+        public String supplierId;
+        public String purchasingOrganization;
+        public Boolean exported;
+        public List<Object> orderLineItems; // Can be String or PurchaseOrderItem
+        public List<Object> externalIds;    // Can be String or ExternalId
+        public AuditInfo auditInfo;
+    }
+
+    public static class PurchaseOrderItemExt implements Serializable {
+        public String id;
+        public String plant;
+        public String unit;
+        public String currency;
+        public String name;
+        public String code;
+        public Double unitPrice;
+        public Integer quantity;
+        public AuditInfo auditInfo;
+    }
+
+    public static class PurchaseOrderItem implements Serializable {
+        public String id;
+        public String name;
+        public String code;
+        public Double unitPrice;
+        public Integer quantity;
+        public AuditInfo auditInfo;
+    }
+
+    public static class ExternalId implements Serializable {
+        public String id;
+        public String externalId;
+        public List<Object> externalIdType; // Can be String or ExternalIdType
+        public String status; // Enum: VALID, INVALID
+        public String statusLastChangedDate; // Format: date-time
+    }
+
+    public static class ExternalIdType implements Serializable {
+        public String id;
+        public String name;
+    }
+
+    public static class AuditInfo implements Serializable {
+        public String createdDate; // Format: date-time
+        public String createdBy;
+        public String updatedDate; // Format: date-time
+        public String updatedBy;
+        public Boolean isDeleted;
+    }
+}

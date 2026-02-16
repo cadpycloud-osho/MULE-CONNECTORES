@@ -1,0 +1,57 @@
+import org.apache.camel.CamelContext;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.impl.DefaultCamelContext;
+import org.apache.camel.support.jsse.SSLContextParameters;
+
+/**
+ * Converted from Mule Email Connector Descriptor.
+ * Logic mapping:
+ * 1. EmailConnector -> Camel Mail Component (IMAP/SMTP/POP3)
+ * 2. org.mule.extension.email.api.attachment -> Camel Message Attachments
+ * 3. org.mule.extension.email.api.predicate -> Camel Content-Based Router
+ */
+public class EmailConnectorRoute {
+
+    public static void main(String[] args) throws Exception {
+        CamelContext context = new DefaultCamelContext();
+
+        context.addRoutes(new RouteBuilder() {
+            @Override
+            public void configure() {
+                
+                // 1. SENDING EMAIL (SMTP) - Equivalent to Email:Send in Mule
+                from("direct:sendEmail")
+                    .routeId("email-sender-route")
+                    .setHeader("Subject", constant("Report Generated"))
+                    .setHeader("To", constant("user@example.com"))
+                    .setHeader("From", constant("system@example.com"))
+                    // Handling attachments (org.mule.extension.email.api.attachment)
+                    .process(exchange -> {
+                        exchange.getIn().addAttachment("report.pdf", 
+                            new javax.activation.DataHandler(new javax.mail.util.ByteArrayDataSource("content".getBytes(), "application/pdf")));
+                    })
+                    .to("smtp://smtp.example.com:587?username=admin&password=password&starttls=true")
+                    .log("Email sent successfully.");
+
+                // 2. RECEIVING EMAIL (IMAP) - Equivalent to Email:On New Email
+                from("imaps://imap.example.com:993?username=user&password=pass&delete=false&unseen=true")
+                    .routeId("email-receiver-route")
+                    // Filtering logic (org.mule.extension.email.api.predicate)
+                    .choice()
+                        .when(header("Subject").contains("URGENT"))
+                            .log("Priority processing for urgent email: ${body}")
+                            .to("direct:priorityQueue")
+                        .otherwise()
+                            .log("Standard email received")
+                    .end();
+            }
+        });
+
+        context.start();
+        Thread.sleep(10000); // Wait for the pollers to trigger
+        context.stop();
+    }
+}
+
+
+

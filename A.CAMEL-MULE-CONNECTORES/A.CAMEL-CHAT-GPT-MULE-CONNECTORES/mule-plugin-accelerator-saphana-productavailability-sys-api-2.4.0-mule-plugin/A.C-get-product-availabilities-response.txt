@@ -1,0 +1,71 @@
+package com.example.api.model;
+
+import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import lombok.Data;
+
+import java.time.OffsetDateTime;
+
+@Data
+@JsonInclude(JsonInclude.Include.NON_NULL)
+public class ProductAvailability {
+
+    // ================= ROOT FIELDS =================
+
+    @NotNull
+    private String id; // nullable allowed by schema but required presence
+
+    @NotBlank
+    private String productId;
+
+    private String productName;
+
+    private String externalId;
+
+    private String variantId;
+
+    private String locationId;
+
+    private String locationName;
+
+    private LocationType locationType;
+
+    private Integer quantityInStock;
+
+    @Valid
+    private AuditInfo auditInfo;
+
+
+    // ================= ENUM =================
+
+    public enum LocationType {
+        STORE,
+        WAREHOUSE,
+        PARTNER
+    }
+
+
+    // ================= AUDIT INFO =================
+
+    @Data
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public static class AuditInfo {
+
+        @JsonFormat(shape = JsonFormat.Shape.STRING)
+        private OffsetDateTime createdDate;
+
+        @NotBlank
+        private String createdBy;
+
+        @JsonFormat(shape = JsonFormat.Shape.STRING)
+        private OffsetDateTime updatedDate;
+
+        @NotBlank
+        private String updatedBy;
+
+        private Boolean isDeleted;
+    }
+}

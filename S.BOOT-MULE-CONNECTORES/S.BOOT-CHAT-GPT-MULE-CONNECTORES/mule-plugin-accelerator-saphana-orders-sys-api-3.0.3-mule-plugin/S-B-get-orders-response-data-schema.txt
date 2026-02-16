@@ -1,0 +1,273 @@
+package com.example.order;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.DecimalMin;
+
+import java.math.BigDecimal;
+import java.time.OffsetDateTime;
+import java.util.List;
+
+/**
+ * Get Orders API Response
+ * Root type: Array of Order
+ */
+public class GetOrdersResponse {
+
+    @Valid
+    private List<Order> orders;
+
+    public GetOrdersResponse() {}
+
+    public GetOrdersResponse(List<Order> orders) {
+        this.orders = orders;
+    }
+
+    public List<Order> getOrders() {
+        return orders;
+    }
+
+    public void setOrders(List<Order> orders) {
+        this.orders = orders;
+    }
+
+    // ===========================
+    // Order Object
+    // ===========================
+    public static class Order {
+
+        @NotBlank
+        private String id;
+
+        @NotBlank
+        private String orderNumber;
+
+        @NotNull
+        private OffsetDateTime requestedStartDate;
+
+        private String name;
+        private String description;
+        private String orderCurrency;
+        private String salesOrderType;
+        private String salesOrderStatus;
+
+        private OffsetDateTime purchaseOrderDate;
+        private OffsetDateTime orderStartDate;
+        private OffsetDateTime orderEndDate;
+        private OffsetDateTime promiseDate;
+
+        private String sellerId;
+        private String soldToCustomerId;
+        private String billToCustomerId;
+        private String billToEmailAddress;
+        private String billToPhoneNumber;
+
+        @Valid
+        private Address billToAddress;
+
+        @Valid
+        private Address shipToAddress;
+
+        @Valid
+        private List<SalesOrderProduct> orderLineItems;
+
+        // Financial Totals
+        @DecimalMin("0.0")
+        private BigDecimal totalProductAmount;
+
+        @DecimalMin("0.0")
+        private BigDecimal totalProductTaxAmount;
+
+        @DecimalMin("0.0")
+        private BigDecimal totalAmount;
+
+        @DecimalMin("0.0")
+        private BigDecimal totalTaxAmount;
+
+        @DecimalMin("0.0")
+        private BigDecimal totalWithTaxAmount;
+
+        @DecimalMin("0.0")
+        private BigDecimal paidAmount;
+
+        @Valid
+        private AuditInfo auditInfo;
+
+        public Order() {}
+
+        // Getters and Setters
+
+        public String getId() { return id; }
+        public void setId(String id) { this.id = id; }
+
+        public String getOrderNumber() { return orderNumber; }
+        public void setOrderNumber(String orderNumber) { this.orderNumber = orderNumber; }
+
+        public OffsetDateTime getRequestedStartDate() { return requestedStartDate; }
+        public void setRequestedStartDate(OffsetDateTime requestedStartDate) { this.requestedStartDate = requestedStartDate; }
+
+        public String getName() { return name; }
+        public void setName(String name) { this.name = name; }
+
+        public String getDescription() { return description; }
+        public void setDescription(String description) { this.description = description; }
+
+        public String getOrderCurrency() { return orderCurrency; }
+        public void setOrderCurrency(String orderCurrency) { this.orderCurrency = orderCurrency; }
+
+        public String getSalesOrderType() { return salesOrderType; }
+        public void setSalesOrderType(String salesOrderType) { this.salesOrderType = salesOrderType; }
+
+        public String getSalesOrderStatus() { return salesOrderStatus; }
+        public void setSalesOrderStatus(String salesOrderStatus) { this.salesOrderStatus = salesOrderStatus; }
+
+        public OffsetDateTime getPurchaseOrderDate() { return purchaseOrderDate; }
+        public void setPurchaseOrderDate(OffsetDateTime purchaseOrderDate) { this.purchaseOrderDate = purchaseOrderDate; }
+
+        public OffsetDateTime getOrderStartDate() { return orderStartDate; }
+        public void setOrderStartDate(OffsetDateTime orderStartDate) { this.orderStartDate = orderStartDate; }
+
+        public OffsetDateTime getOrderEndDate() { return orderEndDate; }
+        public void setOrderEndDate(OffsetDateTime orderEndDate) { this.orderEndDate = orderEndDate; }
+
+        public OffsetDateTime getPromiseDate() { return promiseDate; }
+        public void setPromiseDate(OffsetDateTime promiseDate) { this.promiseDate = promiseDate; }
+
+        public String getSellerId() { return sellerId; }
+        public void setSellerId(String sellerId) { this.sellerId = sellerId; }
+
+        public String getSoldToCustomerId() { return soldToCustomerId; }
+        public void setSoldToCustomerId(String soldToCustomerId) { this.soldToCustomerId = soldToCustomerId; }
+
+        public String getBillToCustomerId() { return billToCustomerId; }
+        public void setBillToCustomerId(String billToCustomerId) { this.billToCustomerId = billToCustomerId; }
+
+        public String getBillToEmailAddress() { return billToEmailAddress; }
+        public void setBillToEmailAddress(String billToEmailAddress) { this.billToEmailAddress = billToEmailAddress; }
+
+        public String getBillToPhoneNumber() { return billToPhoneNumber; }
+        public void setBillToPhoneNumber(String billToPhoneNumber) { this.billToPhoneNumber = billToPhoneNumber; }
+
+        public Address getBillToAddress() { return billToAddress; }
+        public void setBillToAddress(Address billToAddress) { this.billToAddress = billToAddress; }
+
+        public Address getShipToAddress() { return shipToAddress; }
+        public void setShipToAddress(Address shipToAddress) { this.shipToAddress = shipToAddress; }
+
+        public List<SalesOrderProduct> getOrderLineItems() { return orderLineItems; }
+        public void setOrderLineItems(List<SalesOrderProduct> orderLineItems) { this.orderLineItems = orderLineItems; }
+
+        public BigDecimal getTotalProductAmount() { return totalProductAmount; }
+        public void setTotalProductAmount(BigDecimal totalProductAmount) { this.totalProductAmount = totalProductAmount; }
+
+        public BigDecimal getTotalProductTaxAmount() { return totalProductTaxAmount; }
+        public void setTotalProductTaxAmount(BigDecimal totalProductTaxAmount) { this.totalProductTaxAmount = totalProductTaxAmount; }
+
+        public BigDecimal getTotalAmount() { return totalAmount; }
+        public void setTotalAmount(BigDecimal totalAmount) { this.totalAmount = totalAmount; }
+
+        public BigDecimal getTotalTaxAmount() { return totalTaxAmount; }
+        public void setTotalTaxAmount(BigDecimal totalTaxAmount) { this.totalTaxAmount = totalTaxAmount; }
+
+        public BigDecimal getTotalWithTaxAmount() { return totalWithTaxAmount; }
+        public void setTotalWithTaxAmount(BigDecimal totalWithTaxAmount) { this.totalWithTaxAmount = totalWithTaxAmount; }
+
+        public BigDecimal getPaidAmount() { return paidAmount; }
+        public void setPaidAmount(BigDecimal paidAmount) { this.paidAmount = paidAmount; }
+
+        public AuditInfo getAuditInfo() { return auditInfo; }
+        public void setAuditInfo(AuditInfo auditInfo) { this.auditInfo = auditInfo; }
+    }
+
+    // ===========================
+    // Address
+    // ===========================
+    public static class Address {
+
+        @NotBlank
+        private String addressLine1;
+
+        private String addressLine2;
+        private String cityName;
+        private String stateProvinceName;
+        private String countryName;
+        private String postalCodeText;
+
+        public Address() {}
+
+        public String getAddressLine1() { return addressLine1; }
+        public void setAddressLine1(String addressLine1) { this.addressLine1 = addressLine1; }
+
+        public String getAddressLine2() { return addressLine2; }
+        public void setAddressLine2(String addressLine2) { this.addressLine2 = addressLine2; }
+
+        public String getCityName() { return cityName; }
+        public void setCityName(String cityName) { this.cityName = cityName; }
+
+        public String getStateProvinceName() { return stateProvinceName; }
+        public void setStateProvinceName(String stateProvinceName) { this.stateProvinceName = stateProvinceName; }
+
+        public String getCountryName() { return countryName; }
+        public void setCountryName(String countryName) { this.countryName = countryName; }
+
+        public String getPostalCodeText() { return postalCodeText; }
+        public void setPostalCodeText(String postalCodeText) { this.postalCodeText = postalCodeText; }
+    }
+
+    // ===========================
+    // SalesOrderProduct
+    // ===========================
+    public static class SalesOrderProduct {
+
+        @NotBlank
+        private String id;
+
+        @NotBlank
+        private String orderProductNumber;
+
+        @DecimalMin("0.0")
+        private BigDecimal orderedQuantity;
+
+        @DecimalMin("0.0")
+        private BigDecimal unitPrice;
+
+        @DecimalMin("0.0")
+        private BigDecimal totalPrice;
+
+        @DecimalMin("0.0")
+        private BigDecimal totalTaxAmount;
+
+        @DecimalMin("0.0")
+        private BigDecimal totalWithTaxAmount;
+
+        public SalesOrderProduct() {}
+
+        // Getters and Setters omitted for brevity (add if needed)
+    }
+
+    // ===========================
+    // Audit Info
+    // ===========================
+    public static class AuditInfo {
+
+        private String createdBy;
+        private OffsetDateTime createdDate;
+        private String lastModifiedBy;
+        private OffsetDateTime lastModifiedDate;
+
+        public AuditInfo() {}
+
+        public String getCreatedBy() { return createdBy; }
+        public void setCreatedBy(String createdBy) { this.createdBy = createdBy; }
+
+        public OffsetDateTime getCreatedDate() { return createdDate; }
+        public void setCreatedDate(OffsetDateTime createdDate) { this.createdDate = createdDate; }
+
+        public String getLastModifiedBy() { return lastModifiedBy; }
+        public void setLastModifiedBy(String lastModifiedBy) { this.lastModifiedBy = lastModifiedBy; }
+
+        public OffsetDateTime getLastModifiedDate() { return lastModifiedDate; }
+        public void setLastModifiedDate(OffsetDateTime lastModifiedDate) { this.lastModifiedDate = lastModifiedDate; }
+    }
+}

@@ -1,0 +1,71 @@
+package com.example.response;
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import lombok.Data;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@SpringBootApplication
+public class ResponseApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(ResponseApplication.class, args);
+    }
+
+    // ================= CONTROLLER =================
+
+    @RestController
+    @RequestMapping("/api/responses")
+    @Validated
+    public static class ResponseController {
+
+        @PostMapping
+        public ResponseEntity<ApiResponse> process(
+                @Valid @RequestBody ApiResponse request) {
+
+            // You can add connector logic here
+
+            return ResponseEntity.ok(request);
+        }
+
+        @GetMapping("/health")
+        public String health() {
+            return "Service is running";
+        }
+    }
+
+    // ================= ROOT SCHEMA =================
+
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class ApiResponse {
+
+        @NotBlank
+        private String requestId;
+
+        @NotNull
+        private Double errorcode;   // JSON type: number
+
+        @NotNull
+        @Valid
+        private List<ResponseItem> responses;
+    }
+
+    // ================= RESPONSE OBJECT =================
+
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class ResponseItem {
+
+        @NotBlank
+        private String messageKey;
+    }
+}

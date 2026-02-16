@@ -1,0 +1,159 @@
+package com.example.camel;
+
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.annotation.Bean;
+
+import java.time.LocalDateTime;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
+@SpringBootApplication
+public class CamelApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(CamelApplication.class, args);
+    }
+
+    // ===================== MODEL =====================
+
+    public static class FileDownloadResponse {
+
+        private String CorrelationId;
+        private String PopReceipt;
+        private String DownloadLocation;
+        private Boolean IsDownLoadFileExist;
+        private String FileDownLoadErrorMessage;
+        private LocalDateTime LastDequeueDateTime;
+
+        // Getters and Setters
+
+        public String getCorrelationId() {
+            return CorrelationId;
+        }
+
+        public void setCorrelationId(String correlationId) {
+            CorrelationId = correlationId;
+        }
+
+        public String getPopReceipt() {
+            return PopReceipt;
+        }
+
+        public void setPopReceipt(String popReceipt) {
+            PopReceipt = popReceipt;
+        }
+
+        public String getDownloadLocation() {
+            return DownloadLocation;
+        }
+
+        public void setDownloadLocation(String downloadLocation) {
+            DownloadLocation = downloadLocation;
+        }
+
+        public Boolean getIsDownLoadFileExist() {
+            return IsDownLoadFileExist;
+        }
+
+        public void setIsDownLoadFileExist(Boolean isDownLoadFileExist) {
+            IsDownLoadFileExist = isDownLoadFileExist;
+        }
+
+        public String getFileDownLoadErrorMessage() {
+            return FileDownLoadErrorMessage;
+        }
+
+        public void setFileDownLoadErrorMessage(String fileDownLoadErrorMessage) {
+            FileDownLoadErrorMessage = fileDownLoadErrorMessage;
+        }
+
+        public LocalDateTime getLastDequeueDateTime() {
+            return LastDequeueDateTime;
+        }
+
+        public void setLastDequeueDateTime(LocalDateTime lastDequeueDateTime) {
+            LastDequeueDateTime = lastDequeueDateTime;
+        }
+    }
+
+    // ===================== IN-MEMORY STORE =====================
+
+    private static final Map<String, FileDownloadResponse> store = new ConcurrentHashMap<>();
+
+    // ===================== ROUTES =====================
+
+    @Bean
+    public RouteBuilder camelRoutes() {
+        return new RouteBuilder() {
+            @Override
+            public void configure() {
+
+                restConfiguration()
+                        .component("servlet")
+                        .bindingMode(RestBindingMode.json)
+                        .dataFormatProperty("prettyPrint", "true");
+
+                rest("/file")
+                        .post("/download")
+                        .type(FileDownloadResponse.class)
+                        .outType(FileDownloadResponse.class)
+                        .route()
+                        .process(exchange -> {
+                            FileDownloadResponse request =
+                                    exchange.getIn().getBody(FileDownloadResponse.class);
+
+                            // Auto set timestamp if null
+                            if (request.getLastDequeueDateTime() == null) {
+                                request.setLastDequeueDateTime(LocalDateTime.now());
+                            }
+
+                            store.put(request.getCorrelationId(), request);
+
+                            exchange.getMessage().setBody(request);
+                        })
+                        .endRest()
+
+                        .get("/download/{id}")
+                        .outType(FileDownloadResponse.class)
+                        .route()
+                        .process(exchange -> {
+                            String id = exchange.getIn().getHeader("id", String.class);
+                            FileDownloadResponse response = store.get(id);
+
+                            if (response == null) {
+                                throw new RuntimeException("Record not found");
+                            }
+
+                            exchange.getMessage().setBody(response);
+                        })
+                        .endRest();
+            }
+        };
+    }
+}
+
+
+
+
+
+
+Required Dependencies (pom.xml)
+
+<dependency>
+    <groupId>org.apache.camel.springboot</groupId>
+    <artifactId>camel-spring-boot-starter</artifactId>
+</dependency>
+
+<dependency>
+    <groupId>org.apache.camel.springboot</groupId>
+    <artifactId>camel-servlet-starter</artifactId>
+</dependency>
+
+<dependency>
+    <groupId>org.apache.camel.springboot</groupId>
+    <artifactId>camel-jackson-starter</artifactId>
+</dependency>
+

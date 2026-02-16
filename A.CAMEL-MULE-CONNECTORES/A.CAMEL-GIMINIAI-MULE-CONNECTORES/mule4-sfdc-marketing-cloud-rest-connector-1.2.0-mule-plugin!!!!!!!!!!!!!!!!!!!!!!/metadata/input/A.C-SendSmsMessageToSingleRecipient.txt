@@ -1,0 +1,82 @@
+package com.example.channel;
+
+import lombok.Data;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.stereotype.Component;
+
+import java.util.Map;
+
+@SpringBootApplication
+public class ChannelCamelApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(ChannelCamelApplication.class, args);
+    }
+
+    @Component
+    public class ChannelRoute extends RouteBuilder {
+
+        @Override
+        public void configure() throws Exception {
+
+            // Configure Camel REST DSL
+            restConfiguration()
+                .component("servlet")
+                .bindingMode(RestBindingMode.json)
+                .apiContextPath("/api-doc");
+
+            // Define the REST service
+            rest("/api/recipient-subscription")
+                .post()
+                    .type(RecipientRequest.class)
+                    .outType(RecipientRequest.class)
+                    .to("direct:processRecipientSubscription")
+                
+                .get("/test")
+                    .outType(String.class)
+                    .to("direct:testEndpoint");
+
+            // Processing Route
+            from("direct:processRecipientSubscription")
+                .log("Processing Definition: ${body.definitionKey}")
+                .log("Recipient: ${body.recipient.to} (ContactKey: ${body.recipient.contactKey})")
+                
+                // Conditional logic for Subscriptions
+                .choice()
+                    .when(simple("${body.subscriptions != null && body.subscriptions.resubscribe == true}"))
+                        .log("Resubscribe flag detected as TRUE for recipient")
+                    .otherwise()
+                        .log("No resubscribe action requested")
+                .end()
+                
+                .setBody(body());
+
+            from("direct:testEndpoint")
+                .transform().constant("Recipient Subscription Camel Service is Active");
+        }
+    }
+
+    // ================= MODELS (Mapped from JSON Schema) =================
+
+    @Data
+    public static class RecipientRequest {
+        private String definitionKey;
+        private Recipient recipient;
+        private Subscriptions subscriptions;
+    }
+
+    @Data
+    public static class Recipient {
+        private String contactKey;
+        private String to;
+        private Map<String, Object> attributes;
+    }
+
+    @Data
+    public static class Subscriptions {
+        private Boolean resubscribe;
+    }
+}

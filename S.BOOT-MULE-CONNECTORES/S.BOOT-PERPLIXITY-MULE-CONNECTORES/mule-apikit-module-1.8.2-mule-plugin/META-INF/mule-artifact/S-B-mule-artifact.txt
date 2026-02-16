@@ -1,0 +1,153 @@
+@SpringBootApplication
+public class ApikitApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(ApikitApplication.class, args);
+    }
+
+    @Bean
+    public ApikitProperties apikitProperties() {
+        return new ApikitProperties();
+    }
+
+    @Bean
+    public ApiKitRouter apiKitRouter() {
+        return new ApiKitRouter();
+    }
+
+    @RestController
+    @RequestMapping("/api")
+    public static class ApiKitRouter {
+
+        @GetMapping("/**")
+        public ResponseEntity<?> handleApiRequest(HttpServletRequest request) {
+            String path = request.getRequestURI().replaceFirst("^/api", "");
+            String method = request.getMethod();
+            
+            Map<String, Object> response = new HashMap<>();
+            response.put("name", "APIKit");
+            response.put("minMuleVersion", "4.1.1");
+            response.put("requiredProduct", "MULE");
+            response.put("path", path);
+            response.put("method", method);
+            response.put("status", "APIKit Spring Boot Router Active");
+            
+            return ResponseEntity.ok(response);
+        }
+
+        @GetMapping("/console")
+        public ResponseEntity<String> apiConsole() {
+            return ResponseEntity.ok()
+                .header("Content-Type", "text/html")
+                .body("""
+                    <!DOCTYPE html>
+                    <html>
+                    <head>
+                        <title>APIKit Console</title>
+                        <meta charset="utf-8">
+                        <meta name="viewport" content="width=device-width, initial-scale=1">
+                    </head>
+                    <body>
+                        <h1>APIKit Console</h1>
+                        <p>MuleSoft APIKit v4.1.1+ for Spring Boot</p>
+                        <p>Exported Packages Active:</p>
+                        <ul>
+                            <li>org.mule.module.apikit.api.*</li>
+                            <li>org.mule.module.apikit.api.spi.*</li>
+                            <li>org.mule.module.apikit.api.config.*</li>
+                            <li>org.mule.module.apikit.api.exception.*</li>
+                            <li>org.mule.module.apikit.api.uri.*</li>
+                            <li>org.mule.module.apikit.api.validation.*</li>
+                            <li>org.mule.module.apikit.api.console</li>
+                            <li>org.mule.module.apikit.api.deserializing</li>
+                            <li>org.mule.module.apikit.spi</li>
+                            <li>org.mule.apikit.model</li>
+                            <li>org.mule.parser.service</li>
+                        </ul>
+                        <p>Resources Available:</p>
+                        <ul>
+                            <li>/META-INF/</li>
+                            <li>/META-INF/mule-apikit.xsd</li>
+                            <li>/META-INF/spring.handlers</li>
+                            <li>/META-INF/spring.schemas</li>
+                            <li>/plugin-bootstrap.properties</li>
+                        </ul>
+                    </body>
+                    </html>
+                    """);
+        }
+    }
+
+    @Component
+    public static class ApikitInfo {
+        
+        public String getName() {
+            return "APIKit";
+        }
+        
+        public String getMinMuleVersion() {
+            return "4.1.1";
+        }
+        
+        public String getRequiredProduct() {
+            return "MULE";
+        }
+        
+        public List<String> getExportedPackages() {
+            return Arrays.asList(
+                "org.mule.module.apikit.api",
+                "org.mule.module.apikit.api.spi",
+                "org.mule.module.apikit.api.config",
+                "org.mule.module.apikit.api.exception",
+                "org.mule.module.apikit.api.uri",
+                "org.mule.module.apikit.api.validation",
+                "org.mule.module.apikit.api.console",
+                "org.mule.module.apikit.api.deserializing",
+                "org.mule.module.apikit.spi",
+                "org.mule.apikit.model",
+                "org.mule.parser.service"
+            );
+        }
+        
+        public List<String> getExportedResources() {
+            return Arrays.asList(
+                "/META-INF/",
+                "/META-INF/mule-apikit.xsd",
+                "/META-INF/spring.handlers",
+                "/META-INF/spring.schemas",
+                "/plugin-bootstrap.properties"
+            );
+        }
+    }
+}
+
+@Data
+@ConfigurationProperties(prefix = "apikit")
+class ApikitProperties {
+    private String minMuleVersion = "4.1.1";
+    private String requiredProduct = "MULE";
+    private List<String> exportedPackages = Arrays.asList(
+        "org.mule.module.apikit.api.*",
+        "org.mule.module.apikit.api.spi.*",
+        "org.mule.module.apikit.api.config.*"
+    );
+}
+
+
+pom.xml dependencies:
+
+<dependencies>
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-web</artifactId>
+    </dependency>
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-actuator</artifactId>
+    </dependency>
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-configuration-processor</artifactId>
+        <optional>true</optional>
+    </dependency>
+</dependencies>

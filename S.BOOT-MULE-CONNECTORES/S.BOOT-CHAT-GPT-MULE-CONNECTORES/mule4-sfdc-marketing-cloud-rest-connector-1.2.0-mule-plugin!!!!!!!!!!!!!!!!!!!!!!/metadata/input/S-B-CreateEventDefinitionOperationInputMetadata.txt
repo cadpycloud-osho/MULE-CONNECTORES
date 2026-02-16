@@ -1,0 +1,150 @@
+package com.example.event;
+
+import com.fasterxml.jackson.annotation.JsonFormat;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import lombok.Data;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.*;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
+
+@SpringBootApplication
+@Validated
+public class EventDefinitionApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(EventDefinitionApplication.class, args);
+    }
+
+    // ================= CONTROLLER =================
+
+    @RestController
+    @RequestMapping("/api/event-definition")
+    public static class EventDefinitionController {
+
+        @PostMapping
+        public ResponseEntity<EventDefinitionRequest> createEventDefinition(
+                @Valid @RequestBody EventDefinitionRequest request) {
+            return ResponseEntity.ok(request);
+        }
+
+        @GetMapping("/test")
+        public String test() {
+            return "Event Definition Application Running";
+        }
+    }
+
+    // ================= ROOT MODEL =================
+
+    @Data
+    public static class EventDefinitionRequest {
+
+        @NotBlank
+        private String type;
+
+        @NotBlank
+        private String name;
+
+        private String description;
+        private String mode;
+
+        @NotBlank
+        private String eventDefinitionKey;
+
+        private String sourceApplicationExtensionId;
+        private String iconUrl;
+        private Boolean isVisibleInPicker;
+        private String category;
+
+        @Valid
+        private EventArguments arguments;
+
+        private Map<String, Object> configuration;
+        private Map<String, Object> metaData;
+
+        @NotBlank
+        private String dataExtensionId;
+
+        private String dataExtensionName;
+        private String filterDefinitionTemplate;
+
+        @NotNull
+        @Valid
+        private EventSchema schema;
+
+        @Valid
+        private EventSchedule schedule;
+    }
+
+    // ================= EVENT SCHEMA =================
+
+    @Data
+    public static class EventSchema {
+        private String sendableCustomObjectField;
+        private String sendableSubscriberField;
+        private List<EventSchemaField> fields;
+    }
+
+    @Data
+    public static class EventSchemaField {
+        private String name;
+        private String dataType;
+        private String maxLength;
+        private Boolean isNullable;
+        private String defaultValue;
+    }
+
+    // ================= ARGUMENTS =================
+
+    @Data
+    public static class EventArguments {
+        private String criteria;
+    }
+
+    // ================= SCHEDULE =================
+
+    @Data
+    public static class EventSchedule {
+
+        @NotNull
+        @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss")
+        private LocalDateTime startDateTime;
+
+        @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss")
+        private LocalDateTime endDateTime;
+
+        private Double occurrences;
+
+        @NotBlank
+        private String endType;
+
+        @NotBlank
+        private String frequency;
+
+        @NotBlank
+        private String recurrencePattern;
+
+        private Double interval;
+
+        private Boolean sunday;
+        private Boolean monday;
+        private Boolean tuesday;
+        private Boolean wednesday;
+        private Boolean thursday;
+        private Boolean friday;
+        private Boolean saturday;
+
+        private Double scheduledDay;
+        private String scheduledDayOfWeek;
+        private String scheduledWeek;
+        private String scheduledMonth;
+        private String timezone;
+    }
+}

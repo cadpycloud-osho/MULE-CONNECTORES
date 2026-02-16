@@ -1,0 +1,58 @@
+package com.example.event;
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import lombok.Data;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.Map;
+
+@SpringBootApplication
+@Validated
+public class EventTriggerApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(EventTriggerApplication.class, args);
+    }
+
+    // ================= CONTROLLER =================
+
+    @RestController
+    @RequestMapping("/api/event")
+    public static class EventController {
+
+        @PostMapping("/trigger")
+        public ResponseEntity<EventRequest> triggerEvent(
+                @Valid @RequestBody EventRequest request) {
+
+            // Add external API call or business logic here
+            return ResponseEntity.ok(request);
+        }
+
+        @GetMapping("/health")
+        public String health() {
+            return "Event Trigger Service Running";
+        }
+    }
+
+    // ================= ROOT MODEL =================
+
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class EventRequest {
+
+        @NotBlank
+        private String ContactKey;
+
+        @NotBlank
+        private String EventDefinitionKey;
+
+        @Valid
+        private Map<String, Object> Data;
+    }
+}

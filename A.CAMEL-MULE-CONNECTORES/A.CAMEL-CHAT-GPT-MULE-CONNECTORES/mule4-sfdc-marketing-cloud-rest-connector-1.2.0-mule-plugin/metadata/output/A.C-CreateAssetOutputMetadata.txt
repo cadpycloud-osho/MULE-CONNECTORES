@@ -1,0 +1,201 @@
+package com.example.asset;
+
+import lombok.Data;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.annotation.Bean;
+
+import java.util.List;
+
+@SpringBootApplication
+public class AssetApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(AssetApplication.class, args);
+    }
+
+    // ================= CAMEL ROUTE =================
+
+    @Bean
+    public RouteBuilder assetRoute() {
+        return new RouteBuilder() {
+            @Override
+            public void configure() {
+
+                restConfiguration()
+                        .component("servlet")
+                        .bindingMode(RestBindingMode.json);
+
+                rest("/api/asset")
+                        .post()
+                            .type(AssetRequest.class)
+                            .outType(AssetRequest.class)
+                            .to("direct:processAsset")
+
+                        .get("/test")
+                            .to("direct:testRoute");
+
+                from("direct:processAsset")
+                        .log("Received Asset Payload")
+                        .setBody(simple("${body}"));
+
+                from("direct:testRoute")
+                        .setBody(constant("Asset Camel Application Running"));
+            }
+        };
+    }
+
+    // ================= MODEL =================
+
+    @Data
+    public static class AssetRequest {
+
+        private Integer id;
+        private String customerKey;
+        private String objectID;
+        private String contentType;
+        private AssetType assetType;
+        private String name;
+        private User owner;
+        private String createdDate;
+        private User createdBy;
+        private String modifiedDate;
+        private User modifiedBy;
+        private Integer enterpriseId;
+        private Integer memberId;
+        private Status status;
+        private Thumbnail thumbnail;
+        private Category category;
+        private Views views;
+        private List<String> availableViews;
+        private DataSection data;
+        private LegacyData legacyData;
+        private Integer modelVersion;
+    }
+
+    // -------- COMMON OBJECTS --------
+
+    @Data
+    public static class AssetType {
+        private Integer id;
+        private String name;
+        private String displayName;
+    }
+
+    @Data
+    public static class User {
+        private Integer id;
+        private String email;
+        private String name;
+        private String userid;
+    }
+
+    @Data
+    public static class Status {
+        private Integer id;
+        private String name;
+    }
+
+    @Data
+    public static class Thumbnail {
+        private String thumbnailUrl;
+    }
+
+    @Data
+    public static class Category {
+        private Integer id;
+        private String name;
+        private Integer parentId;
+    }
+
+    // -------- VIEWS --------
+
+    @Data
+    public static class Views {
+        private ViewHtml html;
+        private ViewText text;
+        private ViewContent subjectline;
+        private ViewPreheader preheader;
+    }
+
+    @Data
+    public static class ViewHtml {
+        private Object thumbnail;
+        private Integer modelVersion;
+    }
+
+    @Data
+    public static class ViewText {
+        private Object thumbnail;
+        private String content;
+        private Integer modelVersion;
+    }
+
+    @Data
+    public static class ViewContent {
+        private Object thumbnail;
+        private String content;
+        private Integer modelVersion;
+    }
+
+    @Data
+    public static class ViewPreheader {
+        private Object thumbnail;
+        private Integer modelVersion;
+    }
+
+    // -------- DATA SECTION --------
+
+    @Data
+    public static class DataSection {
+        private EmailData email;
+        private ViewText text;
+        private ViewContent subjectline;
+        private ViewPreheader preheader;
+    }
+
+    @Data
+    public static class EmailData {
+        private EmailOptions options;
+        private LegacyData legacy;
+    }
+
+    @Data
+    public static class EmailOptions {
+        private String characterEncoding;
+    }
+
+    // -------- LEGACY DATA --------
+
+    @Data
+    public static class LegacyData {
+        private Integer legacyId;
+        private String legacyKey;
+        private String legacyType;
+        private Integer legacyCategoryId;
+    }
+}
+
+
+
+
+
+Required Maven Dependencies:
+
+<dependency>
+    <groupId>org.apache.camel.springboot</groupId>
+    <artifactId>camel-spring-boot-starter</artifactId>
+</dependency>
+
+<dependency>
+    <groupId>org.apache.camel.springboot</groupId>
+    <artifactId>camel-servlet-starter</artifactId>
+</dependency>
+
+<dependency>
+    <groupId>org.apache.camel</groupId>
+    <artifactId>camel-jackson</artifactId>
+</dependency>
+

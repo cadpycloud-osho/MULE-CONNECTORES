@@ -1,0 +1,107 @@
+package com.example.template;
+
+import lombok.Data;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+@SpringBootApplication
+public class TemplateApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(TemplateApplication.class, args);
+    }
+
+    // ================= CONTROLLER =================
+
+    @RestController
+    @RequestMapping("/api/template")
+    public static class TemplateController {
+
+        @PostMapping
+        public ResponseEntity<TemplateRequest> receiveTemplate(
+                @RequestBody TemplateRequest request) {
+            return ResponseEntity.ok(request);
+        }
+
+        @GetMapping("/test")
+        public String test() {
+            return "Template Application Running";
+        }
+    }
+
+    // ================= MODELS =================
+
+    @Data
+    public static class TemplateRequest {
+        private String name;
+        private Views views;
+        private DataSection data;
+    }
+
+    // -------- VIEWS --------
+
+    @Data
+    public static class Views {
+        private Html html;
+        private Text text;
+        private SubjectLine subjectline;
+        private PreHeader preheader;
+    }
+
+    @Data
+    public static class Html {
+        private String content;
+        private Slots slots;
+    }
+
+    @Data
+    public static class Slots {
+        private MySlot myslot;
+        private Template template;
+    }
+
+    @Data
+    public static class MySlot {
+        private String content;
+        private String design;
+    }
+
+    @Data
+    public static class Template {
+        private Integer id;
+    }
+
+    @Data
+    public static class Text {
+        private String content;
+    }
+
+    @Data
+    public static class SubjectLine {
+        private String content;
+    }
+
+    @Data
+    public static class PreHeader {
+        private String content;
+    }
+
+    // -------- DATA --------
+
+    @Data
+    public static class DataSection {
+        private Email email;
+    }
+
+    @Data
+    public static class Email {
+        private Options options;
+    }
+
+    @Data
+    public static class Options {
+        private String characterEncoding;
+    }
+}

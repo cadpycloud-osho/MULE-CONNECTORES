@@ -1,0 +1,78 @@
+import org.apache.camel.CamelContext;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.impl.DefaultCamelContext;
+import org.apache.camel.model.dataformat.JsonLibrary;
+import java.io.Serializable;
+import java.util.List;
+
+/**
+ * Single file implementation for the ResultMessage JSON Schema.
+ * Maps JSON feedback to Java POJOs and routes based on severity.
+ */
+public class ResultMessageCamelApp {
+
+    public static void main(String[] args) throws Exception {
+        CamelContext context = new DefaultCamelContext();
+
+        context.addRoutes(new RouteBuilder() {
+            @Override
+            public void configure() throws Exception {
+                // Route to unmarshal and route based on Result Severity
+                from("direct:processResult")
+                    .unmarshal().json(JsonLibrary.Jackson, ResultMessage.class)
+                    .log("Processing Result - Code: ${body.code}, Severity: ${body.severity}")
+                    .choice()
+                        .when(simple("${body.severity} == 'ERROR'"))
+                            .to("direct:handleError")
+                        .when(simple("${body.severity} == 'WARNING'"))
+                            .to("direct:handleWarning")
+                        .otherwise()
+                            .log("Info Message: ${body.message}")
+                    .end();
+
+                from("direct:handleError")
+                    .log("CRITICAL ERROR: ${body.message}")
+                    // Integration logic for error reporting (e.g., Sentry, DB, or Email)
+                    .to("mock:errorLog");
+            }
+        });
+
+        context.start();
+        Thread.sleep(1000);
+        context.stop();
+    }
+
+    // --- DATA MODELS ---
+
+    public static class ResultMessage implements Serializable {
+        private Severity severity;
+        private String code;
+        private String message;
+        private List<ResultParameter> parameters;
+
+        // Getters and Setters
+        public Severity getSeverity() { return severity; }
+        public void setSeverity(Severity severity) { this.severity = severity; }
+        public String getCode() { return code; }
+        public void setCode(String code) { this.code = code; }
+        public String getMessage() { return message; }
+        public void setMessage(String message) { this.message = message; }
+        public List<ResultParameter> getParameters() { return parameters; }
+        public void setParameters(List<ResultParameter> parameters) { this.parameters = parameters; }
+    }
+
+    public static class ResultParameter implements Serializable {
+        private String paramName;
+        private String paramValue;
+
+        // Getters and Setters
+        public String getParamName() { return paramName; }
+        public void setParamName(String paramName) { this.paramName = paramName; }
+        public String getParamValue() { return paramValue; }
+        public void setParamValue(String paramValue) { this.paramValue = paramValue; }
+    }
+
+    public enum Severity {
+        INFO, WARNING, ERROR
+    }
+}

@@ -1,0 +1,119 @@
+package com.example.channel;
+
+import lombok.Data;
+import org.apache.camel.Exchange;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.apache.camel.main.SimpleMain;
+import org.apache.camel.validator.jsonschema.JsonSchemaValidator;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.util.Map;
+
+public class McEventDataCamelApp {
+    private static final Logger log = LoggerFactory.getLogger(McEventDataCamelApp.class);
+
+    public static void main(String[] args) throws Exception {
+        SimpleMain main = new SimpleMain();
+        main.configure().addRoutesBuilder(new McEventDataRouteBuilder());
+        main.run(args);
+    }
+
+    // ================= ROUTE BUILDER =================
+    public static class McEventDataRouteBuilder extends RouteBuilder {
+        @Override
+        public void configure() {
+            // Configure REST DSL
+            restConfiguration()
+                .component("servlet")
+                .host("0.0.0.0")
+                .port(8080)
+                .bindingMode(RestBindingMode.json);
+
+            // Test endpoint
+            rest("/api")
+                .get("/test")
+                .route()
+                .transform(constant("Marketing Cloud Event Data API Running"))
+                .log("Test endpoint called");
+
+            // Event data validation endpoint
+            rest("/api/mc-event-data/validate")
+                .post()
+                .consumes("application/json")
+                .route()
+                .routeId("mc-event-data-validate")
+                .log("Validating Marketing Cloud Event Data payload")
+                .to("direct:validateMcEventData")
+                .choice()
+                    .when(header(Exchange.VALIDATION_RESULT).isEqualTo(true))
+                        .setHeader("CamelHttpResponseCode", constant(200))
+                        .setBody(simple("VALID Event Data - Contact: ${body.ContactKey}, Event: ${body.EventDefinitionKey}"))
+                        .log("MC Event Data VALID: ${body.ContactKey}")
+                    .otherwise()
+                        .setHeader("CamelHttpResponseCode", constant(400))
+                        .setBody(simple("Event Data validation failed: ${header.CamelValidationException}"))
+                        .log("MC Event Data validation FAILED");
+
+            // Main Event Data endpoint
+            rest("/api/mc-event-data")
+                .post()
+                .type(McEventData.class)
+                .outType(McEventData.class)
+                .route()
+                .routeId("mc-event-data-main")
+                .log("Processing Event Data: ContactKey=${body.ContactKey}, EventDefinitionKey=${body.EventDefinitionKey}")
+                .to("direct:validateMcEventData")
+                .choice()
+                    .when(header(Exchange.VALIDATION_RESULT).isEqualTo(true))
+                        .log("✓ Event Data processed successfully")
+                        .setHeader("CamelHttpResponseCode", constant(200))
+                        .setBody(exchange -> exchange.getIn().getBody(McEventData.class))
+                    .otherwise()
+                        .setHeader("CamelHttpResponseCode", constant(400))
+                        .setBody(simple("Invalid Event Data: ${header.CamelValidationException}"))
+                        .log("✗ Event Data validation FAILED");
+
+            // Event data validation route
+            from("direct:validateMcEventData")
+                .routeId("validate-mc-event-data")
+                .to("direct:loadMcEventDataSchema")
+                .setHeader(JsonSchemaValidator.SCHEMA, simple("${body}"))
+                .to("validator:json-schema")
+                .log("MC Event Data schema validation completed");
+        }
+
+        private String getMcEventDataSchema() {
+            // Your Marketing Cloud Event Data JSON Schema embedded
+            return """
+                {
+                  "$schema": "http://json-schema.org/draft-04/schema#",
+                  "type": "object",
+                  "properties": {
+                    "ContactKey": {
+                      "type": "string"
+                    },
+                    "EventDefinitionKey": {
+                      "type": "string"
+                    },
+                    "Data": {
+                      "type": "object"
+                    }
+                  }
+                }
+                """;
+        }
+
+        from("direct:loadMcEventDataSchema")
+            .setBody(constant(getMcEventDataSchema()));
+    }
+
+    // ================= MODEL CLASSES =================
+    @Data
+    public static class McEventData {
+        private String contactKey;
+        private String eventDefinitionKey;
+        private Map<String, Object> data;
+    }
+}

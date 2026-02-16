@@ -1,0 +1,32 @@
+import lombok.AllArgsConstructor;
+import lombok.Getter;
+
+/**
+ * Represents the schema configuration toggle.
+ */
+public enum SchemaPreference {
+    AUTO,
+    ALWAYS,
+    NEVER;
+
+    /**
+     * Optional: Helper method to convert string to enum safely.
+     */
+    public static SchemaPreference fromString(String value) {
+        for (SchemaPreference pref : SchemaPreference.values()) {
+            if (pref.name().equalsIgnoreCase(value)) {
+                return pref;
+            }
+        }
+        throw new IllegalArgumentException("Unknown preference: " + value);
+    }
+}
+
+/**
+ * Example usage in a Spring Boot Configuration or DTO
+ */
+@org.springframework.boot.context.properties.ConfigurationProperties(prefix = "app.settings")
+@lombok.Data
+class AppSettings {
+    private SchemaPreference schemaMode = SchemaPreference.AUTO;
+}

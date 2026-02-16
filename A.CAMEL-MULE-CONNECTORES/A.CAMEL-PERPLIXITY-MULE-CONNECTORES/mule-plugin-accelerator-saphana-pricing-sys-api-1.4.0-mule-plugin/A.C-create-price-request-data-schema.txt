@@ -1,0 +1,238 @@
+package com.example.camel.pricebook;
+
+import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.networknt.schema.JsonSchema;
+import com.networknt.schema.JsonSchemaFactory;
+import com.networknt.schema.SpecVersion;
+import com.networknt.schema.ValidationMessage;
+import io camelot.camel.component.jsonapi.JsonApiDataFormat;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import org.apache.camel.Exchange;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.component.jackson.JacksonDataFormat;
+import org.apache.camel.converter.jackson.JacksonConverter;
+import org.apache.camel.impl.DefaultCamelContext;
+import org.apache.camel.model.dataformat.JsonLibrary;
+import org.apache.camel.spi.DataFormat;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+
+import javax.validation.Valid;
+import javax.validation.constraints.NotNull;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+@SpringBootApplication
+public class PriceBookCamelApplication {
+    public static void main(String[] args) throws Exception {
+        SpringApplication.run(PriceBookCamelApplication.class, args);
+        
+        // Or run standalone Camel context
+        var context = new DefaultCamelContext();
+        context.addRoutes(new PriceBookRoutes());
+        context.start();
+        
+        System.in.read(); // Keep running
+        context.stop();
+    }
+}
+
+// PriceBookEntry Model (Generated from your JSON Schema)
+@Data
+@NoArgsConstructor
+class PriceBookEntry {
+    @JsonProperty("id")
+    private String id;
+    
+    @JsonProperty("minRequiredQuantity")
+    private Integer minRequiredQuantity;
+    
+    @JsonProperty("unitListPrice")
+    private Integer unitListPrice;
+    
+    @JsonProperty("product")
+    private List<String> product;
+    
+    @JsonProperty("minRequiredOrderValue")
+    private Integer minRequiredOrderValue;
+    
+    @JsonProperty("isActive")
+    private Boolean isActive;
+    
+    @JsonProperty("maxRequiredOrderValue")
+    private Integer maxRequiredOrderValue;
+    
+    @JsonProperty("useStandardPrice")
+    private Boolean useStandardPrice;
+    
+    @JsonProperty("servicePeriodCount")
+    private Integer servicePeriodCount;
+    
+    @JsonProperty("auditInfo")
+    private AuditInfo auditInfo;
+}
+
+// AuditInfo Model
+@Data
+@NoArgsConstructor
+class AuditInfo {
+    @JsonProperty("createdDate")
+    @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss.SSSZ")
+    private LocalDateTime createdDate;
+    
+    @JsonProperty("createdBy")
+    @NotNull
+    private String createdBy;
+    
+    @JsonProperty("updatedDate")
+    @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss.SSSZ")
+    private LocalDateTime updatedDate;
+    
+    @JsonProperty("updatedBy")
+    @NotNull
+    private String updatedBy;
+    
+    @JsonProperty("isDeleted")
+    private Boolean isDeleted;
+}
+
+// Camel Routes
+class PriceBookRoutes extends RouteBuilder {
+    private static final String SCHEMA_JSON = """
+        {
+          "$schema": "http://json-schema.org/draft-04/schema#",
+          "$ref": "#/definitions/schema"
+        }
+        """; // Your full schema here (truncated for brevity)
+    
+    @Override
+    public void configure() throws Exception {
+        
+        // REST endpoint to receive PriceBookEntry array
+        from("rest:post:/pricebook/entries")
+            .routeId("pricebook-rest")
+            .log("Received pricebook entries")
+            
+            // Validate against JSON Schema
+            .process(this::validateJsonSchema)
+            
+            // Unmarshal to Java objects
+            .unmarshal(new JacksonDataFormat(PriceBookEntry[].class))
+            
+            // Process each entry
+            .split(body())
+                .log("Processing entry: ${body.id}")
+                .process(this::businessValidation)
+                .choice()
+                    .when(simple("${body.auditInfo.isDeleted} == false"))
+                        .to("direct:activeEntries")
+                    .otherwise()
+                        .log("Skipping deleted entry: ${body.id}")
+                .end()
+            .end()
+            
+            // Aggregate results
+            .aggregate(constant(true))
+                .completionSize(10)
+                .aggregationStrategy((oldExchange, newExchange) -> {
+                    if (oldExchange == null) return newExchange;
+                    List processed = oldExchange.getIn().getBody(List.class);
+                    processed.addAll(newExchange.getIn().getBody(List.class));
+                    oldExchange.getIn().setBody(processed);
+                    return oldExchange;
+                })
+                .log("Processed ${body.size()} entries")
+            
+            // Return response
+            .setBody(simple("{\"status\":\"success\",\"count\":${body.size()}}"))
+            .marshal().json(JsonLibrary.Jackson);
+        
+        // Active entries processor
+        from("direct:activeEntries")
+            .routeId("active-entries")
+            .log("Processing active entry: ${body.id}")
+            
+            // Business logic: Calculate total value
+            .setHeader("totalValue", simple("${body.unitListPrice} * ${body.minRequiredQuantity}"))
+            
+            // Transform response
+            .transform(simple("{\"id\":\"${body.id}\",\"totalValue\":${header.totalValue},\"active\":true}"))
+            .to("direct:storeEntry");
+        
+        // Store entry (mock database)
+        from("direct:storeEntry")
+            .routeId("store-entry")
+            .log("Storing: ${body}")
+            .to("mock:database");
+        
+        // Health check
+        from("rest:get:/pricebook/health")
+            .routeId("health-check")
+            .setBody(constant("{\"status\":\"healthy\"}"))
+            .marshal().json();
+    }
+    
+    private void validateJsonSchema(Exchange exchange) {
+        try {
+            JsonSchemaFactory factory = JsonSchemaFactory.getInstance(SpecVersion.VersionFlag.V4);
+            JsonSchema schema = factory.getSchema(SCHEMA_JSON);
+            JsonNode node = exchange.getIn().getBody(JsonNode.class);
+            
+            Set<ValidationMessage> errors = schema.validate(node);
+            if (!errors.isEmpty()) {
+                throw new IllegalArgumentException("Schema validation failed: " + 
+                    errors.stream().map(ValidationMessage::getMessage).collect(Collectors.joining(", ")));
+            }
+            exchange.getIn().setHeader(Exchange.VALIDATION_RESULT, true);
+        } catch (Exception e) {
+            exchange.getIn().setHeader(Exchange.VALIDATION_RESULT, false);
+            throw new RuntimeException("JSON Schema validation failed", e);
+        }
+    }
+    
+    private void businessValidation(Exchange exchange) {
+        PriceBookEntry entry = exchange.getIn().getBody(PriceBookEntry.class);
+        
+        // Business rules validation
+        if (entry.getUnitListPrice() != null && entry.getUnitListPrice() < 0) {
+            throw new IllegalArgumentException("unitListPrice cannot be negative: " + entry.getId());
+        }
+        
+        if (entry.getAuditInfo() == null || entry.getAuditInfo().getCreatedBy() == null) {
+            throw new IllegalArgumentException("Missing auditInfo.createdBy for entry: " + entry.getId());
+        }
+        
+        exchange.getIn().setBody(entry);
+    }
+}
+
+
+Maven Dependencies (pom.xml snippet)
+
+<dependencies>
+    <dependency>
+        <groupId>org.apache.camel.springboot</groupId>
+        <artifactId>camel-spring-boot-starter</artifactId>
+        <version>4.2.0</version>
+    </dependency>
+    <dependency>
+        <groupId>org.apache.camel</groupId>
+        <artifactId>camel-jackson-starter</artifactId>
+        <version>4.2.0</version>
+    </dependency>
+    <dependency>
+        <groupId>com.networknt</groupId>
+        <artifactId>json-schema-validator</artifactId>
+        <version>1.0.88</version>
+    </dependency>
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-web</artifactId>
+    </dependency>
+</dependencies>
+

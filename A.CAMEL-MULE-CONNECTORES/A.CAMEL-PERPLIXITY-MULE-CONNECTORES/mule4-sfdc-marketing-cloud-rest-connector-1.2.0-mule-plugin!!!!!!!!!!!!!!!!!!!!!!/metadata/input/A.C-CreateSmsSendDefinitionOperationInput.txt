@@ -1,0 +1,157 @@
+package com.example.channel;
+
+import lombok.Data;
+import org.apache.camel.Exchange;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.apache.camel.main.SimpleMain;
+import org.apache.camel.validator.jsonschema.JsonSchemaValidator;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+public class SmsTemplateDefinitionCamelApp {
+    private static final Logger log = LoggerFactory.getLogger(SmsTemplateDefinitionCamelApp.class);
+
+    public static void main(String[] args) throws Exception {
+        SimpleMain main = new SimpleMain();
+        main.configure().addRoutesBuilder(new SmsTemplateRouteBuilder());
+        main.run(args);
+    }
+
+    // ================= ROUTE BUILDER =================
+    public static class SmsTemplateRouteBuilder extends RouteBuilder {
+        @Override
+        public void configure() {
+            // Configure REST DSL
+            restConfiguration()
+                .component("servlet")
+                .host("0.0.0.0")
+                .port(8080)
+                .bindingMode(RestBindingMode.json);
+
+            // Test endpoint
+            rest("/api")
+                .get("/test")
+                .route()
+                .transform(constant("SMS Template Definition API Running"))
+                .log("Test endpoint called");
+
+            // SMS Template validation endpoint
+            rest("/api/sms-template/validate")
+                .post()
+                .consumes("application/json")
+                .route()
+                .routeId("sms-template-validate")
+                .log("Validating SMS Template payload")
+                .to("direct:validateSmsTemplate")
+                .choice()
+                    .when(header(Exchange.VALIDATION_RESULT).isEqualTo(true))
+                        .setHeader("CamelHttpResponseCode", constant(200))
+                        .setBody(simple("VALID SMS Template: ${body.name} (${body.definitionKey})"))
+                        .log("SMS Template VALID: ${body.definitionKey}")
+                    .otherwise()
+                        .setHeader("CamelHttpResponseCode", constant(400))
+                        .setBody(simple("SMS Template validation failed: ${header.CamelValidationException}"))
+                        .log("SMS Template validation FAILED");
+
+            // Main SMS Template endpoint
+            rest("/api/sms-template")
+                .post()
+                .type(SmsTemplateDefinition.class)
+                .outType(SmsTemplateDefinition.class)
+                .route()
+                .routeId("sms-template-main")
+                .log("Processing SMS Template: ${body.definitionKey} - ${body.name}")
+                .to("direct:validateSmsTemplate")
+                .choice()
+                    .when(header(Exchange.VALIDATION_RESULT).isEqualTo(true))
+                        .log("✓ SMS Template processed - ShortCode: ${body.subscriptions.shortCode}, Keyword: ${body.subscriptions.keyword}")
+                        .log("  Message preview: ${body.content.message}")
+                        .setHeader("CamelHttpResponseCode", constant(200))
+                        .setBody(exchange -> exchange.getIn().getBody(SmsTemplateDefinition.class))
+                    .otherwise()
+                        .setHeader("CamelHttpResponseCode", constant(400))
+                        .setBody(simple("Invalid SMS Template: ${header.CamelValidationException}"))
+                        .log("✗ SMS Template validation FAILED");
+
+            // SMS Template validation route
+            from("direct:validateSmsTemplate")
+                .routeId("validate-sms-template")
+                .to("direct:loadSmsTemplateSchema")
+                .setHeader(JsonSchemaValidator.SCHEMA, simple("${body}"))
+                .to("validator:json-schema")
+                .log("SMS Template schema validation completed");
+        }
+
+        private String getSmsTemplateSchema() {
+            // Your SMS Template JSON Schema embedded
+            return """
+                {
+                  "$schema": "http://json-schema.org/draft-04/schema#",
+                  "$ref": "#/definitions/schema",
+                  "definitions": {
+                    "schema": {
+                      "additionalProperties": true,
+                      "type": "object",
+                      "required": ["definitionKey","name","content","subscriptions"],
+                      "properties": {
+                        "definitionKey": {"type": "string"},
+                        "name": {"type": "string"},
+                        "status": {"type": "string"},
+                        "description": {"type": "string"},
+                        "content": {"$ref": "#/definitions/content"},
+                        "subscriptions": {"$ref": "#/definitions/subscriptions"}
+                      }
+                    },
+                    "content": {
+                      "additionalProperties": true,
+                      "type": "object",
+                      "required": ["message"],
+                      "properties": {
+                        "message": {"type": "string"}
+                      }
+                    },
+                    "subscriptions": {
+                      "additionalProperties": true,
+                      "type": "object",
+                      "required": ["shortCode","keyword"],
+                      "properties": {
+                        "shortCode": {"type": "string"},
+                        "countryCode": {"type": "string"},
+                        "keyword": {"type": "string"},
+                        "autoAddSubscriber": {"type": "boolean"}
+                      }
+                    }
+                  }
+                }
+                """;
+        }
+
+        from("direct:loadSmsTemplateSchema")
+            .setBody(constant(getSmsTemplateSchema()));
+    }
+
+    // ================= MODEL CLASSES =================
+    @Data
+    public static class SmsTemplateDefinition {
+        private String definitionKey;
+        private String name;
+        private String status;
+        private String description;
+        private Content content;
+        private Subscriptions subscriptions;
+    }
+
+    @Data
+    public static class Content {
+        private String message;
+    }
+
+    @Data
+    public static class Subscriptions {
+        private String shortCode;
+        private String countryCode;
+        private String keyword;
+        private Boolean autoAddSubscriber;
+    }
+}

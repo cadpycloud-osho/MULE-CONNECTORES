@@ -1,0 +1,48 @@
+package com.example.purchaseorders;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+
+@SpringBootApplication
+public class PurchaseOrdersApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(PurchaseOrdersApplication.class, args);
+    }
+}
+
+spring:
+  application:
+    name: accelerator-purchase-orders-system-api
+
+server:
+  port: 8080
+
+api:
+  version: 1.0.0
+  min-supported-runtime: 4.1.1
+
+
+
+
+
+package com.example.purchaseorders.controller;
+
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.time.Instant;
+import java.util.Map;
+
+@RestController
+public class HealthController {
+
+    @GetMapping("/ping")
+    public Map<String, Object> ping() {
+        return Map.of(
+                "status", "OK",
+                "apiName", "Accelerator Purchase Orders System API",
+                "timestamp", Instant.now().toString()
+        );
+    }
+}

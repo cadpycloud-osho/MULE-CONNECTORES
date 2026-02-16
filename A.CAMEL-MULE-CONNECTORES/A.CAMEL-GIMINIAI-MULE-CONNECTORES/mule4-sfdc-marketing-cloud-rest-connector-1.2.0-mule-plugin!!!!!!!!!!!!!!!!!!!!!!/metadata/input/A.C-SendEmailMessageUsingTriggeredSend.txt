@@ -1,0 +1,95 @@
+package com.example.channel;
+
+import lombok.Data;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.stereotype.Component;
+
+import java.util.Map;
+
+@SpringBootApplication
+public class ChannelCamelApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(ChannelCamelApplication.class, args);
+    }
+
+    @Component
+    public class ChannelRoute extends RouteBuilder {
+
+        @Override
+        public void configure() throws Exception {
+
+            // Configure Camel REST DSL
+            restConfiguration()
+                .component("servlet")
+                .bindingMode(RestBindingMode.json)
+                .apiContextPath("/api-doc");
+
+            // Define the REST API
+            rest("/api/message-delivery")
+                .post()
+                    .type(DeliveryRequest.class)
+                    .outType(DeliveryRequest.class)
+                    .to("direct:processDelivery")
+                
+                .get("/test")
+                    .outType(String.class)
+                    .to("direct:testEndpoint");
+
+            // Processing Route
+            from("direct:processDelivery")
+                .log("New Delivery Request from: ${body.from.name} to: ${body.to.address}")
+                .log("Subscriber Key: ${body.to.subscriberKey}")
+                .choice()
+                    .when(simple("${body.to.contactAttributes.subscriberAttributes} != null"))
+                        .log("Region: ${body.to.contactAttributes.subscriberAttributes.region}")
+                .end()
+                .setBody(body());
+
+            from("direct:testEndpoint")
+                .transform().constant("Message Delivery Camel Service is Active");
+        }
+    }
+
+    // ================= MODELS (Mapped from Hierarchical JSON Schema) =================
+
+    @Data
+    public static class DeliveryRequest {
+        private From from;
+        private To to; // Required
+        private Options options;
+    }
+
+    @Data
+    public static class From {
+        private String address;
+        private String name;
+    }
+
+    @Data
+    public static class To {
+        private String address; // Required
+        private String subscriberKey; // Required
+        private ContactAttributes contactAttributes;
+    }
+
+    @Data
+    public static class ContactAttributes {
+        private SubscriberAttributes subscriberAttributes;
+    }
+
+    @Data
+    public static class SubscriberAttributes {
+        private String region;
+        private String city;
+        private String state;
+    }
+
+    @Data
+    public static class Options {
+        private String requestType;
+    }
+}

@@ -1,0 +1,56 @@
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.http.ResponseEntity;
+
+/**
+ * 1. THE ENUM (The direct conversion of your JSON Schema)
+ * The "enum" constraint in JSON maps perfectly to a Java Enum.
+ */
+enum SchemaPreference {
+    AUTO,
+    ALWAYS,
+    NEVER
+}
+
+/**
+ * 2. THE DATA MODEL
+ * This represents the object containing your schema-defined field.
+ */
+class PreferencesRequest {
+    private SchemaPreference schema;
+
+    public SchemaPreference getSchema() {
+        return schema;
+    }
+
+    public void setSchema(SchemaPreference schema) {
+        this.schema = schema;
+    }
+}
+
+/**
+ * 3. THE CONTROLLER
+ * Handles the incoming JSON and automatically validates against the Enum.
+ */
+@RestController
+@RequestMapping("/api/settings")
+class PreferenceController {
+
+    @PostMapping("/update")
+    public ResponseEntity<String> updatePreference(@RequestBody PreferencesRequest request) {
+        // Spring's Jackson mapper will automatically throw an error 
+        // if the value isn't AUTO, ALWAYS, or NEVER.
+        return ResponseEntity.ok("Preference set to: " + request.getSchema());
+    }
+}
+
+/**
+ * 4. THE SPRING BOOT APPLICATION
+ */
+@SpringBootApplication
+public class SchemaApplication {
+    public static void main(String[] args) {
+        SpringApplication.run(SchemaApplication.class, args);
+    }
+}

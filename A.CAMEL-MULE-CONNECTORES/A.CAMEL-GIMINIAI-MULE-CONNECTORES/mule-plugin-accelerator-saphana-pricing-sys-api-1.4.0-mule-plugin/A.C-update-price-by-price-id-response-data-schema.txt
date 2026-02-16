@@ -1,0 +1,91 @@
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.dataformat.JsonLibrary;
+import java.util.List;
+
+/**
+ * Apache Camel implementation for ResultMessage JSON Schema.
+ * Includes Enums, nested POJOs, and severity-based routing.
+ */
+
+// --- POJO Definitions ---
+
+enum Severity {
+    INFO, WARNING, ERROR
+}
+
+class ResultMessage {
+    private Severity severity;
+    private String code;
+    private String message;
+    private List<ResultParameter> parameters;
+
+    // Getters and Setters
+    public Severity getSeverity() { return severity; }
+    public void setSeverity(Severity severity) { this.severity = severity; }
+
+    public String getCode() { return code; }
+    public void setCode(String code) { this.code = code; }
+
+    public String getMessage() { return message; }
+    public void setMessage(String message) { this.message = message; }
+
+    public List<ResultParameter> getParameters() { return parameters; }
+    public void setParameters(List<ResultParameter> parameters) { this.parameters = parameters; }
+}
+
+class ResultParameter {
+    private String paramName;
+    private String paramValue;
+
+    // Getters and Setters
+    public String getParamName() { return paramName; }
+    public void setParamName(String paramName) { this.paramName = paramName; }
+
+    public String getParamValue() { return paramValue; }
+    public void setParamValue(String paramValue) { this.paramValue = paramValue; }
+}
+
+// --- Camel Route Configuration ---
+
+public class ResultMessageRoute extends RouteBuilder {
+
+    @Override
+    public void configure() throws Exception {
+        
+        // Global error handler for JSON unmarshalling issues
+        onException(Exception.class)
+            .handled(true)
+            .log("Failed to process ResultMessage: ${exception.message}");
+
+        from("direct:processResultMessage")
+            .routeId("resultMessageProcessor")
+            // Unmarshal the incoming JSON into the ResultMessage POJO
+            .unmarshal().json(JsonLibrary.Jackson, ResultMessage.class)
+            
+            .log("Processing message with Code: ${body.code} and Severity: ${body.severity}")
+            
+            // Content-Based Router based on the Severity Enum
+            .choice()
+                .when(simple("${body.severity} == 'ERROR'"))
+                    .log("Critical Error Detected: ${body.message}")
+                    .to("direct:handleError")
+                .when(simple("${body.severity} == 'WARNING'"))
+                    .log("Warning alert: ${body.message}")
+                    .to("direct:handleWarning")
+                .otherwise()
+                    .log("Info message: ${body.message}")
+                    .to("direct:handleInfo")
+            .end();
+
+        // Sub-routes for specific severity logic
+        from("direct:handleError")
+            .setBody(simple("Action Required for Error ${body.code}"))
+            .to("mock:errorLog");
+
+        from("direct:handleWarning")
+            .to("mock:warningLog");
+
+        from("direct:handleInfo")
+            .to("mock:infoLog");
+    }
+}

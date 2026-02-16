@@ -1,0 +1,134 @@
+package com.example.camel;
+
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.annotation.Bean;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.List;
+
+@SpringBootApplication
+public class SingleBillingCamelApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(SingleBillingCamelApplication.class, args);
+    }
+
+    // ===================== MODEL =====================
+
+    public static class BillingDocument {
+
+        private String billingId;
+        private String customerId;
+        private BigDecimal netValue;
+        private BigDecimal taxValue;
+        private BigDecimal grossValue;
+        private List<String> billingDocumentItems;
+
+        public String getBillingId() { return billingId; }
+        public void setBillingId(String billingId) { this.billingId = billingId; }
+
+        public String getCustomerId() { return customerId; }
+        public void setCustomerId(String customerId) { this.customerId = customerId; }
+
+        public BigDecimal getNetValue() { return netValue; }
+        public void setNetValue(BigDecimal netValue) { this.netValue = netValue; }
+
+        public BigDecimal getTaxValue() { return taxValue; }
+        public void setTaxValue(BigDecimal taxValue) { this.taxValue = taxValue; }
+
+        public BigDecimal getGrossValue() { return grossValue; }
+        public void setGrossValue(BigDecimal grossValue) { this.grossValue = grossValue; }
+
+        public List<String> getBillingDocumentItems() { return billingDocumentItems; }
+        public void setBillingDocumentItems(List<String> billingDocumentItems) {
+            this.billingDocumentItems = billingDocumentItems;
+        }
+    }
+
+    // ===================== ROUTES =====================
+
+    @Bean
+    public RouteBuilder billingRoute() {
+
+        return new RouteBuilder() {
+
+            @Override
+            public void configure() {
+
+                restConfiguration()
+                        .component("servlet")
+                        .bindingMode(RestBindingMode.json)
+                        .dataFormatProperty("prettyPrint", "true");
+
+                // Global validation error handling
+                onException(IllegalArgumentException.class)
+                        .handled(true)
+                        .setBody(simple("{\"error\": \"${exception.message}\"}"))
+                        .setHeader("Content-Type", constant("application/json"));
+
+                rest("/billing")
+                        .post("/create")
+                        .type(BillingDocument.class)
+                        .outType(BillingDocument.class)
+                        .route()
+                        .process(exchange -> {
+
+                            BillingDocument doc =
+                                    exchange.getIn().getBody(BillingDocument.class);
+
+                            validate(doc);
+
+                            // Auto-calculate gross if null
+                            if (doc.getGrossValue() == null) {
+                                BigDecimal gross =
+                                        doc.getNetValue().add(doc.getTaxValue());
+                                doc.setGrossValue(gross.setScale(2, RoundingMode.HALF_UP));
+                            }
+
+                            exchange.getMessage().setBody(doc);
+                        })
+                        .endRest();
+            }
+
+            private void validate(BillingDocument doc) {
+
+                if (doc.getNetValue() == null || doc.getTaxValue() == null) {
+                    throw new IllegalArgumentException("netValue and taxValue are required");
+                }
+
+                if (doc.getNetValue().compareTo(BigDecimal.ZERO) < 0 ||
+                    doc.getTaxValue().compareTo(BigDecimal.ZERO) < 0) {
+                    throw new IllegalArgumentException("Values must be >= 0");
+                }
+
+                if (doc.getNetValue().scale() > 2 ||
+                    doc.getTaxValue().scale() > 2) {
+                    throw new IllegalArgumentException("Values must have max 2 decimal places");
+                }
+            }
+        };
+    }
+}
+
+Required Dependencies:
+
+<dependency>
+    <groupId>org.apache.camel.springboot</groupId>
+    <artifactId>camel-spring-boot-starter</artifactId>
+</dependency>
+
+<dependency>
+    <groupId>org.apache.camel.springboot</groupId>
+    <artifactId>camel-servlet-starter</artifactId>
+</dependency>
+
+<dependency>
+    <groupId>org.apache.camel.springboot</groupId>
+    <artifactId>camel-jackson-starter</artifactId>
+</dependency>
+
+

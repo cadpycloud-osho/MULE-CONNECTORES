@@ -1,0 +1,108 @@
+package com.example.camel;
+
+import org.apache.camel.RoutesBuilder;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.component.mock.MockEndpoint;
+import org.apache.camel.test.junit5.CamelTestSupport;
+import org.junit.jupiter.api.Test;
+
+public class CamelMUnitEquivalentTest extends CamelTestSupport {
+
+    // ==========================================
+    // Route Definition (Equivalent to Mule Flow)
+    // ==========================================
+    @Override
+    protected RoutesBuilder createRouteBuilder() {
+        return new RouteBuilder() {
+            @Override
+            public void configure() {
+
+                from("direct:start")
+                    .routeId("sample-route")
+                    .choice()
+                        .when(simple("${body} == 'ERROR'"))
+                            .throwException(new IllegalArgumentException("Invalid Input"))
+                        .otherwise()
+                            .transform(simple("Processed: ${body}"))
+                    .end()
+                    .to("mock:result");
+            }
+        };
+    }
+
+    // ==========================================
+    // Test Case 1 - Success Scenario
+    // ==========================================
+    @Test
+    public void testSuccessFlow() throws Exception {
+
+        MockEndpoint mock = getMockEndpoint("mock:result");
+        mock.expectedMessageCount(1);
+        mock.expectedBodiesReceived("Processed: TEST");
+
+        template.sendBody("direct:start", "TEST");
+
+        mock.assertIsSatisfied();
+    }
+
+    // ==========================================
+    // Test Case 2 - Exception Scenario
+    // ==========================================
+    @Test
+    public void testErrorFlow() {
+
+        Exception exception = assertThrows(Exception.class, () -> {
+            template.sendBody("direct:start", "ERROR");
+        });
+
+        assertTrue(exception.getCause() instanceof IllegalArgumentException);
+        assertEquals("Invalid Input", exception.getCause().getMessage());
+    }
+
+    // ==========================================
+    // Test Case 3 - Route Advice (Mocking External Call)
+    // Equivalent to MUnit Mock When
+    // ==========================================
+    @Test
+    public void testWithMockedEndpoint() throws Exception {
+
+        context.getRouteDefinition("sample-route")
+                .adviceWith(context, new RouteBuilder() {
+                    @Override
+                    public void configure() {
+                        interceptSendToEndpoint("mock:result")
+                                .skipSendToOriginalEndpoint()
+                                .to("mock:mocked");
+                    }
+                });
+
+        context.start();
+
+        MockEndpoint mocked = getMockEndpoint("mock:mocked");
+        mocked.expectedMessageCount(1);
+
+        template.sendBody("direct:start", "HELLO");
+
+        mocked.assertIsSatisfied();
+    }
+}
+
+
+Required Maven Dependencies:
+<dependency>
+  <groupId>org.apache.camel</groupId>
+  <artifactId>camel-test-junit5</artifactId>
+  <scope>test</scope>
+</dependency>
+
+<dependency>
+  <groupId>org.apache.camel</groupId>
+  <artifactId>camel-core</artifactId>
+</dependency>
+
+<dependency>
+  <groupId>org.junit.jupiter</groupId>
+  <artifactId>junit-jupiter</artifactId>
+  <scope>test</scope>
+</dependency>
+

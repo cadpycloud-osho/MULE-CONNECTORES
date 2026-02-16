@@ -1,0 +1,149 @@
+package com.example.journey;
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import lombok.Data;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+import java.util.Map;
+
+@SpringBootApplication
+public class JourneyApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(JourneyApplication.class, args);
+    }
+
+    // ================= CONTROLLER =================
+
+    @RestController
+    @RequestMapping("/api/journey")
+    public static class JourneyController {
+
+        @PostMapping
+        public ResponseEntity<JourneyRequest> create(@Valid @RequestBody JourneyRequest request) {
+            return ResponseEntity.ok(request);
+        }
+
+        @GetMapping("/health")
+        public String health() {
+            return "Journey Service Running";
+        }
+    }
+
+    // ================= ROOT MODEL =================
+
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class JourneyRequest {
+
+        @NotBlank
+        private String requestId;
+
+        @NotBlank
+        private String name;
+
+        @NotBlank
+        private String definitionKey;
+
+        private String definitionId;
+
+        @NotBlank
+        private String description;
+
+        @NotBlank
+        private String classification;
+
+        @NotBlank
+        private String status;
+
+        @NotBlank
+        private String createdDate;
+
+        @NotBlank
+        private String modifiedDate;
+
+        @Valid
+        @NotNull
+        private Content content;
+
+        @Valid
+        @NotNull
+        private Subscriptions subscriptions;
+
+        @Valid
+        @NotNull
+        private Options options;
+
+        @Valid
+        @NotNull
+        private Journey journey;
+
+        // supports additionalProperties: true
+        private Map<String, Object> additionalProperties;
+    }
+
+    // ================= CONTENT =================
+
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class Content {
+
+        @NotBlank
+        private String customerKey;
+
+        private Map<String, Object> additionalProperties;
+    }
+
+    // ================= SUBSCRIPTIONS =================
+
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class Subscriptions {
+
+        private String dataExtension;
+
+        @NotBlank
+        private String list;
+
+        @NotNull
+        private Boolean autoAddSubscriber;
+
+        @NotNull
+        private Boolean updateSubscriber;
+
+        private Map<String, Object> additionalProperties;
+    }
+
+    // ================= OPTIONS =================
+
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class Options {
+
+        @NotNull
+        private Boolean trackLinks;
+
+        private List<String> bcc;
+        private List<String> cc;
+
+        private Map<String, Object> additionalProperties;
+    }
+
+    // ================= JOURNEY =================
+
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class Journey {
+
+        private String interactionKey;
+
+        private Map<String, Object> additionalProperties;
+    }
+}

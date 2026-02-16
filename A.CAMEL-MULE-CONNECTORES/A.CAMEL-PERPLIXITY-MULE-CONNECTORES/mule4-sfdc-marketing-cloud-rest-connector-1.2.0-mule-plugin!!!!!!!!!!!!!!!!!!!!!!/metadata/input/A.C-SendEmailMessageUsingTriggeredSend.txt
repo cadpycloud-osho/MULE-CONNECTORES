@@ -1,0 +1,193 @@
+package com.example.channel;
+
+import lombok.Data;
+import org.apache.camel.Exchange;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.apache.camel.main.SimpleMain;
+import org.apache.camel.validator.jsonschema.JsonSchemaValidator;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.util.Map;
+
+public class MarketingCloudSmsSendCamelApp {
+    private static final Logger log = LoggerFactory.getLogger(MarketingCloudSmsSendCamelApp.class);
+
+    public static void main(String[] args) throws Exception {
+        SimpleMain main = new SimpleMain();
+        main.configure().addRoutesBuilder(new McSmsSendRouteBuilder());
+        main.run(args);
+    }
+
+    // ================= ROUTE BUILDER =================
+    public static class McSmsSendRouteBuilder extends RouteBuilder {
+        @Override
+        public void configure() {
+            // Configure REST DSL
+            restConfiguration()
+                .component("servlet")
+                .host("0.0.0.0")
+                .port(8080)
+                .bindingMode(RestBindingMode.json);
+
+            // Test endpoint
+            rest("/api")
+                .get("/test")
+                .route()
+                .transform(constant("Marketing Cloud SMS Send API Running"))
+                .log("Test endpoint called");
+
+            // SMS Send validation endpoint
+            rest("/api/mc-sms-send/validate")
+                .post()
+                .consumes("application/json")
+                .route()
+                .routeId("mc-sms-send-validate")
+                .log("Validating Marketing Cloud SMS Send payload")
+                .to("direct:validateMcSmsSend")
+                .choice()
+                    .when(header(Exchange.VALIDATION_RESULT).isEqualTo(true))
+                        .setHeader("CamelHttpResponseCode", constant(200))
+                        .setBody(simple("VALID MC SMS Send - To: ${body.To.Address}, SubscriberKey: ${body.To.SubscriberKey}"))
+                        .log("MC SMS Send VALID: ${body.To.SubscriberKey}")
+                    .otherwise()
+                        .setHeader("CamelHttpResponseCode", constant(400))
+                        .setBody(simple("MC SMS Send validation failed: ${header.CamelValidationException}"))
+                        .log("MC SMS Send validation FAILED");
+
+            // Main Marketing Cloud SMS Send endpoint
+            rest("/api/mc-sms-send")
+                .post()
+                .type(McSmsSendPayload.class)
+                .outType(McSmsSendPayload.class)
+                .route()
+                .routeId("mc-sms-send-main")
+                .log("Processing MC SMS Send: From=${body.From.Address}, To=${body.To.Address}")
+                .log("  SubscriberKey: ${body.To.SubscriberKey}")
+                .to("direct:validateMcSmsSend")
+                .choice()
+                    .when(header(Exchange.VALIDATION_RESULT).isEqualTo(true))
+                        .log("✓ MC SMS Send processed - Subscriber: ${body.To.SubscriberKey}")
+                        .log("  Region: ${body.To.ContactAttributes.SubscriberAttributes.Region}")
+                        .setHeader("CamelHttpResponseCode", constant(200))
+                        .setBody(exchange -> exchange.getIn().getBody(McSmsSendPayload.class))
+                    .otherwise()
+                        .setHeader("CamelHttpResponseCode", constant(400))
+                        .setBody(simple("Invalid MC SMS Send payload: ${header.CamelValidationException}"))
+                        .log("✗ MC SMS Send validation FAILED");
+
+            // SMS Send validation route
+            from("direct:validateMcSmsSend")
+                .routeId("validate-mc-sms-send")
+                .to("direct:loadMcSmsSendSchema")
+                .setHeader(JsonSchemaValidator.SCHEMA, simple("${body}"))
+                .to("validator:json-schema")
+                .log("MC SMS Send schema validation completed");
+        }
+
+        private String getMcSmsSendSchema() {
+            // Your Marketing Cloud SMS Send JSON Schema embedded
+            return """
+                {
+                  "$schema": "http://json-schema.org/draft-04/schema#",
+                  "$ref": "#/definitions/schema",
+                  "definitions": {
+                    "schema": {
+                      "additionalProperties": true,
+                      "type": "object",
+                      "required": ["To"],
+                      "properties": {
+                        "From": {"$ref": "#/definitions/From"},
+                        "To": {"$ref": "#/definitions/To"},
+                        "Options": {"$ref": "#/definitions/Options"}
+                      }
+                    },
+                    "From": {
+                      "additionalProperties": true,
+                      "type": "object",
+                      "properties": {
+                        "Address": {"type": "string"},
+                        "Name": {"type": "string"}
+                      }
+                    },
+                    "To": {
+                      "additionalProperties": true,
+                      "type": "object",
+                      "required": ["Address","SubscriberKey"],
+                      "properties": {
+                        "Address": {"type": "string"},
+                        "SubscriberKey": {"type": "string"},
+                        "ContactAttributes": {"$ref": "#/definitions/ContactAttributes"}
+                      }
+                    },
+                    "ContactAttributes": {
+                      "additionalProperties": true,
+                      "type": "object",
+                      "properties": {
+                        "SubscriberAttributes": {"$ref": "#/definitions/SubscriberAttributes"}
+                      }
+                    },
+                    "SubscriberAttributes": {
+                      "additionalProperties": true,
+                      "type": "object",
+                      "properties": {
+                        "Region": {"type": "string"},
+                        "City": {"type": "string"},
+                        "State": {"type": "string"}
+                      }
+                    },
+                    "Options": {
+                      "additionalProperties": true,
+                      "type": "object",
+                      "properties": {
+                        "RequestType": {"type": "string"}
+                      }
+                    }
+                  }
+                }
+                """;
+        }
+
+        from("direct:loadMcSmsSendSchema")
+            .setBody(constant(getMcSmsSendSchema()));
+    }
+
+    // ================= MODEL CLASSES =================
+    @Data
+    public static class McSmsSendPayload {
+        private From from;
+        private To to;
+        private Options options;
+    }
+
+    @Data
+    public static class From {
+        private String address;
+        private String name;
+    }
+
+    @Data
+    public static class To {
+        private String address;
+        private String subscriberKey;
+        private ContactAttributes contactAttributes;
+    }
+
+    @Data
+    public static class ContactAttributes {
+        private SubscriberAttributes subscriberAttributes;
+    }
+
+    @Data
+    public static class SubscriberAttributes {
+        private String region;
+        private String city;
+        private String state;
+    }
+
+    @Data
+    public static class Options {
+        private String requestType;
+    }
+}

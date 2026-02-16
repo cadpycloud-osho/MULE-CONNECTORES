@@ -1,0 +1,161 @@
+package com.example.common;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+
+import java.util.List;
+
+/**
+ * BasicResponse
+ * Generated from JSON Schema
+ */
+public class BasicResponse {
+
+    @NotNull
+    private ResponseStatus responseStatus;
+
+    @Valid
+    private List<ResultMessage> resultMessages;
+
+    public BasicResponse() {
+    }
+
+    public BasicResponse(ResponseStatus responseStatus,
+                         List<ResultMessage> resultMessages) {
+        this.responseStatus = responseStatus;
+        this.resultMessages = resultMessages;
+    }
+
+    public ResponseStatus getResponseStatus() {
+        return responseStatus;
+    }
+
+    public void setResponseStatus(ResponseStatus responseStatus) {
+        this.responseStatus = responseStatus;
+    }
+
+    public List<ResultMessage> getResultMessages() {
+        return resultMessages;
+    }
+
+    public void setResultMessages(List<ResultMessage> resultMessages) {
+        this.resultMessages = resultMessages;
+    }
+
+    // ==========================================
+    // ENUM: ResponseStatus
+    // ==========================================
+    public enum ResponseStatus {
+        SUCCESS,
+        WARNING,
+        ERROR
+    }
+
+    // ==========================================
+    // ResultMessage
+    // ==========================================
+    public static class ResultMessage {
+
+        @NotNull
+        private Severity severity;
+
+        @NotBlank
+        private String code;
+
+        private String message;
+
+        @Valid
+        private List<ResultParameter> parameters;
+
+        public ResultMessage() {
+        }
+
+        public ResultMessage(Severity severity,
+                             String code,
+                             String message,
+                             List<ResultParameter> parameters) {
+            this.severity = severity;
+            this.code = code;
+            this.message = message;
+            this.parameters = parameters;
+        }
+
+        public Severity getSeverity() {
+            return severity;
+        }
+
+        public void setSeverity(Severity severity) {
+            this.severity = severity;
+        }
+
+        public String getCode() {
+            return code;
+        }
+
+        public void setCode(String code) {
+            this.code = code;
+        }
+
+        public String getMessage() {
+            return message;
+        }
+
+        public void setMessage(String message) {
+            this.message = message;
+        }
+
+        public List<ResultParameter> getParameters() {
+            return parameters;
+        }
+
+        public void setParameters(List<ResultParameter> parameters) {
+            this.parameters = parameters;
+        }
+    }
+
+    // ==========================================
+    // ENUM: Severity
+    // ==========================================
+    public enum Severity {
+        INFO,
+        WARNING,
+        ERROR
+    }
+
+    // ==========================================
+    // ResultParameter
+    // ==========================================
+    public static class ResultParameter {
+
+        @NotBlank
+        private String paramName;
+
+        @NotBlank
+        private String paramValue;
+
+        public ResultParameter() {
+        }
+
+        public ResultParameter(String paramName, String paramValue) {
+            this.paramName = paramName;
+            this.paramValue = paramValue;
+        }
+
+        public String getParamName() {
+            return paramName;
+        }
+
+        public void setParamName(String paramName) {
+            this.paramName = paramName;
+        }
+
+        public String getParamValue() {
+            return paramValue;
+        }
+
+        public void setParamValue(String paramValue) {
+            this.paramValue = paramValue;
+        }
+    }
+}

@@ -1,0 +1,70 @@
+import org.apache.camel.CamelContext;
+import org.apache.camel.ProducerTemplate;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.impl.DefaultCamelContext;
+import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * Pure Apache Camel implementation of the Amazon DynamoDB Mule Connector.
+ * This code replaces the Mule extension metadata with a functional Camel Route.
+ */
+public class AmazonDynamoDBCamelMigration {
+
+    public static void main(String[] args) throws Exception {
+        // 1. Initialize the Camel Context (Equivalent to Mule Runtime)
+        CamelContext context = new DefaultCamelContext();
+
+        // 2. Define the Route (Equivalent to Mule Flow)
+        context.addRoutes(new RouteBuilder() {
+            @Override
+            public void configure() throws Exception {
+                
+                // Configuration parameters (Equivalent to Mule Connector Configuration)
+                String tableName = "MyItemsTable";
+                String region = "us-east-1";
+                String accessKey = "YOUR_ACCESS_KEY";
+                String secretKey = "YOUR_SECRET_KEY";
+
+                // The Camel AWS2-DDB Endpoint URI
+                String ddbEndpoint = String.format(
+                    "aws2-ddb://%s?accessKey=%s&secretKey=%s&region=%s&operation=putItem",
+                    tableName, accessKey, secretKey, region
+                );
+
+                from("direct:insertItem")
+                    .routeId("mule-to-camel-dynamodb-route")
+                    .log("Received request to insert item into DynamoDB...")
+                    
+                    // Transformation: Mapping data to AWS SDK v2 AttributeValues
+                    // This replaces the Mule 'ExportedPackages' logic
+                    .process(exchange -> {
+                        Map<String, AttributeValue> item = new HashMap<>();
+                        item.put("primary_key", AttributeValue.builder().s("ID-99").build());
+                        item.put("status", AttributeValue.builder().s("ACTIVE").build());
+                        item.put("version", AttributeValue.builder().n("1").build());
+                        
+                        // Set the body as a map for the AWS2-DDB Producer
+                        exchange.getIn().setHeader("CamelAwsDdbItem", item);
+                    })
+                    
+                    // The Connector Call (Equivalent to the Mule Processor)
+                    .to(ddbEndpoint)
+                    
+                    .log("Operation complete. Response received from AWS.");
+            }
+        });
+
+        // 3. Start and Test the Route
+        context.start();
+        
+        // Triggering the route programmatically
+        ProducerTemplate template = context.createProducerTemplate();
+        template.sendBody("direct:insertItem", null);
+
+        // Keep alive briefly to see logs
+        Thread.sleep(3000);
+        context.stop();
+    }
+}

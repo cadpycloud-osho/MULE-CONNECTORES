@@ -1,0 +1,88 @@
+package com.example.sortschema;
+
+import org.springframework.data.domain.Sort;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.http.ResponseEntity;
+
+import jakarta.validation.constraints.NotNull;
+
+/**
+ * Converted from JSON Schema
+ * Supports sorting by _id and uploadDate
+ */
+
+public class SortRequest {
+
+    public enum SortDirection {
+        ASC,
+        DESC
+    }
+
+    private SortDirection _id;
+    private SortDirection uploadDate;
+
+    public SortDirection get_id() {
+        return _id;
+    }
+
+    public void set_id(SortDirection _id) {
+        this._id = _id;
+    }
+
+    public SortDirection getUploadDate() {
+        return uploadDate;
+    }
+
+    public void setUploadDate(SortDirection uploadDate) {
+        this.uploadDate = uploadDate;
+    }
+
+    /**
+     * Convert to Spring Data Sort object
+     */
+    public Sort toSort() {
+
+        Sort sort = Sort.unsorted();
+
+        if (_id != null) {
+            sort = sort.and(
+                    Sort.by(_id == SortDirection.ASC ?
+                            Sort.Direction.ASC :
+                            Sort.Direction.DESC, "_id")
+            );
+        }
+
+        if (uploadDate != null) {
+            sort = sort.and(
+                    Sort.by(uploadDate == SortDirection.ASC ?
+                            Sort.Direction.ASC :
+                            Sort.Direction.DESC, "uploadDate")
+            );
+        }
+
+        return sort;
+    }
+
+    /**
+     * REST Controller for Testing
+     */
+    @RestController
+    @RequestMapping("/api/sort")
+    public static class SortController {
+
+        @PostMapping
+        public ResponseEntity<String> sort(@RequestBody SortRequest request) {
+            Sort sort = request.toSort();
+            return ResponseEntity.ok("Generated Sort: " + sort.toString());
+        }
+    }
+}
+
+
+
+Required Maven Dependency
+
+<dependency>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-data-mongodb</artifactId>
+</dependency>

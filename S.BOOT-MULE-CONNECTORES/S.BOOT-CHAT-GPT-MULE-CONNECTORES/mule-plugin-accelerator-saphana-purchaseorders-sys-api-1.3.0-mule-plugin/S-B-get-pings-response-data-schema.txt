@@ -1,0 +1,99 @@
+package com.example.demo.model;
+
+import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.io.Serializable;
+import java.time.OffsetDateTime;
+import java.util.List;
+
+/**
+ * Represents a standard response structure for API health checks.
+ */
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+@JsonInclude(JsonInclude.Include.NON_NULL)
+public class PingResponse implements Serializable {
+
+    private static final long serialVersionUID = 1L;
+
+    /**
+     * Required
+     */
+    @NotNull(message = "status is required")
+    private Status status;
+
+    /**
+     * Required
+     */
+    @NotBlank(message = "apiName is required")
+    @Size(max = 128, message = "apiName must not exceed 128 characters")
+    private String apiName;
+
+    /**
+     * Required (format: major.minor.patch)
+     */
+    @NotBlank(message = "apiVersion is required")
+    @Size(min = 5, max = 11, message = "apiVersion must be between 5 and 11 characters")
+    private String apiVersion;
+
+    /**
+     * Required ISO date-time
+     */
+    @NotNull(message = "timestamp is required")
+    @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss.SSSX")
+    private OffsetDateTime timestamp;
+
+    @Valid
+    private List<PingStatus> dependencies;
+
+
+    /**
+     * API Status
+     */
+    public enum Status {
+        OK,
+        DEGRADED,
+        OFFLINE
+    }
+
+
+    /**
+     * Represents a dependency status
+     */
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public static class PingStatus implements Serializable {
+
+        private static final long serialVersionUID = 1L;
+
+        /**
+         * Required
+         */
+        @NotBlank(message = "name is required")
+        private String name;
+
+        /**
+         * Required
+         */
+        @NotNull(message = "status is required")
+        private DependencyStatus status;
+
+
+        public enum DependencyStatus {
+            UP,
+            DOWN,
+            ERROR
+        }
+    }
+}

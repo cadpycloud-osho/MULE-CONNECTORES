@@ -1,0 +1,210 @@
+import org.apache.camel.Exchange;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.impl.DefaultCamelContext;
+import org.apache.camel.component.jackson.JacksonDataFormat;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import java.time.ZonedDateTime;
+import java.util.List;
+
+@JsonIgnoreProperties(ignoreUnknown = true)
+public class PingResponseSchema {
+    
+    @JsonProperty("$schema") private String schema;
+    @JsonProperty("$ref") private String rootRef;
+    @JsonProperty("definitions") private Definitions definitions;
+
+    public static class Definitions {
+        @JsonProperty("PingResponse") private PingResponse pingResponse;
+        @JsonProperty("PingStatus") private PingStatus pingStatus;
+        
+        public PingResponse getPingResponse() { return pingResponse; }
+    }
+
+    public static class PingResponse {
+        @JsonProperty("required") private List<String> required = 
+            List.of("status", "apiName", "apiVersion", "timestamp");
+        @JsonProperty("properties") private Object properties;
+        public List<String> getRequired() { return required; }
+    }
+
+    public static class PingStatus {
+        @JsonProperty("required") private List<String> required = List.of("name", "status");
+        @JsonProperty("properties") private Object properties;
+    }
+
+    // Runtime PingResponse data class
+    public static class PingResponseData {
+        @JsonProperty("status") private String status;
+        @JsonProperty("apiName") private String apiName;
+        @JsonProperty("apiVersion") private String apiVersion;
+        @JsonProperty("timestamp") private ZonedDateTime timestamp;
+        @JsonProperty("dependencies") private List<PingDependency> dependencies;
+
+        public static class PingDependency {
+            @JsonProperty("name") private String name;
+            @JsonProperty("status") private String status;
+        }
+
+        public boolean isHealthy() {
+            return "OK".equals(status) && 
+                   (dependencies == null || dependencies.stream().allMatch(d -> "UP".equals(d.status)));
+        }
+
+        public int getDegradedCount() {
+            return (int) dependencies.stream().filter(d -> !"UP".equals(d.status)).count();
+        }
+    }
+}
+
+class PingSchemaProcessor implements org.apache.camel.Processor {
+    @Override
+    public void process(Exchange exchange) throws Exception {
+        System.out.println("\n=== 🏓 PingResponse Schema Analysis ===");
+        System.out.println("✅ REQUIRED: status, apiName, apiVersion, timestamp");
+        System.out.println("🔹 Status: OK | DEGRADED | OFFLINE");
+        System.out.println("📏 apiName: max 128 chars");
+        System.out.println("📐 apiVersion: 5-11 chars");
+        System.out.println("⏰ timestamp: ISO date-time");
+        System.out.println("🔗 dependencies: PingStatus[]");
+    }
+}
+
+class PingHealthProcessor implements org.apache.camel.Processor {
+    @Override
+    public void process(Exchange exchange) throws Exception {
+        PingResponseSchema.PingResponseData ping = 
+            exchange.getIn().getBody(PingResponseSchema.PingResponseData.class);
+        
+        System.out.println("\n🏓 API Health Check:");
+        System.out.printf("API: %s v%s → %s%n", ping.apiName, ping.apiVersion, ping.status);
+        System.out.println("⏰ " + ping.timestamp);
+        
+        if (ping.dependencies != null && !ping.dependencies.isEmpty()) {
+            System.out.println("🔗 Dependencies:");
+            for (var dep : ping.dependencies) {
+                String icon = "UP".equals(dep.status) ? "🟢" : "🔴";
+                System.out.printf("  %s %s%n", icon, dep.name);
+            }
+        }
+        
+        System.out.println(ping.isHealthy() ? "✅ SERVICE HEALTHY" : "⚠️  SERVICE DEGRADED");
+        
+        exchange.getIn().setHeader("health.status", ping.status);
+        exchange.getIn().setHeader("health.healthy", ping.isHealthy());
+    }
+}
+
+class PingResponseRoute extends RouteBuilder {
+    @Override
+    public void configure() {
+        JacksonDataFormat schemaFormat = new JacksonDataFormat(PingResponseSchema.class);
+        JacksonDataFormat dataFormat = new JacksonDataFormat(PingResponseSchema.PingResponseData.class);
+        
+        from("direct:analyzePingSchema")
+            .unmarshal(schemaFormat)
+            .process(new PingSchemaProcessor())
+            .to("log:ping-schema");
+            
+        from("direct:processPingResponse")
+            .unmarshal(dataFormat)
+            .process(new PingHealthProcessor())
+            .choice()
+                .when(header("health.healthy").isEqualTo(true))
+                    .to("log:healthy")
+                .when(simple("${header.health.status} == 'DEGRADED'"))
+                    .to("log:degraded")
+                .otherwise()
+                    .to("log:offline");
+    }
+}
+
+public class PingResponseCamelApp {
+    public static void main(String[] args) throws Exception {
+        DefaultCamelContext context = new DefaultCamelContext();
+        context.addRoutes(new PingResponseRoute());
+        context.start();
+        
+        // Schema processing
+        String schemaJson = """
+        {
+          "$schema": "http://json-schema.org/draft-04/schema#",
+          "$ref": "#/definitions/PingResponse",
+          "definitions": {
+            "PingResponse": {
+              "type": "object",
+              "additionalProperties": true,
+              "required": ["status","apiName","apiVersion","timestamp"],
+              "properties": {
+                "status": {"type": "string", "enum": ["OK","DEGRADED","OFFLINE"]},
+                "apiName": {"type": "string", "maxLength": 128},
+                "apiVersion": {"type": "string", "minLength": 5, "maxLength": 11},
+                "timestamp": {"type": "string", "format": "date-time"},
+                "dependencies": {"items": {"$ref": "#/definitions/PingStatus"}, "type": "array"}
+              }
+            },
+            "PingStatus": {
+              "type": "object",
+              "additionalProperties": true,
+              "required": ["name","status"],
+              "properties": {
+                "name": {"type": "string"},
+                "status": {"enum": ["UP","DOWN","ERROR"], "type": "string"}
+              }
+            }
+          }
+        }
+        """;
+
+        // Healthy ping response
+        String healthyPing = """
+        {
+          "status": "OK",
+          "apiName": "OrderManagementAPI",
+          "apiVersion": "v2.1.0",
+          "timestamp": "2026-02-15T17:48:00Z",
+          "dependencies": [
+            {"name": "PostgreSQL", "status": "UP"},
+            {"name": "Redis", "status": "UP"}
+          ]
+        }
+        """;
+
+        // Degraded ping response
+        String degradedPing = """
+        {
+          "status": "DEGRADED",
+          "apiName": "PaymentGatewayAPI",
+          "apiVersion": "v1.5.2",
+          "timestamp": "2026-02-15T17:48:30Z",
+          "dependencies": [
+            {"name": "PaymentProcessor", "status": "DOWN"},
+            {"name": "Redis", "status": "UP"}
+          ]
+        }
+        """;
+
+        context.createProducerTemplate().sendBody("direct:analyzePingSchema", schemaJson);
+        context.createProducerTemplate().sendBody("direct:processPingResponse", healthyPing);
+        context.createProducerTemplate().sendBody("direct:processPingResponse", degradedPing);
+        
+        Thread.sleep(2000);
+        context.stop();
+    }
+}
+
+
+Maven Dependencies:
+
+<dependencies>
+    <dependency>
+        <groupId>org.apache.camel</groupId>
+        <artifactId>camel-core</artifactId>
+        <version>4.8.0</version>
+    </dependency>
+    <dependency>
+        <groupId>org.apache.camel</groupId>
+        <artifactId>camel-jackson</artifactId>
+        <version>4.8.0</version>
+    </dependency>
+</dependencies>

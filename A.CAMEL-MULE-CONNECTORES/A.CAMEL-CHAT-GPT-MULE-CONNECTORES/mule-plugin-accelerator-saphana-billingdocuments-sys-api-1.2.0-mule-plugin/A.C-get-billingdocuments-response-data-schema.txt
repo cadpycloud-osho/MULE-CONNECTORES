@@ -1,0 +1,188 @@
+package com.example.camel;
+
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.annotation.Bean;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.ArrayList;
+import java.util.List;
+
+@SpringBootApplication
+public class BulkBillingCamelApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(BulkBillingCamelApplication.class, args);
+    }
+
+    // ===================== MODEL =====================
+
+    public static class BillingDocument {
+
+        private String billingId;
+        private String customerId;
+        private BigDecimal netValue;
+        private BigDecimal taxValue;
+        private BigDecimal grossValue;
+        private List<String> billingDocumentItems;
+
+        public String getBillingId() { return billingId; }
+        public void setBillingId(String billingId) { this.billingId = billingId; }
+
+        public String getCustomerId() { return customerId; }
+        public void setCustomerId(String customerId) { this.customerId = customerId; }
+
+        public BigDecimal getNetValue() { return netValue; }
+        public void setNetValue(BigDecimal netValue) { this.netValue = netValue; }
+
+        public BigDecimal getTaxValue() { return taxValue; }
+        public void setTaxValue(BigDecimal taxValue) { this.taxValue = taxValue; }
+
+        public BigDecimal getGrossValue() { return grossValue; }
+        public void setGrossValue(BigDecimal grossValue) { this.grossValue = grossValue; }
+
+        public List<String> getBillingDocumentItems() { return billingDocumentItems; }
+        public void setBillingDocumentItems(List<String> billingDocumentItems) {
+            this.billingDocumentItems = billingDocumentItems;
+        }
+    }
+
+    // ===================== RESPONSE =====================
+
+    public static class BillingSummary {
+
+        private List<BillingDocument> documents;
+        private BigDecimal totalNet;
+        private BigDecimal totalTax;
+        private BigDecimal totalGross;
+
+        public BillingSummary(List<BillingDocument> documents,
+                              BigDecimal totalNet,
+                              BigDecimal totalTax,
+                              BigDecimal totalGross) {
+            this.documents = documents;
+            this.totalNet = totalNet;
+            this.totalTax = totalTax;
+            this.totalGross = totalGross;
+        }
+
+        public List<BillingDocument> getDocuments() { return documents; }
+        public BigDecimal getTotalNet() { return totalNet; }
+        public BigDecimal getTotalTax() { return totalTax; }
+        public BigDecimal getTotalGross() { return totalGross; }
+    }
+
+    // ===================== ROUTES =====================
+
+    @Bean
+    public RouteBuilder billingRoutes() {
+
+        return new RouteBuilder() {
+
+            @Override
+            public void configure() {
+
+                restConfiguration()
+                        .component("servlet")
+                        .bindingMode(RestBindingMode.json)
+                        .dataFormatProperty("prettyPrint", "true");
+
+                // Global error handling
+                onException(IllegalArgumentException.class)
+                        .handled(true)
+                        .setBody(simple("{\"error\":\"${exception.message}\"}"))
+                        .setHeader("Content-Type", constant("application/json"));
+
+                rest("/billing")
+                        .post("/bulk")
+                        .type(List.class)
+                        .route()
+                        .process(exchange -> {
+
+                            List<?> inputList = exchange.getIn().getBody(List.class);
+                            List<BillingDocument> documents = new ArrayList<>();
+
+                            BigDecimal totalNet = BigDecimal.ZERO;
+                            BigDecimal totalTax = BigDecimal.ZERO;
+                            BigDecimal totalGross = BigDecimal.ZERO;
+
+                            for (Object obj : inputList) {
+
+                                BillingDocument doc =
+                                        exchange.getContext()
+                                                .getTypeConverter()
+                                                .convertTo(BillingDocument.class, obj);
+
+                                validate(doc);
+
+                                // Auto-calculate gross if null
+                                if (doc.getGrossValue() == null) {
+                                    doc.setGrossValue(
+                                            doc.getNetValue()
+                                                    .add(doc.getTaxValue())
+                                                    .setScale(2, RoundingMode.HALF_UP)
+                                    );
+                                }
+
+                                totalNet = totalNet.add(doc.getNetValue());
+                                totalTax = totalTax.add(doc.getTaxValue());
+                                totalGross = totalGross.add(doc.getGrossValue());
+
+                                documents.add(doc);
+                            }
+
+                            BillingSummary summary =
+                                    new BillingSummary(
+                                            documents,
+                                            totalNet.setScale(2, RoundingMode.HALF_UP),
+                                            totalTax.setScale(2, RoundingMode.HALF_UP),
+                                            totalGross.setScale(2, RoundingMode.HALF_UP)
+                                    );
+
+                            exchange.getMessage().setBody(summary);
+                        })
+                        .endRest();
+            }
+
+            private void validate(BillingDocument doc) {
+
+                if (doc.getNetValue() == null || doc.getTaxValue() == null) {
+                    throw new IllegalArgumentException("netValue and taxValue are required");
+                }
+
+                if (doc.getNetValue().compareTo(BigDecimal.ZERO) < 0 ||
+                    doc.getTaxValue().compareTo(BigDecimal.ZERO) < 0) {
+                    throw new IllegalArgumentException("Values must be >= 0");
+                }
+
+                if (doc.getNetValue().scale() > 2 ||
+                    doc.getTaxValue().scale() > 2) {
+                    throw new IllegalArgumentException("Values must have max 2 decimal places");
+                }
+            }
+        };
+    }
+}
+
+
+Required Dependencies:
+
+<dependency>
+    <groupId>org.apache.camel.springboot</groupId>
+    <artifactId>camel-spring-boot-starter</artifactId>
+</dependency>
+
+<dependency>
+    <groupId>org.apache.camel.springboot</groupId>
+    <artifactId>camel-servlet-starter</artifactId>
+</dependency>
+
+<dependency>
+    <groupId>org.apache.camel.springboot</groupId>
+    <artifactId>camel-jackson-starter</artifactId>
+</dependency>
+
+

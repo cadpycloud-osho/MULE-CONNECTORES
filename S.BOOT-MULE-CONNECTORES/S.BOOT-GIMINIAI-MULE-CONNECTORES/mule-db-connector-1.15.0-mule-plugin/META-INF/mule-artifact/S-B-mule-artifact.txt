@@ -1,0 +1,87 @@
+package org.mule.extension.db;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Repository;
+import javax.sql.DataSource;
+import java.util.List;
+
+/**
+ * Name: Database Connector
+ * Replaces: org.mule.extension.db.internal.DbConnector (v1.15.0)
+ * Min Mule Version: 4.1.1 (Converted to Spring Boot 3.x)
+ */
+@SpringBootApplication
+public class DatabaseConnectorApplication {
+    public static void main(String[] args) {
+        SpringApplication.run(DatabaseConnectorApplication.class, args);
+    }
+}
+
+/**
+ * Replaces: extensionModelLoaderDescriptor
+ * Acts as the internal logic for the DB Connector initialization.
+ */
+@Component
+class DbConnector {
+    private final String type = "org.mule.extension.db.internal.DbConnector";
+    private final String version = "1.15.0";
+
+    public DbConnector() {
+        System.out.println("Initializing " + type + " version " + version);
+    }
+}
+
+/**
+ * Replaces: classLoaderModelLoaderDescriptor -> exportedPackages
+ * Defines the core database connectivity and exported API logic.
+ */
+@Configuration
+class DatabaseConfiguration {
+
+    @Bean
+    public DataSource dataSource() {
+        // Equivalent to defining a Database Connection in Mule
+        DriverManagerDataSource dataSource = new DriverManagerDataSource();
+        // Configuration would typically come from application.properties
+        return dataSource;
+    }
+
+    @Bean
+    public JdbcTemplate jdbcTemplate(DataSource dataSource) {
+        return new JdbcTemplate(dataSource);
+    }
+
+    @Bean
+    public List<String> exportedPackages() {
+        return List.of(
+            "org.mule.extension.db.api",
+            "org.mule.extension.db.api.param",
+            "org.mule.extension.db.api.logger",
+            "org.mule.db.commons.shaded.api.config"
+        );
+    }
+}
+
+/**
+ * This repository represents the "Database Operations" (Select, Insert, etc.)
+ * that the original Mule Connector provides to the runtime.
+ */
+@Repository
+class DatabaseOperations {
+    private final JdbcTemplate jdbcTemplate;
+
+    public DatabaseOperations(JdbcTemplate jdbcTemplate) {
+        this.jdbcTemplate = jdbcTemplate;
+    }
+
+    public void executeStoredProcedure(String procedureName) {
+        // Replaces Mule DB Stored Procedure call
+        System.out.println("Executing: " + procedureName);
+    }
+}

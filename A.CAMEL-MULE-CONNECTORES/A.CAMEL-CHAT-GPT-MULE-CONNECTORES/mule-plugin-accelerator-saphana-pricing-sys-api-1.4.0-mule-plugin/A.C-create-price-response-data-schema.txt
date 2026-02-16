@@ -1,0 +1,106 @@
+package com.example.camel;
+
+import org.apache.camel.CamelContext;
+import org.apache.camel.Exchange;
+import org.apache.camel.Processor;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.impl.DefaultCamelContext;
+import org.apache.camel.component.jackson.JacksonDataFormat;
+
+import java.util.List;
+import java.util.Map;
+
+public class BasicResponseCamelApp {
+
+    public static void main(String[] args) throws Exception {
+
+        CamelContext context = new DefaultCamelContext();
+
+        context.addRoutes(new RouteBuilder() {
+            @Override
+            public void configure() {
+
+                onException(Exception.class)
+                        .handled(true)
+                        .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(400))
+                        .setBody(simple("{\"error\":\"${exception.message}\"}"));
+
+                from("jetty:http://0.0.0.0:8080/basicResponse?httpMethodRestrict=POST")
+                        .unmarshal(new JacksonDataFormat(Map.class))
+                        .process(new ValidationProcessor())
+                        .marshal().json()
+                        .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(200));
+            }
+        });
+
+        context.start();
+        System.out.println("Server started at http://localhost:8080/basicResponse");
+        Thread.sleep(Long.MAX_VALUE);
+        context.stop();
+    }
+
+    // ================= VALIDATION =================
+
+    static class ValidationProcessor implements Processor {
+
+        @Override
+        public void process(Exchange exchange) {
+
+            Map<String, Object> body =
+                    exchange.getIn().getBody(Map.class);
+
+            if (body == null)
+                throw new IllegalArgumentException("Request body cannot be null");
+
+            // Required: responseStatus
+            if (!body.containsKey("responseStatus") || body.get("responseStatus") == null)
+                throw new IllegalArgumentException("responseStatus is required");
+
+            String status = body.get("responseStatus").toString();
+            if (!status.equals("SUCCESS") &&
+                !status.equals("WARNING") &&
+                !status.equals("ERROR")) {
+                throw new IllegalArgumentException("Invalid responseStatus value");
+            }
+
+            // Validate resultMessages
+            List<Map<String, Object>> resultMessages =
+                    (List<Map<String, Object>>) body.get("resultMessages");
+
+            if (resultMessages != null) {
+                for (Map<String, Object> message : resultMessages) {
+
+                    if (!message.containsKey("severity") || message.get("severity") == null)
+                        throw new IllegalArgumentException("ResultMessage.severity is required");
+
+                    if (!message.containsKey("code") || message.get("code") == null)
+                        throw new IllegalArgumentException("ResultMessage.code is required");
+
+                    String severity = message.get("severity").toString();
+                    if (!severity.equals("INFO") &&
+                        !severity.equals("WARNING") &&
+                        !severity.equals("ERROR")) {
+                        throw new IllegalArgumentException("Invalid severity value");
+                    }
+
+                    // Validate parameters
+                    List<Map<String, Object>> parameters =
+                            (List<Map<String, Object>>) message.get("parameters");
+
+                    if (parameters != null) {
+                        for (Map<String, Object> param : parameters) {
+
+                            if (!param.containsKey("paramName") || param.get("paramName") == null)
+                                throw new IllegalArgumentException("ResultParameter.paramName is required");
+
+                            if (!param.containsKey("paramValue") || param.get("paramValue") == null)
+                                throw new IllegalArgumentException("ResultParameter.paramValue is required");
+                        }
+                    }
+                }
+            }
+
+            exchange.getMessage().setBody(body);
+        }
+    }
+}

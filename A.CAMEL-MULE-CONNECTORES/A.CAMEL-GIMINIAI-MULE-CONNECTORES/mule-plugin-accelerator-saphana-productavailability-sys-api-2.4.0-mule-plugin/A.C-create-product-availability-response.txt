@@ -1,0 +1,73 @@
+import org.apache.camel.CamelContext;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.impl.DefaultCamelContext;
+import org.apache.camel.model.dataformat.JsonLibrary;
+import java.io.Serializable;
+import java.util.List;
+
+/**
+ * Single-file implementation for the BasicResponse JSON Schema.
+ * Processes API feedback and routes messages based on overall status.
+ */
+public class BasicResponseCamelApp {
+
+    public static void main(String[] args) throws Exception {
+        CamelContext context = new DefaultCamelContext();
+
+        context.addRoutes(new RouteBuilder() {
+            @Override
+            public void configure() throws Exception {
+                // Route: Unmarshal JSON and perform conditional routing
+                from("direct:handleApiResponse")
+                    .unmarshal().json(JsonLibrary.Jackson, BasicResponse.class)
+                    .log("Operation Status: ${body.responseStatus}")
+                    .choice()
+                        .when(simple("${body.responseStatus} == 'ERROR'"))
+                            .to("direct:processErrors")
+                        .when(simple("${body.responseStatus} == 'WARNING'"))
+                            .log("Proceeding with caution: Warnings detected.")
+                            .to("direct:logMessages")
+                        .otherwise()
+                            .log("Operation completed successfully.")
+                    .end();
+
+                from("direct:processErrors")
+                    .split(simple("${body.resultMessages}"))
+                        .filter(simple("${body.severity} == 'ERROR'"))
+                            .log("   [Error ${body.code}] ${body.message}")
+                    .end();
+            }
+        });
+
+        context.start();
+        Thread.sleep(1000);
+        context.stop();
+    }
+
+    // --- DATA MODELS ---
+
+    public static class BasicResponse implements Serializable {
+        public ResponseStatus responseStatus;
+        public List<ResultMessage> resultMessages;
+    }
+
+    public enum ResponseStatus {
+        SUCCESS, WARNING, ERROR
+    }
+
+    public static class ResultMessage implements Serializable {
+        public Severity severity;
+        public String code;
+        public String message;
+        public List<ResultParameter> parameters;
+    }
+
+    public enum Severity {
+        INFO, WARNING, ERROR
+    }
+
+    public static class ResultParameter implements Serializable {
+        public String paramName;
+        public String paramValue;
+    }
+}

@@ -1,0 +1,81 @@
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.dataformat.JsonLibrary;
+import java.util.List;
+import java.util.ArrayList;
+
+/**
+ * 1. THE DATA MODELS (POJOs)
+ * These classes represent the "definitions" in your JSON schema.
+ */
+
+// Represents the "BillingDocument" object
+class BillingDocument {
+    private String billingId;
+    private String customerId;
+    private Double netValue;
+    private Double taxValue;
+    private Double grossValue;
+    private List<String> billingDocumentItems = new ArrayList<>();
+
+    // Getters and Setters
+    public String getBillingId() { return billingId; }
+    public void setBillingId(String billingId) { this.billingId = billingId; }
+
+    public String getCustomerId() { return customerId; }
+    public void setCustomerId(String customerId) { this.customerId = customerId; }
+
+    public Double getNetValue() { return netValue; }
+    public void setNetValue(Double netValue) { this.netValue = netValue; }
+
+    public Double getTaxValue() { return taxValue; }
+    public void setTaxValue(Double taxValue) { this.taxValue = taxValue; }
+
+    public Double getGrossValue() { return grossValue; }
+    public void setGrossValue(Double grossValue) { this.grossValue = grossValue; }
+
+    public List<String> getBillingDocumentItems() { return billingDocumentItems; }
+    public void setBillingDocumentItems(List<String> billingDocumentItems) { this.billingDocumentItems = billingDocumentItems; }
+}
+
+/**
+ * 2. THE CAMEL ROUTE
+ * Handles unmarshaling the array and processing individual billing items.
+ */
+public class BillingProcessRoute extends RouteBuilder {
+
+    @Override
+    public void configure() throws Exception {
+
+        // Error handling for malformed JSON or validation issues
+        onException(Exception.class)
+            .log("Error processing billing batch: ${exception.message}")
+            .handled(true);
+
+        from("direct:processBillingArray")
+            .routeId("billing-batch-processor")
+            
+            // Unmarshal the incoming JSON array into a List of BillingDocument objects
+            .unmarshal().json(JsonLibrary.Jackson, BillingDocument[].class)
+            
+            .log("Received batch of ${body.length} billing documents.")
+            
+            // Use the Splitter EIP to process each BillingDocument individually
+            .split(body())
+                .log("Processing Billing ID: ${body.billingId} for Customer: ${body.customerId}")
+                
+                // Example Logic: Validation check
+                .choice()
+                    .when(simple("${body.grossValue} > 1000"))
+                        .log("High value invoice detected for ${body.billingId}")
+                        .to("direct:highValueProcessing")
+                    .otherwise()
+                        .to("direct:standardProcessing")
+                .end()
+            .end()
+            .log("Batch processing complete.");
+
+        // Placeholder destinations
+        from("direct:highValueProcessing").log("Sending ${body.billingId} to Audit Queue.");
+        from("direct:standardProcessing").log("Sending ${body.billingId} to Accounting.");
+    }
+}

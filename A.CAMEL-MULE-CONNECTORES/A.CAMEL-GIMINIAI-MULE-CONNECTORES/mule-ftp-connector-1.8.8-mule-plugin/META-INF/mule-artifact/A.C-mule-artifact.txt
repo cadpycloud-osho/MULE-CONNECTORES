@@ -1,0 +1,62 @@
+import org.apache.camel.CamelContext;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.impl.DefaultCamelContext;
+
+/**
+ * Converted from Mule FTP Connector Descriptor (v1.8.8)
+ * Logic Mapping:
+ * 1. FtpConnector -> Camel FTP/FTPS Component (ftp:// or ftps://)
+ * 2. file.common.api.matcher -> include/exclude/antInclude URI params
+ * 3. privilegedExportedPackages (commons-net) -> Internal to Camel FTP
+ * 4. api.proxy -> proxyHost/proxyPort URI params
+ */
+public class FtpConnectorRoute {
+
+    public static void main(String[] args) throws Exception {
+        CamelContext context = new DefaultCamelContext();
+
+        context.addRoutes(new RouteBuilder() {
+            @Override
+            public void configure() {
+                
+                // 1. FTP LISTENER (Equivalent to "On New or Updated File - FTP")
+                // Uses 'include' to match the logic of org.mule.extension.file.common.api.matcher
+                from("ftp://{{ftp.host}}:21/inbox?" +
+                     "username={{ftp.user}}&" +
+                     "password={{ftp.pass}}&" +
+                     "binary=true&" + 
+                     "include=.*\\.xml&" + // Regex matching (common.api.matcher replacement)
+                     "recursive=true&" +    // Search in sub-directories
+                     "delete=true")         // Post-processing action
+                    .routeId("ftp-inbound-consumer")
+                    .log("Downloaded ${header.CamelFileName} from FTP")
+                    .to("direct:processData");
+
+                // 2. SECURE FTPS WRITE (Equivalent to mule-ftps-connector)
+                // Mirrors the privilegedArtifactIds in your descriptor
+                from("direct:uploadSecure")
+                    .routeId("ftps-outbound-producer")
+                    .log("Uploading ${header.CamelFileName} via FTPS (TLS)")
+                    .to("ftps://{{ftps.host}}:990/outbox?" +
+                        "username={{ftps.user}}&" +
+                        "password={{ftps.pass}}&" +
+                        "implicit=true&" +         // Implicit vs Explicit SSL
+                        "securityProtocol=TLSv1.2");
+
+                // 3. FTP WITH PROXY (Equivalent to org.mule.extension.ftp.api.proxy)
+                from("direct:proxyUpload")
+                    .to("ftp://{{ftp.host}}?proxyHost={{proxy.host}}&proxyPort={{proxy.port}}");
+
+                // Internal logic processing
+                from("direct:processData")
+                    .setBody(simple("Data processed: ${body}"))
+                    .to("mock:result");
+            }
+        });
+
+        context.start();
+        // Allow time for the poller to find files
+        Thread.sleep(15000); 
+        context.stop();
+    }
+}

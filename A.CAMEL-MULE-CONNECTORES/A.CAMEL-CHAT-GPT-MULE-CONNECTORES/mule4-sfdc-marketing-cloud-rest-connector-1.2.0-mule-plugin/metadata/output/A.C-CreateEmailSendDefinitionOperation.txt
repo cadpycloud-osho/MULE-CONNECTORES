@@ -1,0 +1,126 @@
+package com.example.journeydefinition;
+
+import lombok.Data;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.annotation.Bean;
+
+import java.util.List;
+
+@SpringBootApplication
+public class JourneyDefinitionApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(JourneyDefinitionApplication.class, args);
+    }
+
+    // ================= CAMEL ROUTE =================
+
+    @Bean
+    public RouteBuilder journeyRoute() {
+        return new RouteBuilder() {
+            @Override
+            public void configure() {
+
+                restConfiguration()
+                        .component("servlet")
+                        .bindingMode(RestBindingMode.json);
+
+                rest("/api/journey-definition")
+                        .post()
+                            .type(JourneyDefinitionRequest.class)
+                            .outType(JourneyDefinitionRequest.class)
+                            .to("direct:processJourney")
+
+                        .get("/test")
+                            .to("direct:testRoute");
+
+                from("direct:processJourney")
+                        .log("Received Journey Definition Request")
+                        .setBody(simple("${body}"));
+
+                from("direct:testRoute")
+                        .setBody(constant("Journey Definition Camel Application Running"));
+            }
+        };
+    }
+
+    // ================= MODEL =================
+
+    @Data
+    public static class JourneyDefinitionRequest {
+
+        // Required fields
+        private String requestId;
+        private String name;
+        private String definitionKey;
+        private String description;
+        private String classification;
+        private String status;
+        private String createdDate;
+        private String modifiedDate;
+        private Content content;
+        private Subscriptions subscriptions;
+        private Options options;
+        private Journey journey;
+
+        // Optional
+        private String definitionId;
+    }
+
+    // -------- CONTENT --------
+
+    @Data
+    public static class Content {
+        private String customerKey; // required
+    }
+
+    // -------- SUBSCRIPTIONS --------
+
+    @Data
+    public static class Subscriptions {
+        private String dataExtension;
+        private String list; // required
+        private Boolean autoAddSubscriber; // required
+        private Boolean updateSubscriber; // required
+    }
+
+    // -------- OPTIONS --------
+
+    @Data
+    public static class Options {
+        private Boolean trackLinks; // required
+        private List<String> bcc;
+        private List<String> cc;
+    }
+
+    // -------- JOURNEY --------
+
+    @Data
+    public static class Journey {
+        private String interactionKey;
+    }
+}
+
+
+
+
+Required Maven Dependencies:
+
+<dependency>
+    <groupId>org.apache.camel.springboot</groupId>
+    <artifactId>camel-spring-boot-starter</artifactId>
+</dependency>
+
+<dependency>
+    <groupId>org.apache.camel.springboot</groupId>
+    <artifactId>camel-servlet-starter</artifactId>
+</dependency>
+
+<dependency>
+    <groupId>org.apache.camel</groupId>
+    <artifactId>camel-jackson</artifactId>
+</dependency>
+

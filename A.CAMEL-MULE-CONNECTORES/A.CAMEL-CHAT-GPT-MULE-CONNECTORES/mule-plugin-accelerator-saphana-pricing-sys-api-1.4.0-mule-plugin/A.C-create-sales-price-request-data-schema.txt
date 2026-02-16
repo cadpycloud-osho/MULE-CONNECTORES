@@ -1,0 +1,87 @@
+package com.example.camel;
+
+import org.apache.camel.CamelContext;
+import org.apache.camel.Exchange;
+import org.apache.camel.Processor;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.impl.DefaultCamelContext;
+import org.apache.camel.component.jackson.JacksonDataFormat;
+
+import java.util.List;
+import java.util.Map;
+
+public class PriceBookEntryExtCamelApp {
+
+    public static void main(String[] args) throws Exception {
+
+        CamelContext context = new DefaultCamelContext();
+
+        context.addRoutes(new RouteBuilder() {
+            @Override
+            public void configure() {
+
+                // Global Exception Handling
+                onException(Exception.class)
+                        .handled(true)
+                        .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(400))
+                        .setBody(simple("{\"error\":\"${exception.message}\"}"));
+
+                from("jetty:http://0.0.0.0:8080/priceBookEntryExt?httpMethodRestrict=POST")
+                        .unmarshal(new JacksonDataFormat(List.class))
+                        .process(new ValidationProcessor())
+                        .marshal().json()
+                        .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(200));
+            }
+        });
+
+        context.start();
+        System.out.println("Server started at http://localhost:8080/priceBookEntryExt");
+        Thread.sleep(Long.MAX_VALUE);
+        context.stop();
+    }
+
+    // ================= VALIDATION PROCESSOR =================
+
+    static class ValidationProcessor implements Processor {
+
+        @Override
+        public void process(Exchange exchange) {
+
+            List<Map<String, Object>> entries =
+                    exchange.getIn().getBody(List.class);
+
+            if (entries == null || entries.isEmpty()) {
+                throw new IllegalArgumentException("PriceBookEntryExt array cannot be empty");
+            }
+
+            for (Map<String, Object> entry : entries) {
+
+                validateRequired(entry, "id");
+                validateRequired(entry, "productId");
+                validateRequired(entry, "customerId");
+                validateRequired(entry, "quoteId");
+                validateRequired(entry, "quantity");
+
+                // Validate AuditInfo if present
+                Map<String, Object> audit =
+                        (Map<String, Object>) entry.get("auditInfo");
+
+                if (audit != null) {
+                    validateRequired(audit, "createdBy");
+                    validateRequired(audit, "updatedBy");
+                    validateRequired(audit, "createdDate");
+                    validateRequired(audit, "updatedDate");
+                    validateRequired(audit, "isDeleted");
+                }
+            }
+
+            exchange.getMessage().setBody(entries);
+        }
+
+        private void validateRequired(Map<String, Object> map, String field) {
+            if (!map.containsKey(field) || map.get(field) == null) {
+                throw new IllegalArgumentException(field + " is required");
+            }
+        }
+    }
+}

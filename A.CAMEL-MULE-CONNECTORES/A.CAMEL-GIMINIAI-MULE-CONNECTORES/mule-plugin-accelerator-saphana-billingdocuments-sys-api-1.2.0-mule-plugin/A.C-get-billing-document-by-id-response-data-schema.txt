@@ -1,0 +1,74 @@
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.dataformat.JsonLibrary;
+import java.util.List;
+import java.util.ArrayList;
+
+/**
+ * 1. THE DATA MODEL (POJO)
+ * Represents the "BillingDocument" definition.
+ */
+class BillingDocument {
+    private String billingId;
+    private String customerId;
+    private Double netValue;
+    private Double taxValue;
+    private Double grossValue;
+    private List<String> billingDocumentItems = new ArrayList<>();
+
+    // Getters and Setters
+    public String getBillingId() { return billingId; }
+    public void setBillingId(String billingId) { this.billingId = billingId; }
+
+    public String getCustomerId() { return customerId; }
+    public void setCustomerId(String customerId) { this.customerId = customerId; }
+
+    public Double getNetValue() { return netValue; }
+    public void setNetValue(Double netValue) { this.netValue = netValue; }
+
+    public Double getTaxValue() { return taxValue; }
+    public void setTaxValue(Double taxValue) { this.taxValue = taxValue; }
+
+    public Double getGrossValue() { return grossValue; }
+    public void setGrossValue(Double grossValue) { this.grossValue = grossValue; }
+
+    public List<String> getBillingDocumentItems() { return billingDocumentItems; }
+    public void setBillingDocumentItems(List<String> billingDocumentItems) { this.billingDocumentItems = billingDocumentItems; }
+}
+
+/**
+ * 2. THE CAMEL ROUTE
+ * Consumes JSON, validates, and processes the billing document.
+ */
+public class BillingDocumentRoute extends RouteBuilder {
+
+    @Override
+    public void configure() throws Exception {
+        
+        // Error Handling
+        onException(Exception.class)
+            .log("Error processing billing document ${body}: ${exception.message}")
+            .handled(true);
+
+        from("direct:processBilling")
+            .routeId("billing-document-processor")
+            
+            // Unmarshal the JSON into the BillingDocument POJO
+            .unmarshal().json(JsonLibrary.Jackson, BillingDocument.class)
+            
+            .log("Processing Invoice: ${body.billingId} for Customer: ${body.customerId}")
+            
+            // Logic: Ensure gross value is consistent (Basic validation)
+            .choice()
+                .when(simple("${body.grossValue} <= 0"))
+                    .log("Warning: Zero or negative gross value for ID: ${body.billingId}")
+                    .to("direct:manualReview")
+                .otherwise()
+                    .log("Gross Value: ${body.grossValue} - Items count: ${body.billingDocumentItems.size}")
+                    .to("direct:completeBilling")
+            .end();
+
+        // Endpoints for next steps
+        from("direct:manualReview").log("Moving to manual review queue...");
+        from("direct:completeBilling").log("Billing document finalized.");
+    }
+}

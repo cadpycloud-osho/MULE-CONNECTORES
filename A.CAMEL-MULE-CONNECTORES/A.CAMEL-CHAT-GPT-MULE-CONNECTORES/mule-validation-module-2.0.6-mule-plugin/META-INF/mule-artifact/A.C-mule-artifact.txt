@@ -1,0 +1,87 @@
+package com.example.camel;
+
+import org.apache.camel.CamelContext;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.component.bean.validator.BeanValidationException;
+import org.apache.camel.impl.DefaultCamelContext;
+import org.apache.camel.model.rest.RestBindingMode;
+
+import javax.validation.constraints.NotNull;
+import javax.validation.constraints.Size;
+import javax.validation.Valid;
+
+public class CamelValidationModule {
+
+    // ==========================
+    // DTO with Bean Validation
+    // ==========================
+    public static class UserRequest {
+
+        @NotNull(message = "id is required")
+        private String id;
+
+        @NotNull(message = "name is required")
+        @Size(min = 3, message = "name must be at least 3 characters")
+        private String name;
+
+        public String getId() { return id; }
+        public void setId(String id) { this.id = id; }
+
+        public String getName() { return name; }
+        public void setName(String name) { this.name = name; }
+    }
+
+    public static void main(String[] args) throws Exception {
+
+        CamelContext context = new DefaultCamelContext();
+
+        context.addRoutes(new RouteBuilder() {
+
+            @Override
+            public void configure() {
+
+                // ==========================
+                // Global Exception Handling
+                // ==========================
+                onException(BeanValidationException.class)
+                        .handled(true)
+                        .setHeader("CamelHttpResponseCode", constant(400))
+                        .setBody(simple("{\"status\":\"VALIDATION_ERROR\",\"message\":\"${exception.message}\"}"));
+
+                onException(Exception.class)
+                        .handled(true)
+                        .setHeader("CamelHttpResponseCode", constant(500))
+                        .setBody(simple("{\"status\":\"ERROR\",\"message\":\"${exception.message}\"}"));
+
+                // ==========================
+                // REST Configuration
+                // ==========================
+                restConfiguration()
+                        .component("jetty")
+                        .host("0.0.0.0")
+                        .port(8080)
+                        .bindingMode(RestBindingMode.json);
+
+                // ==========================
+                // Validation API
+                // ==========================
+                rest("/validation")
+                        .post("/user")
+                            .type(UserRequest.class)
+                            .route()
+                                // Bean Validation (equivalent to Mule Validation Extension)
+                                .to("bean-validator://validateUser")
+
+                                // Additional Custom Validation
+                                .validate(simple("${body.id} regex '\\\\d+'"))
+                                .setBody(simple("{\"status\":\"SUCCESS\",\"message\":\"User is valid\"}"))
+                            .endRest();
+            }
+        });
+
+        context.start();
+        System.out.println("Camel Validation API started at http://localhost:8080/validation/user");
+        Thread.sleep(Long.MAX_VALUE);
+        context.stop();
+    }
+}

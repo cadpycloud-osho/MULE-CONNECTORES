@@ -1,0 +1,71 @@
+package com.example.api.model;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import lombok.Data;
+
+import java.util.List;
+
+@Data
+@JsonInclude(JsonInclude.Include.NON_NULL)
+public class BasicResponse {
+
+    // ================= ROOT =================
+
+    @NotNull
+    private ResponseStatus responseStatus;
+
+    @Valid
+    private List<ResultMessage> resultMessages;
+
+
+    // ================= ENUM: RESPONSE STATUS =================
+
+    public enum ResponseStatus {
+        SUCCESS,
+        WARNING,
+        ERROR
+    }
+
+
+    // ================= RESULT MESSAGE =================
+
+    @Data
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public static class ResultMessage {
+
+        @NotNull
+        private Severity severity;
+
+        @NotBlank
+        private String code;
+
+        private String message;
+
+        @Valid
+        private List<ResultParameter> parameters;
+
+
+        public enum Severity {
+            INFO,
+            WARNING,
+            ERROR
+        }
+    }
+
+
+    // ================= RESULT PARAMETER =================
+
+    @Data
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public static class ResultParameter {
+
+        @NotBlank
+        private String paramName;
+
+        @NotBlank
+        private String paramValue;
+    }
+}

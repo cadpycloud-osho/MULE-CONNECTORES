@@ -1,0 +1,85 @@
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.dataformat.JsonLibrary;
+import java.util.List;
+
+/**
+ * 1. THE DATA MODELS (POJOs)
+ * Representing ResultMessage and ResultParameter definitions.
+ */
+
+enum Severity { INFO, WARNING, ERROR }
+
+class ResultMessage {
+    private Severity severity;
+    private String code;
+    private String message;
+    private List<ResultParameter> parameters;
+
+    // Getters and Setters
+    public Severity getSeverity() { return severity; }
+    public void setSeverity(Severity severity) { this.severity = severity; }
+
+    public String getCode() { return code; }
+    public void setCode(String code) { this.code = code; }
+
+    public String getMessage() { return message; }
+    public void setMessage(String message) { this.message = message; }
+
+    public List<ResultParameter> getParameters() { return parameters; }
+    public void setParameters(List<ResultParameter> parameters) { this.parameters = parameters; }
+}
+
+class ResultParameter {
+    private String paramName;
+    private String paramValue;
+
+    // Getters and Setters
+    public String getParamName() { return paramName; }
+    public void setParamName(String paramName) { this.paramName = paramName; }
+
+    public String getParamValue() { return paramValue; }
+    public void setParamValue(String paramValue) { this.paramValue = paramValue; }
+}
+
+/**
+ * 2. THE CAMEL ROUTE
+ * Handles unmarshaling and conditional routing based on severity.
+ */
+public class MessageLoggingRoute extends RouteBuilder {
+
+    @Override
+    public void configure() throws Exception {
+        
+        // Error handler for invalid JSON or enum values
+        onException(Exception.class)
+            .log("Failed to parse ResultMessage: ${exception.message}")
+            .handled(true);
+
+        from("direct:logResultMessage")
+            .routeId("result-message-processor")
+            
+            // Unmarshal JSON to the ResultMessage POJO
+            .unmarshal().json(JsonLibrary.Jackson, ResultMessage.class)
+            
+            .log("Received [${body.severity}] Code: ${body.code} - ${body.message}")
+            
+            // Route based on Severity Enum
+            .choice()
+                .when(simple("${body.severity} == 'ERROR'"))
+                    .to("direct:criticalErrorAlert")
+                .when(simple("${body.severity} == 'WARNING'"))
+                    .to("direct:logWarning")
+                .otherwise()
+                    .to("log:infoMessages")
+            .end();
+
+        // Process parameters if they exist
+        from("direct:criticalErrorAlert")
+            .split(simple("${body.parameters}"))
+                .log("Error Detail -> ${body.paramName}: ${body.paramValue}")
+            .end();
+            
+        from("direct:logWarning")
+            .log("Warning flagged for review.");
+    }
+}

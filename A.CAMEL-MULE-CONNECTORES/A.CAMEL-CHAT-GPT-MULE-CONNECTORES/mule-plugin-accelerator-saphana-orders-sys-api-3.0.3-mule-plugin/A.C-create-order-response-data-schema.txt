@@ -1,0 +1,201 @@
+package com.enterprise.camel;
+
+import org.apache.camel.*;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.impl.DefaultCamelContext;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.apache.camel.processor.aggregate.AggregationStrategy;
+import org.apache.camel.support.processor.idempotent.MemoryIdempotentRepository;
+import org.apache.camel.component.jackson.JacksonDataFormat;
+
+import java.time.OffsetDateTime;
+import java.util.*;
+
+public class EnterpriseOrderFullStackApp {
+
+    public static void main(String[] args) throws Exception {
+
+        CamelContext context = new DefaultCamelContext();
+        MemoryIdempotentRepository repo =
+                MemoryIdempotentRepository.memoryIdempotentRepository(2000);
+
+        context.addRoutes(new RouteBuilder() {
+            @Override
+            public void configure() {
+
+                JacksonDataFormat jackson = new JacksonDataFormat(Map.class);
+
+                // ============================================================
+                // GLOBAL ERROR HANDLER
+                // ============================================================
+
+                errorHandler(deadLetterChannel("direct:dlq")
+                        .maximumRedeliveries(3)
+                        .redeliveryDelay(2000)
+                        .retryAttemptedLogLevel(LoggingLevel.WARN));
+
+                onException(Exception.class)
+                        .handled(true)
+                        .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(500))
+                        .setBody(simple("{\"status\":\"ERROR\",\"message\":\"${exception.message}\"}"));
+
+                // ============================================================
+                // REST CONFIGURATION
+                // ============================================================
+
+                restConfiguration()
+                        .component("netty-http")
+                        .host("0.0.0.0")
+                        .port(8080)
+                        .bindingMode(RestBindingMode.off);
+
+                rest("/enterprise/orders")
+                        .post()
+                        .consumes("application/json")
+                        .produces("application/json")
+                        .to("direct:order-entry");
+
+                // ============================================================
+                // MAIN ENTRY
+                // ============================================================
+
+                from("direct:order-entry")
+                        .routeId("order-entry")
+
+                        // Correlation ID
+                        .process(e ->
+                                e.getIn().setHeader("X-Correlation-ID",
+                                        UUID.randomUUID().toString()))
+
+                        // Validate request schema
+                        .to("json-validator:create-order-request-data-schema.json")
+
+                        .unmarshal(jackson)
+
+                        // Idempotent check
+                        .idempotentConsumer(simple("${body[orderNumber]}"), repo)
+                        .skipDuplicate(true)
+
+                        .to("direct:process-order")
+
+                        // Validate response schema
+                        .marshal().json()
+                        .to("json-validator:create-order-response-data-schema.json");
+
+                // ============================================================
+                // ORDER PROCESSING
+                // ============================================================
+
+                from("direct:process-order")
+                        .routeId("process-order")
+
+                        .split(simple("${body[orderLineItems]}"))
+                        .parallelProcessing()
+                        .aggregationStrategy(new LineItemAggregation())
+                        .process(exchange -> {
+
+                            Map<String, Object> item =
+                                    exchange.getIn().getBody(Map.class);
+
+                            Double qty = Double.valueOf(
+                                    String.valueOf(item.get("orderedQuantity")));
+                            Double price = Double.valueOf(
+                                    String.valueOf(item.get("totalPrice")));
+
+                            exchange.getIn().setHeader("LINE_TOTAL", qty * price);
+                        })
+                        .end()
+
+                        .process(exchange -> {
+
+                            Map<String, Object> original =
+                                    exchange.getProperty(Exchange.SPLIT_COMPLETE, Map.class);
+
+                            Map<String, Object> order =
+                                    exchange.getIn().getBody(Map.class);
+
+                            Double total =
+                                    exchange.getIn().getHeader("GRAND_TOTAL", Double.class);
+
+                            // Build Enterprise Response Order
+                            Map<String, Object> responseOrder = new LinkedHashMap<>();
+
+                            responseOrder.put("id", UUID.randomUUID().toString());
+                            responseOrder.put("orderNumber", order.get("orderNumber"));
+                            responseOrder.put("requestedStartDate",
+                                    order.get("requestedStartDate"));
+                            responseOrder.put("salesOrderStatus", "CREATED");
+                            responseOrder.put("orderCurrency",
+                                    order.get("orderCurrency"));
+
+                            responseOrder.put("totalAmount", total);
+                            responseOrder.put("totalTaxAmount", total * 0.10);
+                            responseOrder.put("totalWithTaxAmount",
+                                    total + (total * 0.10));
+
+                            // Audit Info
+                            Map<String, Object> audit = new HashMap<>();
+                            audit.put("createdBy", "EnterpriseSystem");
+                            audit.put("updatedBy", "EnterpriseSystem");
+                            audit.put("createdDate",
+                                    OffsetDateTime.now().toString());
+                            audit.put("updatedDate",
+                                    OffsetDateTime.now().toString());
+                            audit.put("isDeleted", false);
+
+                            responseOrder.put("auditInfo", audit);
+
+                            // Response must be ARRAY (per schema root)
+                            List<Map<String, Object>> responseList =
+                                    new ArrayList<>();
+                            responseList.add(responseOrder);
+
+                            exchange.getIn().setBody(responseList);
+                        })
+
+                        .marshal(jackson);
+
+                // ============================================================
+                // DLQ
+                // ============================================================
+
+                from("direct:dlq")
+                        .routeId("dead-letter")
+                        .log(LoggingLevel.ERROR,
+                                "Moved to DLQ | CorrelationId=${header.X-Correlation-ID}");
+            }
+        });
+
+        context.start();
+        System.out.println("Enterprise Order Service Started on 8080");
+        Thread.sleep(Long.MAX_VALUE);
+    }
+
+    // ============================================================
+    // AGGREGATION STRATEGY
+    // ============================================================
+
+    static class LineItemAggregation implements AggregationStrategy {
+
+        @Override
+        public Exchange aggregate(Exchange oldExchange, Exchange newExchange) {
+
+            if (oldExchange == null) {
+                newExchange.getIn().setHeader("GRAND_TOTAL",
+                        newExchange.getIn().getHeader("LINE_TOTAL", Double.class));
+                return newExchange;
+            }
+
+            Double oldTotal =
+                    oldExchange.getIn().getHeader("GRAND_TOTAL", Double.class);
+            Double newTotal =
+                    newExchange.getIn().getHeader("LINE_TOTAL", Double.class);
+
+            oldExchange.getIn().setHeader("GRAND_TOTAL",
+                    (oldTotal == null ? 0 : oldTotal)
+                            + (newTotal == null ? 0 : newTotal));
+
+            return oldExchange;
+        }
+    }
+}

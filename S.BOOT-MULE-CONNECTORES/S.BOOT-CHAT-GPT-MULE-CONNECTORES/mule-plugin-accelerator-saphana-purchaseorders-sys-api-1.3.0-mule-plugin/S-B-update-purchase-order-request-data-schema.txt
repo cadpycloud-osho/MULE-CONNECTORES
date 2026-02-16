@@ -1,0 +1,148 @@
+package com.example.demo.model;
+
+import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.util.List;
+
+/**
+ * Complete Spring Boot Model for PurchaseOrderExt Schema
+ */
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+@JsonInclude(JsonInclude.Include.NON_NULL)
+@JsonIgnoreProperties(ignoreUnknown = true)
+public class PurchaseOrderExt {
+
+    // Required
+    private String id;
+
+    // Can be String OR PurchaseOrderItemExt
+    private List<Object> orderLineItemsExt;
+
+    private String currency;
+    private String nativeId;
+    private String companyCode;
+    private String purchaseOrderNumber;
+    private String paymentTerms;
+
+    // format: date
+    @JsonFormat(pattern = "yyyy-MM-dd")
+    private LocalDate purchaseOrderDate;
+
+    private String supplierId;
+    private String purchasingOrganization;
+
+    private Boolean exported;
+
+    // Can be String OR PurchaseOrderItem
+    private List<Object> orderLineItems;
+
+    // Can be String OR ExternalId
+    private List<Object> externalIds;
+
+    private AuditInfo auditInfo;
+
+    /* ============================================================
+       ===================== INNER CLASSES ========================
+       ============================================================ */
+
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class PurchaseOrderItemExt {
+
+        private String plant;
+        private String unit;
+        private String currency;
+
+        // Required
+        private String id;
+
+        private String name;
+        private String code;
+        private BigDecimal unitPrice;
+        private Integer quantity;
+        private AuditInfo auditInfo;
+    }
+
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class PurchaseOrderItem {
+
+        // Required
+        private String id;
+
+        private String name;
+        private String code;
+        private BigDecimal unitPrice;
+        private Integer quantity;
+        private AuditInfo auditInfo;
+    }
+
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class ExternalId {
+
+        // Required
+        private String id;
+
+        private String externalId;
+
+        // Can be String OR ExternalIdType
+        private List<Object> externalIdType;
+
+        private ExternalIdStatus status;
+
+        private OffsetDateTime statusLastChangedDate;
+    }
+
+    public enum ExternalIdStatus {
+        VALID,
+        INVALID
+    }
+
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class ExternalIdType {
+
+        // Required
+        private String id;
+        private String name;
+    }
+
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class AuditInfo {
+
+        // Required fields
+        private Boolean isDeleted;
+        private String createdBy;
+        private String updatedBy;
+
+        private OffsetDateTime updatedDate;
+        private OffsetDateTime createdDate;
+    }
+}

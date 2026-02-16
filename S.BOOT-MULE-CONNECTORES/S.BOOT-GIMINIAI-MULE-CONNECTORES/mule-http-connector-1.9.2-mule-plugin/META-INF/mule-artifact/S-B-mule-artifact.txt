@@ -1,0 +1,111 @@
+package org.mule.extension.http;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.stereotype.Component;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.reactive.function.client.WebClient;
+import org.springframework.web.servlet.config.annotation.CorsRegistry;
+import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Metadata Conversion:
+ * Name: HTTP Connector
+ * Version: 1.9.2
+ * Replaces: org.mule.extension.http.internal.temporary.HttpConnector
+ */
+@SpringBootApplication
+public class HttpConnectorApplication {
+    public static void main(String[] args) {
+        SpringApplication.run(HttpConnectorApplication.class, args);
+    }
+}
+
+/**
+ * Replaces: extensionModelLoaderDescriptor
+ * Internal component representing the lifecycle of the HTTP Module.
+ */
+@Component
+class HttpConnector {
+    private final String type = "org.mule.extension.http.internal.temporary.HttpConnector";
+    private final String version = "1.9.2";
+
+    public HttpConnector() {
+        System.out.println("HTTP Connector (Spring Web) Ready: " + version);
+    }
+}
+
+/**
+ * Replaces: 
+ * - org.mule.extension.http.api.listener.intercepting.cors
+ * - org.mule.modules.cors.api.configuration.origin
+ * - org.mule.extension.http.api.request.builder
+ */
+@Configuration
+class HttpGlobalConfig implements WebMvcConfigurer {
+
+    @Override
+    public void addCorsMappings(CorsRegistry registry) {
+        // Replaces the CORS API configuration
+        registry.addMapping("/**")
+                .allowedOrigins("*")
+                .allowedMethods("GET", "POST", "PUT", "DELETE");
+    }
+
+    @Bean
+    public WebClient webClient() {
+        // Replaces the HTTP Request Builder logic for outbound calls
+        return WebClient.builder().build();
+    }
+
+    @Bean
+    public List<String> exportedPackages() {
+        return List.of(
+            "org.mule.extension.http.api",
+            "org.mule.extension.http.api.request",
+            "org.mule.extension.http.api.streaming",
+            "org.mule.extension.http.api.error"
+        );
+    }
+}
+
+/**
+ * Replaces: <http:listener>
+ * Handles inbound HTTP traffic and path routing.
+ */
+@RestController
+@RequestMapping("/api")
+class HttpListenerController {
+
+    @GetMapping("/listen")
+    public Map<String, String> handleGetRequest() {
+        return Map.of("status", "HTTP Listener Active", "source", "Spring Boot Controller");
+    }
+}
+
+/**
+ * Replaces: <http:request>
+ * Service used for outbound calls, validator logic, and proxy settings.
+ */
+@Component
+class HttpRequestService {
+    
+    private final WebClient webClient;
+
+    public HttpRequestService(WebClient webClient) {
+        this.webClient = webClient;
+    }
+
+    // Replaces org.mule.extension.http.api.request.validator logic
+    public String performSecureRequest(String url) {
+        return webClient.get()
+                .uri(url)
+                .retrieve()
+                .bodyToMono(String.class)
+                .block();
+    }
+}

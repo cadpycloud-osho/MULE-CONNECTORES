@@ -1,0 +1,77 @@
+package com.example.camel;
+
+import org.apache.camel.CamelContext;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.impl.DefaultCamelContext;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.apache.camel.Exchange;
+
+public class AcceleratorPricingSystemApi {
+
+    public static void main(String[] args) throws Exception {
+
+        CamelContext context = new DefaultCamelContext();
+
+        context.addRoutes(new RouteBuilder() {
+
+            @Override
+            public void configure() {
+
+                // Global Exception Handling
+                onException(Exception.class)
+                        .handled(true)
+                        .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(500))
+                        .setBody(simple("{\"status\":\"ERROR\",\"message\":\"${exception.message}\"}"));
+
+                // REST Configuration (Jetty embedded server)
+                restConfiguration()
+                        .component("jetty")
+                        .host("0.0.0.0")
+                        .port(8080)
+                        .bindingMode(RestBindingMode.json);
+
+                // ==========================================
+                // Accelerator Pricing System API Endpoints
+                // ==========================================
+
+                rest("/pricing")
+                        .description("Accelerator Pricing System API")
+
+                        .get("/ping")
+                            .description("Health Check Endpoint")
+                            .route()
+                                .setBody(simple("{\"status\":\"UP\",\"service\":\"Accelerator Pricing System API\"}"))
+                            .endRest()
+
+                        .get("/{id}")
+                            .description("Get Pricing by ID")
+                            .route()
+                                .setBody(simple("{\"id\":\"${header.id}\",\"price\":100,\"currency\":\"USD\"}"))
+                            .endRest()
+
+                        .post()
+                            .description("Create Pricing Entry")
+                            .route()
+                                .setBody(simple("{\"status\":\"CREATED\",\"payload\":${body}}"))
+                            .endRest()
+
+                        .put("/{id}")
+                            .description("Update Pricing Entry")
+                            .route()
+                                .setBody(simple("{\"status\":\"UPDATED\",\"id\":\"${header.id}\"}"))
+                            .endRest()
+
+                        .delete("/{id}")
+                            .description("Delete Pricing Entry")
+                            .route()
+                                .setBody(simple("{\"status\":\"DELETED\",\"id\":\"${header.id}\"}"))
+                            .endRest();
+            }
+        });
+
+        context.start();
+        System.out.println("Accelerator Pricing System API started at http://localhost:8080/pricing");
+        Thread.sleep(Long.MAX_VALUE);
+        context.stop();
+    }
+}

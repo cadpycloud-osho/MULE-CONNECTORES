@@ -1,0 +1,104 @@
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.dataformat.JsonLibrary;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Apache Camel solution for MUnit Extension Metadata.
+ * Handles extensive lists of exported packages and resource paths.
+ */
+
+// --- POJO Definitions ---
+
+@JsonIgnoreProperties(ignoreUnknown = true)
+class MUnitExtensionMetadata {
+    private String name;
+    private String minMuleVersion;
+    private String requiredProduct;
+    private ModelDescriptor extensionModelLoaderDescriptor;
+    private ModelDescriptor classLoaderModelLoaderDescriptor;
+    private ModelDescriptor bundleDescriptorLoader;
+
+    // Getters and Setters
+    public String getName() { return name; }
+    public void setName(String name) { this.name = name; }
+
+    public String getMinMuleVersion() { return minMuleVersion; }
+    public void setMinMuleVersion(String minMuleVersion) { this.minMuleVersion = minMuleVersion; }
+
+    public String getRequiredProduct() { return requiredProduct; }
+    public void setRequiredProduct(String requiredProduct) { this.requiredProduct = requiredProduct; }
+
+    public ModelDescriptor getExtensionModelLoaderDescriptor() { return extensionModelLoaderDescriptor; }
+    public void setExtensionModelLoaderDescriptor(ModelDescriptor extensionModelLoaderDescriptor) { this.extensionModelLoaderDescriptor = extensionModelLoaderDescriptor; }
+
+    public ModelDescriptor getClassLoaderModelLoaderDescriptor() { return classLoaderModelLoaderDescriptor; }
+    public void setClassLoaderModelLoaderDescriptor(ModelDescriptor classLoaderModelLoaderDescriptor) { this.classLoaderModelLoaderDescriptor = classLoaderModelLoaderDescriptor; }
+
+    public ModelDescriptor getBundleDescriptorLoader() { return bundleDescriptorLoader; }
+    public void setBundleDescriptorLoader(ModelDescriptor bundleDescriptorLoader) { this.bundleDescriptorLoader = bundleDescriptorLoader; }
+}
+
+@JsonIgnoreProperties(ignoreUnknown = true)
+class ModelDescriptor {
+    private String id;
+    private Map<String, Object> attributes;
+
+    public String getId() { return id; }
+    public void setId(String id) { this.id = id; }
+
+    public Map<String, Object> getAttributes() { return attributes; }
+    public void setAttributes(Map<String, Object> attributes) { this.attributes = attributes; }
+}
+
+// --- Camel Route Configuration ---
+
+public class MUnitMetadataRoute extends RouteBuilder {
+
+    @Override
+    public void configure() throws Exception {
+        
+        // Error handling for parsing MUnit metadata
+        onException(Exception.class)
+            .handled(true)
+            .log("Error processing MUnit Metadata: ${exception.message}");
+
+        from("direct:processMUnitExtension")
+            .routeId("munitMetadataProcessor")
+            
+            // Unmarshal JSON to POJO
+            .unmarshal().json(JsonLibrary.Jackson, MUnitExtensionMetadata.class)
+            
+            .log("Loaded Extension: ${body.name}")
+            
+            // Processing logic for exported resources and packages
+            .process(exchange -> {
+                MUnitExtensionMetadata metadata = exchange.getIn().getBody(MUnitExtensionMetadata.class);
+                Map<String, Object> attrs = metadata.getClassLoaderModelLoaderDescriptor().getAttributes();
+                
+                // Extracting lists from the attributes map
+                List<String> packages = (List<String>) attrs.get("exportedPackages");
+                List<String> resources = (List<String>) attrs.get("exportedResources");
+                
+                exchange.getIn().setHeader("PackageCount", packages != null ? packages.size() : 0);
+                exchange.getIn().setHeader("ResourceCount", resources != null ? resources.size() : 0);
+                
+                // Specifically check for MUnit XSD existence
+                boolean hasXsd = resources != null && resources.stream()
+                        .anyMatch(r -> r.endsWith("mule-munit.xsd"));
+                exchange.getIn().setHeader("HasMunitXsd", hasXsd);
+            })
+            
+            .log("Stats: ${header.PackageCount} Packages, ${header.ResourceCount} Resources")
+            
+            .choice()
+                .when(header("HasMunitXsd").isEqualTo(true))
+                    .log("MUnit XSD found in exported resources. Validation ready.")
+                .otherwise()
+                    .log("Warning: MUnit XSD missing from exported resources.")
+            .end()
+            
+            .to("mock:munitProcessed");
+    }
+}

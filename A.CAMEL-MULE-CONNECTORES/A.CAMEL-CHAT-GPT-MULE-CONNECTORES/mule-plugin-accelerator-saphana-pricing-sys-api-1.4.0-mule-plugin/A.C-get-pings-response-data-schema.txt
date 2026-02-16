@@ -1,0 +1,100 @@
+package com.example.camel;
+
+import org.apache.camel.CamelContext;
+import org.apache.camel.Exchange;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.impl.DefaultCamelContext;
+import org.apache.camel.model.rest.RestBindingMode;
+
+import java.time.OffsetDateTime;
+import java.util.*;
+
+public class PingResponseCamelApp {
+
+    public static void main(String[] args) throws Exception {
+
+        CamelContext context = new DefaultCamelContext();
+
+        context.addRoutes(new RouteBuilder() {
+
+            @Override
+            public void configure() {
+
+                // Global Exception Handling
+                onException(Exception.class)
+                        .handled(true)
+                        .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(500))
+                        .setBody(simple("{\"status\":\"ERROR\",\"message\":\"${exception.message}\"}"));
+
+                // REST Configuration
+                restConfiguration()
+                        .component("jetty")
+                        .host("0.0.0.0")
+                        .port(8080)
+                        .bindingMode(RestBindingMode.off);
+
+                // GET /ping endpoint
+                rest("/ping")
+                        .get()
+                        .produces("application/json")
+                        .to("direct:pingRoute");
+
+                from("direct:pingRoute")
+                        .process(exchange -> {
+
+                            Map<String, Object> response = new HashMap<>();
+
+                            String status = "OK";
+                            String apiName = "pricebook-api";
+                            String apiVersion = "1.0.0";
+                            String timestamp = OffsetDateTime.now().toString();
+
+                            // Validate enums
+                            if (!Arrays.asList("OK","DEGRADED","OFFLINE").contains(status)) {
+                                throw new IllegalArgumentException("Invalid status value");
+                            }
+
+                            if (apiVersion.length() < 5 || apiVersion.length() > 11) {
+                                throw new IllegalArgumentException("apiVersion length must be between 5 and 11");
+                            }
+
+                            response.put("status", status);
+                            response.put("apiName", apiName);
+                            response.put("apiVersion", apiVersion);
+                            response.put("timestamp", timestamp);
+
+                            // Dependencies example
+                            List<Map<String, Object>> dependencies = new ArrayList<>();
+
+                            Map<String, Object> db = new HashMap<>();
+                            db.put("name", "database");
+                            db.put("status", "UP");
+
+                            Map<String, Object> cache = new HashMap<>();
+                            cache.put("name", "redis");
+                            cache.put("status", "UP");
+
+                            // Validate dependency status enum
+                            for (Map<String, Object> dep : Arrays.asList(db, cache)) {
+                                String depStatus = dep.get("status").toString();
+                                if (!Arrays.asList("UP","DOWN","ERROR").contains(depStatus)) {
+                                    throw new IllegalArgumentException("Invalid dependency status");
+                                }
+                                dependencies.add(dep);
+                            }
+
+                            response.put("dependencies", dependencies);
+
+                            exchange.getMessage().setBody(response);
+                            exchange.getMessage().setHeader(Exchange.HTTP_RESPONSE_CODE, 200);
+                        })
+                        .marshal().json();
+            }
+        });
+
+        context.start();
+        System.out.println("Server started at http://localhost:8080/ping");
+        Thread.sleep(Long.MAX_VALUE);
+        context.stop();
+    }
+}

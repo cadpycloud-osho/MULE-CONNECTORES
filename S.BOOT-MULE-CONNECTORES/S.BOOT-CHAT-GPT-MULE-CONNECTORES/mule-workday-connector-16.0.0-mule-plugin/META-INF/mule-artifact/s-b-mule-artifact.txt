@@ -1,0 +1,113 @@
+package com.example.workday;
+
+import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestTemplate;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+
+import java.util.Map;
+
+/**
+ * Spring Boot service equivalent for MuleSoft Workday Connector
+ * Simulates a client to interact with Workday APIs.
+ */
+@Service
+public class WorkdayClient {
+
+    private final RestTemplate restTemplate;
+
+    public WorkdayClient() {
+        this.restTemplate = new RestTemplate();
+    }
+
+    /**
+     * Represents a generic Workday API response
+     */
+    public static class WorkdayResponse {
+        private boolean success;
+        private String message;
+        private Map<String, Object> data;
+
+        public WorkdayResponse() {}
+
+        public WorkdayResponse(boolean success, String message, Map<String, Object> data) {
+            this.success = success;
+            this.message = message;
+            this.data = data;
+        }
+
+        // Getters and setters
+        public boolean isSuccess() {
+            return success;
+        }
+
+        public void setSuccess(boolean success) {
+            this.success = success;
+        }
+
+        public String getMessage() {
+            return message;
+        }
+
+        public void setMessage(String message) {
+            this.message = message;
+        }
+
+        public Map<String, Object> getData() {
+            return data;
+        }
+
+        public void setData(Map<String, Object> data) {
+            this.data = data;
+        }
+
+        @Override
+        public String toString() {
+            return "WorkdayResponse{" +
+                    "success=" + success +
+                    ", message='" + message + '\'' +
+                    ", data=" + data +
+                    '}';
+        }
+    }
+
+    /**
+     * Example method to call Workday REST API
+     * @param endpoint Workday API endpoint URL
+     * @param headers Optional HTTP headers
+     * @return WorkdayResponse
+     */
+    public WorkdayResponse callWorkdayApi(String endpoint, Map<String, String> headers) {
+        try {
+            HttpHeaders httpHeaders = new HttpHeaders();
+            if (headers != null) {
+                headers.forEach(httpHeaders::set);
+            }
+
+            HttpEntity<String> entity = new HttpEntity<>(httpHeaders);
+            ResponseEntity<Map> response = restTemplate.exchange(endpoint, HttpMethod.GET, entity, Map.class);
+
+            return new WorkdayResponse(true, "Request successful", response.getBody());
+        } catch (Exception e) {
+            return new WorkdayResponse(false, "Request failed: " + e.getMessage(), null);
+        }
+    }
+
+    /**
+     * Example placeholder methods for Workday operations
+     */
+    public WorkdayResponse getEmployee(String employeeId) {
+        // Example: replace with actual Workday API URL
+        String endpoint = "https://api.workday.com/employees/" + employeeId;
+        return callWorkdayApi(endpoint, null);
+    }
+
+    public WorkdayResponse getAllEmployees() {
+        String endpoint = "https://api.workday.com/employees";
+        return callWorkdayApi(endpoint, null);
+    }
+
+    // Additional methods can be added for other Workday endpoints
+}

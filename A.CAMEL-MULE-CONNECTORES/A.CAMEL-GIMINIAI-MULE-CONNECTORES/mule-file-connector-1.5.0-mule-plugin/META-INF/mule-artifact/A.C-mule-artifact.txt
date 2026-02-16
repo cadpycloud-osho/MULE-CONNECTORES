@@ -1,0 +1,56 @@
+import org.apache.camel.CamelContext;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.impl.DefaultCamelContext;
+
+/**
+ * Converted from Mule FTP Connector Descriptor.
+ * * Logic Mapping:
+ * 1. FtpConnector -> Camel FTP/FTPS Component (ftp:// or ftps://)
+ * 2. common.api.matcher -> include/exclude/antInclude URI params
+ * 3. privilegedExportedPackages (commons-net) -> Internal to Camel FTP
+ */
+public class FtpConnectorRoute {
+
+    public static void main(String[] args) throws Exception {
+        CamelContext context = new DefaultCamelContext();
+
+        context.addRoutes(new RouteBuilder() {
+            @Override
+            public void configure() {
+                
+                // 1. FTP LISTENER (Equivalent to Mule "On New or Updated File - FTP")
+                // Uses 'include' to match the logic of org.mule.extension.file.common.api.matcher
+                from("ftp://{{ftp.host}}:{{ftp.port}}/inbox?" +
+                     "username={{ftp.user}}&" +
+                     "password={{ftp.pass}}&" +
+                     "binary=true&" + 
+                     "include=.*\\.xml&" + // Regex-based file matching
+                     "delete=true")
+                    .routeId("ftp-inbound-route")
+                    .log("Downloaded file ${header.CamelFileName} from FTP")
+                    .to("direct:processData");
+
+                // 2. FTPS WRITE (Equivalent to Mule "FTP: Write" with SSL)
+                // Mirrors the 'mule-ftps-connector' artifact in your descriptor
+                from("direct:uploadSecure")
+                    .routeId("ftps-outbound-route")
+                    .log("Uploading ${header.CamelFileName} via FTPS")
+                    .to("ftps://{{ftps.host}}:{{ftps.port}}/outbox?" +
+                        "username={{ftps.user}}&" +
+                        "password={{ftps.pass}}&" +
+                        "securityProtocol=TLSv1.2&" +
+                        "implicit=true");
+
+                // Internal logic processing
+                from("direct:processData")
+                    .setBody(simple("Data processed: ${body}"))
+                    .to("mock:result");
+            }
+        });
+
+        context.start();
+        // Polling loop
+        Thread.sleep(15000);
+        context.stop();
+    }
+}

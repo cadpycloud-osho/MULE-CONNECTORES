@@ -1,0 +1,141 @@
+package com.example.health;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+
+import java.time.OffsetDateTime;
+import java.util.List;
+
+/**
+ * PingResponse model based on JSON Schema
+ */
+public class PingResponseDTO {
+
+    @NotNull
+    private Status status;
+
+    @NotBlank
+    @Size(max = 128)
+    private String apiName;
+
+    @NotBlank
+    @Size(min = 5, max = 11)
+    private String apiVersion;
+
+    @NotNull
+    private OffsetDateTime timestamp;
+
+    @Valid
+    private List<PingStatus> dependencies;
+
+    public PingResponseDTO() {
+    }
+
+    public PingResponseDTO(Status status,
+                           String apiName,
+                           String apiVersion,
+                           OffsetDateTime timestamp,
+                           List<PingStatus> dependencies) {
+        this.status = status;
+        this.apiName = apiName;
+        this.apiVersion = apiVersion;
+        this.timestamp = timestamp;
+        this.dependencies = dependencies;
+    }
+
+    public Status getStatus() {
+        return status;
+    }
+
+    public void setStatus(Status status) {
+        this.status = status;
+    }
+
+    public String getApiName() {
+        return apiName;
+    }
+
+    public void setApiName(String apiName) {
+        this.apiName = apiName;
+    }
+
+    public String getApiVersion() {
+        return apiVersion;
+    }
+
+    public void setApiVersion(String apiVersion) {
+        this.apiVersion = apiVersion;
+    }
+
+    public OffsetDateTime getTimestamp() {
+        return timestamp;
+    }
+
+    public void setTimestamp(OffsetDateTime timestamp) {
+        this.timestamp = timestamp;
+    }
+
+    public List<PingStatus> getDependencies() {
+        return dependencies;
+    }
+
+    public void setDependencies(List<PingStatus> dependencies) {
+        this.dependencies = dependencies;
+    }
+
+    /**
+     * Status ENUM
+     */
+    public enum Status {
+        OK,
+        DEGRADED,
+        OFFLINE
+    }
+
+    /**
+     * PingStatus model
+     */
+    public static class PingStatus {
+
+        @NotBlank
+        private String name;
+
+        @NotNull
+        private DependencyStatus status;
+
+        public PingStatus() {
+        }
+
+        public PingStatus(String name, DependencyStatus status) {
+            this.name = name;
+            this.status = status;
+        }
+
+        public String getName() {
+            return name;
+        }
+
+        public void setName(String name) {
+            this.name = name;
+        }
+
+        public DependencyStatus getStatus() {
+            return status;
+        }
+
+        public void setStatus(DependencyStatus status) {
+            this.status = status;
+        }
+    }
+
+    /**
+     * Dependency Status ENUM
+     */
+    public enum DependencyStatus {
+        UP,
+        DOWN,
+        ERROR
+    }
+}

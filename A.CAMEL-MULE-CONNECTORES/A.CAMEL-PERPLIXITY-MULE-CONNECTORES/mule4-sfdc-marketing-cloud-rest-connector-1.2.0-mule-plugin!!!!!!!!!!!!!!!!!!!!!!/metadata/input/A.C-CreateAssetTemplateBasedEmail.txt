@@ -1,0 +1,186 @@
+package com.example.camel.template;
+
+import org.apache.camel.Exchange;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.apache.camel.impl.DefaultCamelContext;
+import org.apache.camel.component.jackson.JacksonDataFormat;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+
+@JsonIgnoreProperties(ignoreUnknown = true)
+public class TemplateProcessor extends RouteBuilder {
+
+    // ================= MODELS (converted from Spring Boot @Data) =================
+
+    public static class TemplateRequest {
+        private String name;
+        private Views views;
+        private DataSection data;
+
+        public String getName() { return name; }
+        public void setName(String name) { this.name = name; }
+        public Views getViews() { return views; }
+        public void setViews(Views views) { this.views = views; }
+        public DataSection getData() { return data; }
+        public void setData(DataSection data) { this.data = data; }
+    }
+
+    public static class Views {
+        private Html html;
+        private Text text;
+        private SubjectLine subjectline;
+        private PreHeader preheader;
+
+        public Html getHtml() { return html; }
+        public void setHtml(Html html) { this.html = html; }
+        public Text getText() { return text; }
+        public void setText(Text text) { this.text = text; }
+        public SubjectLine getSubjectline() { return subjectline; }
+        public void setSubjectline(SubjectLine subjectline) { this.subjectline = subjectline; }
+        public PreHeader getPreheader() { return preheader; }
+        public void setPreheader(PreHeader preheader) { this.preheader = preheader; }
+    }
+
+    public static class Html {
+        private String content;
+        private Slots slots;
+
+        public String getContent() { return content; }
+        public void setContent(String content) { this.content = content; }
+        public Slots getSlots() { return slots; }
+        public void setSlots(Slots slots) { this.slots = slots; }
+    }
+
+    public static class Slots {
+        private MySlot myslot;
+        private Template template;
+
+        public MySlot getMyslot() { return myslot; }
+        public void setMyslot(MySlot myslot) { this.myslot = myslot; }
+        public Template getTemplate() { return template; }
+        public void setTemplate(Template template) { this.template = template; }
+    }
+
+    public static class MySlot {
+        private String content;
+        private String design;
+
+        public String getContent() { return content; }
+        public void setContent(String content) { this.content = content; }
+        public String getDesign() { return design; }
+        public void setDesign(String design) { this.design = design; }
+    }
+
+    public static class Template {
+        private Integer id;
+
+        public Integer getId() { return id; }
+        public void setId(Integer id) { this.id = id; }
+    }
+
+    public static class Text {
+        private String content;
+
+        public String getContent() { return content; }
+        public void setContent(String content) { this.content = content; }
+    }
+
+    public static class SubjectLine {
+        private String content;
+
+        public String getContent() { return content; }
+        public void setContent(String content) { this.content = content; }
+    }
+
+    public static class PreHeader {
+        private String content;
+
+        public String getContent() { return content; }
+        public void setContent(String content) { this.content = content; }
+    }
+
+    public static class DataSection {
+        private Email email;
+
+        public Email getEmail() { return email; }
+        public void setEmail(Email email) { this.email = email; }
+    }
+
+    public static class Email {
+        private Options options;
+
+        public Options getOptions() { return options; }
+        public void setOptions(Options options) { this.options = options; }
+    }
+
+    public static class Options {
+        private String characterEncoding;
+
+        public String getCharacterEncoding() { return characterEncoding; }
+        public void setCharacterEncoding(String characterEncoding) { this.characterEncoding = characterEncoding; }
+    }
+
+    @Override
+    public void configure() throws Exception {
+        // REST configuration (equivalent to Spring Boot @RestController)
+        restConfiguration()
+            .component("servlet")
+            .bindingMode(RestBindingMode.json)
+            .port(8080)
+            .contextPath("/api");
+
+        // ================= ROUTES (equivalent to Spring Boot Controller) =================
+
+        // POST /api/template (receiveTemplate method)
+        rest("/template")
+            .post()
+                .route()
+                .routeId("template-receive")
+                .type(TemplateRequest.class)
+                .unmarshal().json()
+                .log("Received template: ${body.name}")
+                .process(exchange -> {
+                    TemplateRequest request = exchange.getIn().getBody(TemplateRequest.class);
+                    // Process template logic here
+                    exchange.getIn().setBody(request);
+                })
+                .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(200))
+                .marshal().json();
+
+        // GET /api/template/test (test method)
+        rest("/template")
+            .get("/test")
+                .route()
+                .routeId("template-test")
+                .transform().constant("Template Application Running")
+                .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(200));
+
+        // Direct endpoint for internal processing
+        from("direct:templateProcess")
+            .routeId("template-process")
+            .log("Processing template with slots: ${body.views.html.slots.myslot.design}")
+            .choice()
+                .when(simple("${body.views.subjectline.content} != null"))
+                    .log("Subject: ${body.views.subjectline.content}")
+                .when(simple("${body.data.email.options.characterEncoding} == 'UTF-8'"))
+                    .log("UTF-8 encoding confirmed")
+                .otherwise()
+                    .log("Processing plain text template")
+            .end();
+    }
+
+    public static void main(String[] args) throws Exception {
+        DefaultCamelContext context = new DefaultCamelContext();
+        context.addRoutes(new TemplateProcessor());
+        context.start();
+        
+        System.out.println("🚀 Camel Template Processor started on http://localhost:8080/api/template");
+        System.out.println("Test endpoints:");
+        System.out.println("  POST http://localhost:8080/api/template");
+        System.out.println("  GET  http://localhost:8080/api/template/test");
+        
+        // Keep application running
+        Thread.sleep(60000);
+        context.stop();
+    }
+}

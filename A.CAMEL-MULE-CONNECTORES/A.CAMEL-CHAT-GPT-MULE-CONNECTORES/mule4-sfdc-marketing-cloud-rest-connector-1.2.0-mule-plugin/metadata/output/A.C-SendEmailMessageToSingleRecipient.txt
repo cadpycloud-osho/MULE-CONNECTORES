@@ -1,0 +1,86 @@
+package com.example.genericresponse;
+
+import lombok.Data;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.annotation.Bean;
+
+import java.util.List;
+
+@SpringBootApplication
+public class GenericSendResponseApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(GenericSendResponseApplication.class, args);
+    }
+
+    // ================= CAMEL ROUTE =================
+
+    @Bean
+    public RouteBuilder responseRoute() {
+        return new RouteBuilder() {
+            @Override
+            public void configure() {
+
+                restConfiguration()
+                        .component("servlet")
+                        .bindingMode(RestBindingMode.json);
+
+                rest("/api/generic-response")
+                        .post("/process")
+                            .type(GenericSendResponse.class)
+                            .outType(GenericSendResponse.class)
+                            .to("direct:processGenericResponse")
+
+                        .get("/health")
+                            .to("direct:healthCheck");
+
+                from("direct:processGenericResponse")
+                        .log("Processing requestId: ${body.requestId}")
+                        .process(exchange -> {
+
+                            GenericSendResponse body =
+                                    exchange.getIn().getBody(GenericSendResponse.class);
+
+                            // Required validation
+                            if (body.getRequestId() == null ||
+                                body.getErrorcode() == null ||
+                                body.getResponses() == null ||
+                                body.getResponses().isEmpty()) {
+
+                                throw new IllegalArgumentException(
+                                        "requestId, errorcode and responses are required");
+                            }
+
+                            for (ResponseItem item : body.getResponses()) {
+                                if (item.getMessageKey() == null) {
+                                    throw new IllegalArgumentException(
+                                            "Each response must contain messageKey");
+                                }
+                            }
+
+                            exchange.getMessage().setBody(body);
+                        });
+
+                from("direct:healthCheck")
+                        .setBody(constant("Generic Send Response API Running"));
+            }
+        };
+    }
+
+    // ================= MODEL =================
+
+    @Data
+    public static class GenericSendResponse {
+        private String requestId;
+        private Double errorcode;  // JSON schema type: number
+        private List<ResponseItem> responses;
+    }
+
+    @Data
+    public static class ResponseItem {
+        private String messageKey;
+    }
+}

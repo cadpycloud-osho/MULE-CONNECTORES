@@ -1,0 +1,124 @@
+package com.example.pricing;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.NotBlank;
+
+import java.math.BigDecimal;
+import java.time.OffsetDateTime;
+import java.util.List;
+
+/**
+ * Root response: Array of PriceBookEntry
+ */
+public class PriceBookResponse {
+
+    @Valid
+    private List<PriceBookEntry> entries;
+
+    public PriceBookResponse() {}
+
+    public PriceBookResponse(List<PriceBookEntry> entries) {
+        this.entries = entries;
+    }
+
+    public List<PriceBookEntry> getEntries() {
+        return entries;
+    }
+
+    public void setEntries(List<PriceBookEntry> entries) {
+        this.entries = entries;
+    }
+
+    // ==========================================
+    // PriceBookEntry
+    // ==========================================
+    public static class PriceBookEntry {
+
+        @NotBlank
+        private String id;
+
+        private Integer minRequiredQuantity;
+
+        private BigDecimal unitListPrice;
+
+        private List<String> product;
+
+        private BigDecimal minRequiredOrderValue;
+
+        private Boolean isActive;
+
+        private BigDecimal maxRequiredOrderValue;
+
+        private Boolean useStandardPrice;
+
+        private Integer servicePeriodCount;
+
+        @Valid
+        private AuditInfo auditInfo;
+
+        public PriceBookEntry() {}
+
+        public String getId() { return id; }
+        public void setId(String id) { this.id = id; }
+
+        public Integer getMinRequiredQuantity() { return minRequiredQuantity; }
+        public void setMinRequiredQuantity(Integer minRequiredQuantity) { this.minRequiredQuantity = minRequiredQuantity; }
+
+        public BigDecimal getUnitListPrice() { return unitListPrice; }
+        public void setUnitListPrice(BigDecimal unitListPrice) { this.unitListPrice = unitListPrice; }
+
+        public List<String> getProduct() { return product; }
+        public void setProduct(List<String> product) { this.product = product; }
+
+        public BigDecimal getMinRequiredOrderValue() { return minRequiredOrderValue; }
+        public void setMinRequiredOrderValue(BigDecimal minRequiredOrderValue) { this.minRequiredOrderValue = minRequiredOrderValue; }
+
+        public Boolean getIsActive() { return isActive; }
+        public void setIsActive(Boolean isActive) { this.isActive = isActive; }
+
+        public BigDecimal getMaxRequiredOrderValue() { return maxRequiredOrderValue; }
+        public void setMaxRequiredOrderValue(BigDecimal maxRequiredOrderValue) { this.maxRequiredOrderValue = maxRequiredOrderValue; }
+
+        public Boolean getUseStandardPrice() { return useStandardPrice; }
+        public void setUseStandardPrice(Boolean useStandardPrice) { this.useStandardPrice = useStandardPrice; }
+
+        public Integer getServicePeriodCount() { return servicePeriodCount; }
+        public void setServicePeriodCount(Integer servicePeriodCount) { this.servicePeriodCount = servicePeriodCount; }
+
+        public AuditInfo getAuditInfo() { return auditInfo; }
+        public void setAuditInfo(AuditInfo auditInfo) { this.auditInfo = auditInfo; }
+    }
+
+    // ==========================================
+    // AuditInfo
+    // ==========================================
+    public static class AuditInfo {
+
+        private OffsetDateTime createdDate;
+        private String createdBy;
+
+        private OffsetDateTime updatedDate;
+        private String updatedBy;
+
+        @NotNull
+        private Boolean isDeleted;
+
+        public AuditInfo() {}
+
+        public OffsetDateTime getCreatedDate() { return createdDate; }
+        public void setCreatedDate(OffsetDateTime createdDate) { this.createdDate = createdDate; }
+
+        public String getCreatedBy() { return createdBy; }
+        public void setCreatedBy(String createdBy) { this.createdBy = createdBy; }
+
+        public OffsetDateTime getUpdatedDate() { return updatedDate; }
+        public void setUpdatedDate(OffsetDateTime updatedDate) { this.updatedDate = updatedDate; }
+
+        public String getUpdatedBy() { return updatedBy; }
+        public void setUpdatedBy(String updatedBy) { this.updatedBy = updatedBy; }
+
+        public Boolean getIsDeleted() { return isDeleted; }
+        public void setIsDeleted(Boolean isDeleted) { this.isDeleted = isDeleted; }
+    }
+}

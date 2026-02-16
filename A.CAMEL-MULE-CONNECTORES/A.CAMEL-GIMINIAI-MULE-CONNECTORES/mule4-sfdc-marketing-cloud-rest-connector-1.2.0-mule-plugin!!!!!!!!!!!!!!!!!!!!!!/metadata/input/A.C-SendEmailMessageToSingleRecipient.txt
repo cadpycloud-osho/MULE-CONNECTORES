@@ -1,0 +1,73 @@
+package com.example.channel;
+
+import lombok.Data;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.stereotype.Component;
+
+import java.util.Map;
+
+@SpringBootApplication
+public class ChannelCamelApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(ChannelCamelApplication.class, args);
+    }
+
+    @Component
+    public class ChannelRoute extends RouteBuilder {
+
+        @Override
+        public void configure() throws Exception {
+
+            // Configure Camel REST DSL
+            restConfiguration()
+                .component("servlet")
+                .bindingMode(RestBindingMode.json)
+                .apiContextPath("/api-doc");
+
+            // Define the REST API
+            rest("/api/single-recipient")
+                .post()
+                    .type(MessageRequest.class)
+                    .outType(MessageRequest.class)
+                    .to("direct:sendSingleMessage")
+                
+                .get("/test")
+                    .outType(String.class)
+                    .to("direct:testEndpoint");
+
+            // Processing Route
+            from("direct:sendSingleMessage")
+                .log("Processing message for Definition: ${body.definitionKey}")
+                .log("Target Contact: ${body.recipient.contactKey}")
+                .log("Recipient Address: ${body.recipient.to}")
+                // Logic to handle dynamic attributes if present
+                .choice()
+                    .when(simple("${body.recipient.attributes} != null"))
+                        .log("Dynamic attributes detected: ${body.recipient.attributes}")
+                .end()
+                .setBody(body());
+
+            from("direct:testEndpoint")
+                .transform().constant("Single Recipient Camel Service is Active");
+        }
+    }
+
+    // ================= MODELS (Mapped from JSON Schema) =================
+
+    @Data
+    public static class MessageRequest {
+        private String definitionKey;
+        private Recipient recipient;
+    }
+
+    @Data
+    public static class Recipient {
+        private String contactKey;
+        private String to;
+        private Map<String, Object> attributes;
+    }
+}

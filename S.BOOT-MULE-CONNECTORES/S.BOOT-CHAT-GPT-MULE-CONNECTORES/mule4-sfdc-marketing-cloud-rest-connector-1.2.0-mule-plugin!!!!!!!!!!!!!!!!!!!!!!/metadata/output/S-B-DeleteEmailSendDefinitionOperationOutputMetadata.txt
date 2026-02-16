@@ -1,0 +1,60 @@
+package com.example.delete;
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import lombok.Data;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.Map;
+
+@SpringBootApplication
+public class DeleteDefinitionApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(DeleteDefinitionApplication.class, args);
+    }
+
+    // ================= CONTROLLER =================
+
+    @RestController
+    @RequestMapping("/api/delete-definition")
+    public static class DeleteDefinitionController {
+
+        @PostMapping
+        public ResponseEntity<DeleteDefinitionResponse> handleDeleteResponse(
+                @Valid @RequestBody DeleteDefinitionResponse response) {
+            return ResponseEntity.ok(response);
+        }
+
+        @GetMapping("/health")
+        public String health() {
+            return "Delete Definition Service Running";
+        }
+    }
+
+    // ================= MODEL =================
+
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class DeleteDefinitionResponse {
+
+        @NotBlank
+        private String message;
+
+        @NotBlank
+        private String requestId;
+
+        @NotBlank
+        private String deletedDefinitionKey;
+
+        // optional journey object (structure not defined in schema)
+        private Map<String, Object> journey;
+
+        // supports additionalProperties: true
+        private Map<String, Object> additionalProperties;
+    }
+}

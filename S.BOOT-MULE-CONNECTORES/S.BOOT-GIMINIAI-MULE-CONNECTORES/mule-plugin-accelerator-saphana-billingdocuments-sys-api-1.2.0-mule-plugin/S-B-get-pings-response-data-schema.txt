@@ -1,0 +1,107 @@
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.http.ResponseEntity;
+import javax.validation.Valid;
+import javax.validation.constraints.NotNull;
+import javax.validation.constraints.Size;
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.ArrayList;
+
+@SpringBootApplication
+public class HealthCheckApplication {
+    public static void main(String[] args) {
+        SpringApplication.run(HealthCheckApplication.class, args);
+    }
+}
+
+// --- CONTROLLER ---
+
+@RestController
+@RequestMapping("/api/ping")
+class PingController {
+
+    @GetMapping
+    public ResponseEntity<PingResponse> getPing() {
+        // Example implementation returning a dummy response
+        PingResponse response = new PingResponse();
+        response.setStatus(PingStatusType.OK);
+        response.setApiName("BillingService");
+        response.setApiVersion("1.0.0-GA");
+        response.setTimestamp(OffsetDateTime.now());
+        
+        return ResponseEntity.ok(response);
+    }
+}
+
+// --- DATA MODELS ---
+
+/**
+ * Root object: PingResponse
+ */
+class PingResponse {
+    @NotNull
+    private PingStatusType status;
+
+    @NotNull
+    @Size(max = 128)
+    private String apiName;
+
+    @NotNull
+    @Size(min = 5, max = 11)
+    private String apiVersion;
+
+    @NotNull
+    private OffsetDateTime timestamp;
+
+    private List<DependencyStatus> dependencies = new ArrayList<>();
+
+    // Getters and Setters
+    public PingStatusType getStatus() { return status; }
+    public void setStatus(PingStatusType status) { this.status = status; }
+
+    public String getApiName() { return apiName; }
+    public void setApiName(String apiName) { this.apiName = apiName; }
+
+    public String getApiVersion() { return apiVersion; }
+    public void setApiVersion(String apiVersion) { this.apiVersion = apiVersion; }
+
+    public OffsetDateTime getTimestamp() { return timestamp; }
+    public void setTimestamp(OffsetDateTime timestamp) { this.timestamp = timestamp; }
+
+    public List<DependencyStatus> getDependencies() { return dependencies; }
+    public void setDependencies(List<DependencyStatus> dependencies) { this.dependencies = dependencies; }
+}
+
+/**
+ * Enum for PingResponse status
+ */
+enum PingStatusType {
+    OK, DEGRADED, OFFLINE
+}
+
+/**
+ * Nested object: PingStatus (renamed to DependencyStatus for clarity)
+ */
+class DependencyStatus {
+    @NotNull
+    private String name;
+
+    @NotNull
+    private DependencyHealth status;
+
+    // Getters and Setters
+    public String getName() { return name; }
+    public void setName(String name) { this.name = name; }
+
+    public DependencyHealth getStatus() { return status; }
+    public void setStatus(DependencyHealth status) { this.status = status; }
+}
+
+/**
+ * Enum for Dependency status
+ */
+enum DependencyHealth {
+    UP, DOWN, ERROR
+}

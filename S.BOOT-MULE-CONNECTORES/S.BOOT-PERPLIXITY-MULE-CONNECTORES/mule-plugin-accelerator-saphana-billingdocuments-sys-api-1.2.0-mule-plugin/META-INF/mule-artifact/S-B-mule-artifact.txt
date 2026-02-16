@@ -1,0 +1,166 @@
+package com.example.saps4hana;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.client.RestTemplate;
+import org.springframework.http.*;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.util.*;
+
+@SpringBootApplication
+@RestController
+@RequestMapping("/api/saps4hana/billingdocuments")
+public class Saps4HanaBillingDocumentApiApplication {
+
+    @Value("${saps4hana.url:https://your-s4hana-system.com/sap/opu/odata4/sap/api_billingdocument/srvd_a2x/sap/billingdocument/0001}")
+    private String saps4hanaUrl;
+
+    @Value("${saps4hana.username:}")
+    private String username;
+
+    @Value("${saps4hana.password:}")
+    private String password;
+
+    private final RestTemplate restTemplate;
+    private final ObjectMapper objectMapper;
+
+    public Saps4HanaBillingDocumentApiApplication() {
+        this.restTemplate = createRestTemplate();
+        this.objectMapper = new ObjectMapper();
+    }
+
+    private RestTemplate createRestTemplate() {
+        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(5000);
+        factory.setReadTimeout(30000);
+        RestTemplate template = new RestTemplate(factory);
+        return template;
+    }
+
+    private HttpHeaders createHeaders() {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.set("Accept", "application/json");
+        if (username != null && password != null && !username.isEmpty() && !password.isEmpty()) {
+            String auth = username + ":" + password;
+            String encodedAuth = Base64.getEncoder().encodeToString(auth.getBytes());
+            headers.set("Authorization", "Basic " + encodedAuth);
+        }
+        return headers;
+    }
+
+    @GetMapping
+    public ResponseEntity<Map<String, Object>> getBillingDocuments(
+            @RequestParam(required = false) String billingDocument,
+            @RequestParam(required = false) String filter,
+            @RequestParam(required = false) String expand) {
+        try {
+            StringBuilder urlBuilder = new StringBuilder(saps4hanaUrl);
+            if (billingDocument != null && !billingDocument.isEmpty()) {
+                urlBuilder.append("/BillingDocument('").append(billingDocument).append("'");
+            }
+            List<String> params = new ArrayList<>();
+            if (filter != null && !filter.isEmpty()) {
+                params.add("$filter=" + filter);
+            }
+            if (expand != null && !expand.isEmpty()) {
+                params.add("$expand=" + expand);
+            }
+            if (!params.isEmpty()) {
+                urlBuilder.append("?").append(String.join("&", params));
+            }
+
+            HttpHeaders headers = createHeaders();
+            HttpEntity<String> entity = new HttpEntity<>(headers);
+
+            ResponseEntity<String> response = restTemplate.exchange(
+                urlBuilder.toString(), HttpMethod.GET, entity, String.class);
+
+            Map<String, Object> result = new HashMap<>();
+            result.put("status", response.getStatusCodeValue());
+            result.put("data", objectMapper.readTree(response.getBody()));
+            return ResponseEntity.ok(result);
+        } catch (Exception e) {
+            Map<String, Object> error = new HashMap<>();
+            error.put("error", e.getMessage());
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(error);
+        }
+    }
+
+    @PostMapping("/BillingDocument")
+    public ResponseEntity<Map<String, Object>> createBillingDocument(@RequestBody String payload) {
+        try {
+            HttpHeaders headers = createHeaders();
+            HttpEntity<String> entity = new HttpEntity<>(payload, headers);
+
+            ResponseEntity<String> response = restTemplate.postForEntity(
+                saps4hanaUrl + "/BillingDocument", entity, String.class);
+
+            Map<String, Object> result = new HashMap<>();
+            result.put("status", response.getStatusCodeValue());
+            result.put("data", objectMapper.readTree(response.getBody()));
+            return ResponseEntity.status(response.getStatusCode()).body(result);
+        } catch (Exception e) {
+            Map<String, Object> error = new HashMap<>();
+            error.put("error", e.getMessage());
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(error);
+        }
+    }
+
+    @GetMapping("/{billingDocument}")
+    public ResponseEntity<Map<String, Object>> getBillingDocument(@PathVariable String billingDocument,
+                                                                  @RequestParam(required = false) String expand) {
+        try {
+            StringBuilder urlBuilder = new StringBuilder(saps4hanaUrl)
+                .append("/BillingDocument('").append(billingDocument).append("'");
+            if (expand != null && !expand.isEmpty()) {
+                urlBuilder.append("?$expand=").append(expand);
+            }
+
+            HttpHeaders headers = createHeaders();
+            HttpEntity<String> entity = new HttpEntity<>(headers);
+
+            ResponseEntity<String> response = restTemplate.exchange(
+                urlBuilder.toString(), HttpMethod.GET, entity, String.class);
+
+            Map<String, Object> result = new HashMap<>();
+            result.put("status", response.getStatusCodeValue());
+            result.put("data", objectMapper.readTree(response.getBody()));
+            return ResponseEntity.ok(result);
+        } catch (Exception e) {
+            Map<String, Object> error = new HashMap<>();
+            error.put("error", e.getMessage());
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(error);
+        }
+    }
+
+    @PutMapping("/{billingDocument}")
+    public ResponseEntity<Map<String, Object>> updateBillingDocument(@PathVariable String billingDocument,
+                                                                     @RequestBody String payload) {
+        try {
+            String url = saps4hanaUrl + "/BillingDocument('" + billingDocument + "')";
+            HttpHeaders headers = createHeaders();
+            HttpEntity<String> entity = new HttpEntity<>(payload, headers);
+
+            ResponseEntity<String> response = restTemplate.exchange(
+                url, HttpMethod.PUT, entity, String.class);
+
+            Map<String, Object> result = new HashMap<>();
+            result.put("status", response.getStatusCodeValue());
+            result.put("data", objectMapper.readTree(response.getBody()));
+            return ResponseEntity.status(response.getStatusCode()).body(result);
+        } catch (Exception e) {
+            Map<String, Object> error = new HashMap<>();
+            error.put("error", e.getMessage());
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(error);
+        }
+    }
+
+    public static void main(String[] args) {
+        SpringApplication.run(Saps4HanaBillingDocumentApiApplication.class, args);
+    }
+}

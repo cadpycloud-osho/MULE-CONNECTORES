@@ -1,0 +1,115 @@
+package com.example.validation;
+
+import org.springframework.stereotype.Service;
+
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * Spring Boot service equivalent for MuleSoft Validation Extension
+ * Mimics validation functionality in a Spring Boot application.
+ */
+@Service
+public class ValidationService {
+
+    /**
+     * Enum for severity levels, similar to how Mule might categorize validation results.
+     */
+    public enum Severity {
+        INFO,
+        WARNING,
+        ERROR
+    }
+
+    /**
+     * Result object similar to Mule validation result messages.
+     */
+    public static class ValidationResult {
+        private Severity severity;
+        private String code;
+        private String message;
+        private Map<String, Object> additionalProperties = new HashMap<>();
+
+        public ValidationResult() {}
+
+        public ValidationResult(Severity severity, String code, String message) {
+            this.severity = severity;
+            this.code = code;
+            this.message = message;
+        }
+
+        // Getters and setters
+        public Severity getSeverity() {
+            return severity;
+        }
+
+        public void setSeverity(Severity severity) {
+            this.severity = severity;
+        }
+
+        public String getCode() {
+            return code;
+        }
+
+        public void setCode(String code) {
+            this.code = code;
+        }
+
+        public String getMessage() {
+            return message;
+        }
+
+        public void setMessage(String message) {
+            this.message = message;
+        }
+
+        public Map<String, Object> getAdditionalProperties() {
+            return additionalProperties;
+        }
+
+        public void setAdditionalProperty(String key, Object value) {
+            this.additionalProperties.put(key, value);
+        }
+
+        @Override
+        public String toString() {
+            return "ValidationResult{" +
+                    "severity=" + severity +
+                    ", code='" + code + '\'' +
+                    ", message='" + message + '\'' +
+                    ", additionalProperties=" + additionalProperties +
+                    '}';
+        }
+    }
+
+    /**
+     * Example validation method that checks if a string is not empty.
+     * @param value The string value to validate.
+     * @return ValidationResult
+     */
+    public ValidationResult validateNotEmpty(String value) {
+        if (value == null || value.trim().isEmpty()) {
+            return new ValidationResult(Severity.ERROR, "EMPTY_VALUE", "Value cannot be empty");
+        }
+        return new ValidationResult(Severity.INFO, "VALID", "Value is valid");
+    }
+
+    /**
+     * Example method to simulate loading validation messages (like Mule exported resources)
+     */
+    public Map<String, String> loadValidationMessages() {
+        Map<String, String> messages = new HashMap<>();
+        messages.put("EMPTY_VALUE", "Value cannot be empty");
+        messages.put("INVALID_EMAIL", "Email format is invalid");
+        messages.put("VALID", "Value is valid");
+        return messages;
+    }
+
+    // Additional validation methods can be added here
+    public ValidationResult validateEmailFormat(String email) {
+        if (email == null || !email.matches("^[\\w-\\.]+@([\\w-]+\\.)+[\\w-]{2,4}$")) {
+            return new ValidationResult(Severity.ERROR, "INVALID_EMAIL", "Email format is invalid");
+        }
+        return new ValidationResult(Severity.INFO, "VALID", "Email is valid");
+    }
+}

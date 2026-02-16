@@ -1,0 +1,78 @@
+package com.example.apiconsole;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.stereotype.Controller;
+import org.springframework.web.servlet.config.annotation.ViewControllerRegistry;
+import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+
+/**
+ * Pure Spring Boot Replacement for:
+ * @mulesoft/api-console-build (Node.js based API Console)
+ *
+ * Version: 6.6.39
+ * Description: Anypoint API Console (Spring Boot Version)
+ */
+@SpringBootApplication
+public class ApiConsoleApplication {
+
+    public static final String VERSION = "6.6.39";
+    public static final String NAME = "api-console-build";
+    public static final String DESCRIPTION = "Anypoint API Console (Spring Boot Version)";
+
+    public static void main(String[] args) {
+        SpringApplication.run(ApiConsoleApplication.class, args);
+    }
+}
+
+/**
+ * REST API Information Endpoint
+ */
+@RestController
+class ApiInfoController {
+
+    @GetMapping("/info")
+    public ApiInfo info() {
+        return new ApiInfo(
+                ApiConsoleApplication.NAME,
+                ApiConsoleApplication.VERSION,
+                ApiConsoleApplication.DESCRIPTION
+        );
+    }
+
+    record ApiInfo(String name, String version, String description) {}
+}
+
+/**
+ * Static Console Hosting (Replaces `serve build`)
+ *
+ * Place your built frontend inside:
+ * src/main/resources/static/
+ *
+ * Spring Boot automatically serves it.
+ */
+@Configuration
+class WebConfig implements WebMvcConfigurer {
+
+    @Override
+    public void addViewControllers(ViewControllerRegistry registry) {
+        registry.addViewController("/").setViewName("forward:/index.html");
+    }
+}
+
+
+Equivalent Maven pom.xml Dependencies
+
+<dependencies>
+
+    <!-- Spring Boot Web -->
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-web</artifactId>
+    </dependency>
+
+</dependencies>
+

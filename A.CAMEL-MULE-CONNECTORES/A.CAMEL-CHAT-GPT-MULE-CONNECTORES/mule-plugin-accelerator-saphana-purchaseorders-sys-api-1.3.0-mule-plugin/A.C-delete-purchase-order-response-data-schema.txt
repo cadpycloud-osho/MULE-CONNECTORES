@@ -1,0 +1,120 @@
+package com.example.camel;
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import lombok.Data;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.annotation.Bean;
+
+import java.util.List;
+
+@SpringBootApplication
+public class ResultMessageCamelApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(ResultMessageCamelApplication.class, args);
+    }
+
+    // =========================================
+    // =============== ROUTES ==================
+    // =========================================
+
+    @Bean
+    public RouteBuilder resultMessageRoutes() {
+        return new RouteBuilder() {
+            @Override
+            public void configure() {
+
+                restConfiguration()
+                        .component("servlet")
+                        .bindingMode(RestBindingMode.json);
+
+                rest("/result-message")
+                        .post()
+                        .type(ResultMessage.class)
+                        .outType(ResultMessage.class)
+                        .to("direct:processResultMessage");
+
+                from("direct:processResultMessage")
+                        .routeId("process-result-message")
+                        .log("Received ResultMessage: ${body}")
+                        .process(exchange -> {
+                            ResultMessage message = exchange.getIn().getBody(ResultMessage.class);
+
+                            // Example processing logic
+                            if (message.getSeverity() == Severity.ERROR) {
+                                message.setMessage("Error received and processed");
+                            } else {
+                                message.setMessage("Processed successfully");
+                            }
+
+                            exchange.getMessage().setBody(message);
+                        })
+                        .end();
+            }
+        };
+    }
+
+    // ==================================================
+    // ================= MODEL CLASSES ==================
+    // ==================================================
+
+    // -------------------- RESULT MESSAGE --------------------
+
+    @Data
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class ResultMessage {
+
+        private Severity severity;
+        private String code;
+        private String message;
+        private List<ResultParameter> parameters;
+    }
+
+    // -------------------- SEVERITY ENUM --------------------
+
+    public enum Severity {
+        INFO,
+        WARNING,
+        ERROR
+    }
+
+    // -------------------- RESULT PARAMETER --------------------
+
+    @Data
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class ResultParameter {
+
+        private String paramName;
+        private String paramValue;
+    }
+}
+
+
+Required Dependencies:
+
+<dependencies>
+
+    <dependency>
+        <groupId>org.apache.camel.springboot</groupId>
+        <artifactId>camel-spring-boot-starter</artifactId>
+    </dependency>
+
+    <dependency>
+        <groupId>org.apache.camel.springboot</groupId>
+        <artifactId>camel-servlet-starter</artifactId>
+    </dependency>
+
+    <dependency>
+        <groupId>org.projectlombok</groupId>
+        <artifactId>lombok</artifactId>
+        <optional>true</optional>
+    </dependency>
+
+</dependencies>
+

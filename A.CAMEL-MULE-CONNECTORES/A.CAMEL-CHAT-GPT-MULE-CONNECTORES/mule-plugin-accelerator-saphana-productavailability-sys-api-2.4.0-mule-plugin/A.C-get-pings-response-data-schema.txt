@@ -1,0 +1,67 @@
+package com.example.api.model;
+
+import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+import lombok.Data;
+
+import java.time.OffsetDateTime;
+import java.util.List;
+
+@Data
+@JsonInclude(JsonInclude.Include.NON_NULL)
+public class PingResponse {
+
+    // ================= ROOT FIELDS =================
+
+    @NotNull
+    private Status status;
+
+    @NotBlank
+    @Size(max = 128)
+    private String apiName;
+
+    @NotBlank
+    @Size(min = 5, max = 11)
+    private String apiVersion;
+
+    @NotNull
+    @JsonFormat(shape = JsonFormat.Shape.STRING)
+    private OffsetDateTime timestamp;
+
+    @Valid
+    private List<PingStatus> dependencies;
+
+
+    // ================= ENUM: API STATUS =================
+
+    public enum Status {
+        OK,
+        DEGRADED,
+        OFFLINE
+    }
+
+
+    // ================= DEPENDENCY STATUS =================
+
+    @Data
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public static class PingStatus {
+
+        @NotBlank
+        private String name;
+
+        @NotNull
+        private DependencyStatus status;
+
+
+        public enum DependencyStatus {
+            UP,
+            DOWN,
+            ERROR
+        }
+    }
+}

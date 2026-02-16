@@ -1,0 +1,76 @@
+package com.example.messagekeyresponse;
+
+import lombok.Data;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.annotation.Bean;
+
+import java.util.List;
+
+@SpringBootApplication
+public class MessageKeyResponseApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(MessageKeyResponseApplication.class, args);
+    }
+
+    // ================= CAMEL ROUTE =================
+
+    @Bean
+    public RouteBuilder messageKeyRoute() {
+        return new RouteBuilder() {
+            @Override
+            public void configure() {
+
+                restConfiguration()
+                        .component("servlet")
+                        .bindingMode(RestBindingMode.json);
+
+                rest("/api/message-key")
+                        .post("/process")
+                            .type(MessageKeyResponse.class)
+                            .outType(MessageKeyResponse.class)
+                            .to("direct:processMessageKey")
+
+                        .get("/health")
+                            .to("direct:healthCheck");
+
+                from("direct:processMessageKey")
+                        .log("Processing requestId: ${body.requestId}")
+                        .process(exchange -> {
+
+                            MessageKeyResponse body =
+                                    exchange.getIn().getBody(MessageKeyResponse.class);
+
+                            if (body.getRequestId() == null ||
+                                body.getResponses() == null) {
+
+                                throw new IllegalArgumentException(
+                                        "requestId and responses are required");
+                            }
+
+                            exchange.getMessage().setBody(body);
+                        });
+
+                from("direct:healthCheck")
+                        .setBody(constant("Message Key API Running"));
+            }
+        };
+    }
+
+    // ================= MODEL =================
+
+    @Data
+    public static class MessageKeyResponse {
+        private String requestId;
+        private Integer errorcode; // JSON type: integer
+        private List<ResponseItem> responses;
+    }
+
+    @Data
+    public static class ResponseItem {
+        private String messageKey;
+    }
+}

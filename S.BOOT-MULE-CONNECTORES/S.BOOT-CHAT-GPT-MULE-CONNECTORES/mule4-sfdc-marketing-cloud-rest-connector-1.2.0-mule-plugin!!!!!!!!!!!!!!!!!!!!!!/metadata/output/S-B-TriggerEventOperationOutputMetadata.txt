@@ -1,0 +1,50 @@
+package com.example.eventinstance;
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import jakarta.validation.Valid;
+import lombok.Data;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.*;
+
+@SpringBootApplication
+public class EventInstanceApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(EventInstanceApplication.class, args);
+    }
+
+    // ================= CONTROLLER =================
+
+    @RestController
+    @RequestMapping("/api/event-instance")
+    @Validated
+    public static class EventInstanceController {
+
+        @PostMapping
+        public ResponseEntity<EventInstanceRequest> handleEvent(
+                @Valid @RequestBody EventInstanceRequest request) {
+
+            // TODO: Add connector/service logic here
+
+            return ResponseEntity.ok(request);
+        }
+
+        @GetMapping("/health")
+        public String health() {
+            return "Event Instance Service is running";
+        }
+    }
+
+    // ================= REQUEST MODEL =================
+
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class EventInstanceRequest {
+
+        private String eventInstanceId;
+
+    }
+}

@@ -1,0 +1,139 @@
+package com.example.order;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+
+import java.time.OffsetDateTime;
+import java.util.List;
+
+/**
+ * Create Order Response Model
+ * Generated from create-order-response-data-schema.json
+ */
+public class CreateOrderResponse {
+
+    @NotBlank
+    private String orderId;
+
+    @NotNull
+    private Status status;
+
+    @NotNull
+    private OffsetDateTime timestamp;
+
+    @Valid
+    private List<ResponseMessage> messages;
+
+    public CreateOrderResponse() {
+    }
+
+    public CreateOrderResponse(String orderId,
+                               Status status,
+                               OffsetDateTime timestamp,
+                               List<ResponseMessage> messages) {
+        this.orderId = orderId;
+        this.status = status;
+        this.timestamp = timestamp;
+        this.messages = messages;
+    }
+
+    public String getOrderId() {
+        return orderId;
+    }
+
+    public void setOrderId(String orderId) {
+        this.orderId = orderId;
+    }
+
+    public Status getStatus() {
+        return status;
+    }
+
+    public void setStatus(Status status) {
+        this.status = status;
+    }
+
+    public OffsetDateTime getTimestamp() {
+        return timestamp;
+    }
+
+    public void setTimestamp(OffsetDateTime timestamp) {
+        this.timestamp = timestamp;
+    }
+
+    public List<ResponseMessage> getMessages() {
+        return messages;
+    }
+
+    public void setMessages(List<ResponseMessage> messages) {
+        this.messages = messages;
+    }
+
+    /**
+     * Status ENUM
+     */
+    public enum Status {
+        SUCCESS,
+        FAILED,
+        PENDING
+    }
+
+    /**
+     * Response Message Model
+     */
+    public static class ResponseMessage {
+
+        @NotNull
+        private Severity severity;
+
+        @NotBlank
+        private String code;
+
+        private String message;
+
+        public ResponseMessage() {
+        }
+
+        public ResponseMessage(Severity severity,
+                               String code,
+                               String message) {
+            this.severity = severity;
+            this.code = code;
+            this.message = message;
+        }
+
+        public Severity getSeverity() {
+            return severity;
+        }
+
+        public void setSeverity(Severity severity) {
+            this.severity = severity;
+        }
+
+        public String getCode() {
+            return code;
+        }
+
+        public void setCode(String code) {
+            this.code = code;
+        }
+
+        public String getMessage() {
+            return message;
+        }
+
+        public void setMessage(String message) {
+            this.message = message;
+        }
+    }
+
+    /**
+     * Severity ENUM
+     */
+    public enum Severity {
+        INFO,
+        WARNING,
+        ERROR
+    }
+}

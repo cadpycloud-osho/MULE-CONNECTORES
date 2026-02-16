@@ -1,0 +1,203 @@
+import com.fasterxml.jackson.annotation.*;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import lombok.AllArgsConstructor;
+import java.util.List;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+
+/**
+ * Root Response Wrapper
+ * Matches the schema's root #/definitions/schema which is an array of Orders
+ */
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+class OrdersListResponse {
+    private List<Order> orders;
+}
+
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+@JsonInclude(JsonInclude.Include.NON_NULL)
+@JsonIgnoreProperties(ignoreUnknown = true)
+class Order {
+    private String id; //
+    private String name;
+    private String description;
+    private String orderNumber; // Required field
+    private String salesOrderType;
+    private String salesOrderStatus;
+    private String salesOrderConfirmationStatus;
+    private String salesOrderSystemStatus;
+    private String orderCurrency;
+
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
+    private LocalDate requestedStartDate; // Required field
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
+    private LocalDate purchaseOrderDate;
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
+    private LocalDate filedDate;
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
+    private LocalDate orderStartDate;
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
+    private LocalDate orderEndDate;
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
+    private LocalDate promiseDate;
+
+    private String purchaseOrderNumber;
+    private Object salesChannel; // Can be a String or SalesChannel object
+    private String sellerId;
+    private String originalOrderId;
+    private String soldToCustomerId;
+    private String billToCustomerId;
+    private Address billToAddress;
+    private String billToEmailAddress;
+    private String billToPhoneNumber;
+    private Integer billingDayOfTheMonth;
+    private Address shipToAddress;
+    private String shipToEmailAddress;
+    private String confirmationRecipientEmailText;
+
+    private Boolean isAlerted;
+    private Boolean isAnonymous;
+    private Boolean isBillNow;
+    private Boolean isClosed;
+    private Boolean isContracted;
+    private Boolean isHistoricalOnly;
+    private Boolean isSuspended;
+    private Boolean isTaxExempt;
+
+    private String priceCalculationStatusMessageText;
+    private String renewalTerm;
+    private Double renewalUpliftRate;
+
+    // Financial Rollups
+    private Double paidAmount;
+    private Double totalBookingAmount;
+    private Double totalCancelledBillingAmount;
+    private Double totalPendingBillingAmount;
+    private Double totalDeliveryFeeAmount;
+    private Double totalDeliveryAmount;
+    private Double totalDeliveryTaxAmount;
+    private Double totalDeliveryWithTaxAmount;
+    private Double totalDeliveryAdjustmentAmount;
+    private Double totalDeliveryAdjustmentTaxAmount;
+    private Double totalDeliveryAdjustmentWithTaxAmount;
+    private Double totalDeliveryDistributedAdjustmentAmount;
+    private Double totalProductAmount;
+    private Double totalProductTaxAmount;
+    private Double totalProductWithTaxAmount;
+    private Double totalAmount;
+    private Double totalTaxAmount;
+    private Double totalWithTaxAmount;
+
+    private List<SalesOrderProduct> orderLineItems; //
+    private List<SalesOrderProduct> salesOrderProducts;
+    private List<ExternalId> externalIds;
+    private AuditInfo auditInfo;
+}
+
+@Data
+class SalesOrderProduct {
+    private String id; // Required
+    private String name;
+    private String description;
+    private String orderProductNumber; // Required
+    private String salesOrderProductType;
+    private String salesOrderProductStatus;
+    private String productId;
+    private String productCode;
+    private Object salesOrderDeliveryGroup; // String or SalesOrderDeliveryGroup
+    
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
+    private LocalDate promisedDate;
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
+    private LocalDate provisioningDate;
+
+    private Double orderedQuantity; // Required
+    private Double availableQuantity;
+    private Double fulfilledQuantity;
+    private Double cancelledQuantity;
+    private String orderedQuantityUnitOfMeasure; // Required
+    private Double allocatedQuantity;
+    private String allocatedQuantityUnitOfMeasure; // Required
+
+    private Double listPrice;
+    private Double unitPrice;
+    private Double totalPrice; // Required
+    private Double totalTaxAmount;
+    private Double totalWithTaxAmount;
+    
+    private AuditInfo auditInfo;
+}
+
+@Data
+class SalesOrderDeliveryGroup {
+    private String id;
+    private String name;
+    private String salesOrderDeliveryGroupNumber;
+    private Address deliverToAddress;
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
+    private LocalDate desiredDeliveryDate;
+    private Double totalAmount;
+    private AuditInfo auditInfo;
+}
+
+@Data
+class SalesChannel {
+    private String id; // Required
+    private String name; // Required
+    private String description;
+    private String salesChannelType;
+    private String salesChannelNumber;
+    private AuditInfo auditInfo;
+}
+
+@Data
+class Address {
+    private String name;
+    private String addressLine1; // Required
+    private String cityName;
+    private String stateProvinceCode;
+    private String countryCode;
+    private String postalCodeText;
+    private Double geoLatitude;
+    private Double geoLongitude;
+}
+
+@Data
+class ExternalId {
+    private String id;
+    private String externalId;
+    private String externalIdType;
+    private String status;
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd'T'HH:mm:ss'Z'")
+    private LocalDateTime statusLastChangedDate;
+}
+
+@Data
+class AuditInfo {
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'")
+    private LocalDateTime createdDate; // Required
+    private String createdBy; // Required
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'")
+    private LocalDateTime updatedDate; // Required
+    private String updatedBy; // Required
+    private Boolean isDeleted; // Required
+}
+
+/**
+ * REST Controller for the GET List endpoint
+ */
+@org.springframework.web.bind.annotation.RestController
+@org.springframework.web.bind.annotation.RequestMapping("/api/orders")
+class OrdersController {
+
+    @org.springframework.web.bind.annotation.GetMapping
+    public org.springframework.http.ResponseEntity<List<Order>> getOrders() {
+        // This endpoint returns an array of Order objects as defined in the schema
+        return org.springframework.http.ResponseEntity.ok(java.util.Collections.emptyList());
+    }
+}

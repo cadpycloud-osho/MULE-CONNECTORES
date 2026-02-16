@@ -1,0 +1,182 @@
+@SpringBootApplication
+public class MongoDbConnectorApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(MongoDbConnectorApplication.class, args);
+    }
+
+    @Bean
+    @ConfigurationProperties(prefix = "mongodb")
+    public MongoProperties mongoProperties() {
+        return new MongoProperties();
+    }
+
+    @Bean
+    public MongoClient mongoClient(MongoProperties properties) {
+        ConnectionString connectionString = new ConnectionString(properties.getConnectionString());
+        return MongoClients.create(connectionString);
+    }
+
+    @Bean
+    public MongoTemplate mongoTemplate(MongoClient mongoClient, MongoProperties properties) {
+        return new MongoTemplate(mongoClient, properties.getDatabase());
+    }
+
+    @Bean
+    public ExtensionModelLoaderDescriptor extensionModelLoaderDescriptor() {
+        ExtensionModelLoaderDescriptor descriptor = new ExtensionModelLoaderDescriptor();
+        descriptor.setId("java");
+        Map<String, Object> attributes = new HashMap<>();
+        attributes.put("type", "com.mulesoft.connector.mongo.internal.extension.MongoConnector");
+        attributes.put("version", "6.3.11");
+        descriptor.setAttributes(attributes);
+        return descriptor;
+    }
+
+    @Bean
+    public License license() {
+        License license = new License();
+        license.setAllowsEvaluation(true);
+        return license;
+    }
+
+    @RestController
+    @RequestMapping("/mongodb")
+    public static class MongoController {
+
+        private final MongoTemplate mongoTemplate;
+        private final MongoProperties properties;
+
+        public MongoController(MongoTemplate mongoTemplate, MongoProperties properties) {
+            this.mongoTemplate = mongoTemplate;
+            this.properties = properties;
+        }
+
+        @PostMapping("/insert")
+        public ResponseEntity<Map<String, Object>> insertDocument(
+                @RequestParam String collection,
+                @RequestBody Map<String, Object> document) {
+            
+            Map<String, Object> response = new HashMap<>();
+            try {
+                Document saved = mongoTemplate.save(new Document(document), collection);
+                response.put("status", "success");
+                response.put("id", saved.get("_id").toString());
+                response.put("collection", collection);
+            } catch (Exception e) {
+                response.put("status", "error");
+                response.put("message", e.getMessage());
+            }
+            return ResponseEntity.ok(response);
+        }
+
+        @GetMapping("/find")
+        public ResponseEntity<Map<String, Object>> findDocuments(
+                @RequestParam String collection,
+                @RequestParam(required = false) String query) {
+            
+            Map<String, Object> response = new HashMap<>();
+            try {
+                MongoCollection<Document> coll = mongoTemplate.getCollection(collection);
+                BasicDBObject queryObj = query != null ? 
+                    BasicDBObject.parse(query) : new BasicDBObject();
+                
+                List<Document> documents = coll.find(queryObj).into(new ArrayList<>());
+                response.put("status", "success");
+                response.put("collection", collection);
+                response.put("count", documents.size());
+                response.put("documents", documents);
+            } catch (Exception e) {
+                response.put("status", "error");
+                response.put("message", e.getMessage());
+            }
+            return ResponseEntity.ok(response);
+        }
+
+        @DeleteMapping("/delete")
+        public ResponseEntity<Map<String, Object>> deleteDocument(
+                @RequestParam String collection,
+                @RequestParam String id) {
+            
+            Map<String, Object> response = new HashMap<>();
+            try {
+                Document deleted = mongoTemplate.remove(new Document("_id", 
+                    new ObjectId(id)), collection);
+                response.put("status", "success");
+                response.put("deletedCount", deleted.get("deletedCount"));
+                response.put("collection", collection);
+            } catch (Exception e) {
+                response.put("status", "error");
+                response.put("message", e.getMessage());
+            }
+            return ResponseEntity.ok(response);
+        }
+
+        @GetMapping("/info")
+        public ResponseEntity<Map<String, Object>> connectorInfo() {
+            Map<String, Object> response = new HashMap<>();
+            response.put("name", "MongoDB");
+            response.put("version", "6.3.11");
+            response.put("minMuleVersion", "4.1.1");
+            response.put("requiredProduct", "MULE_EE");
+            response.put("license", Map.of("allowsEvaluation", true));
+            response.put("exportedPackages", List.of("com.mulesoft.connector.mongo.api"));
+            return ResponseEntity.ok(response);
+        }
+    }
+
+    @Component
+    public static class MongoInfo {
+        
+        public String getName() {
+            return "MongoDB";
+        }
+        
+        public String getVersion() {
+            return "6.3.11";
+        }
+        
+        public String getMinMuleVersion() {
+            return "4.1.1";
+        }
+        
+        public String getRequiredProduct() {
+            return "MULE_EE";
+        }
+        
+        public boolean allowsEvaluation() {
+            return true;
+        }
+    }
+}
+
+@Data
+@ConfigurationProperties(prefix = "mongodb")
+class MongoProperties {
+    private String connectionString = "mongodb://localhost:27017";
+    private String database = "test";
+}
+
+
+
+pom.xml dependencies:
+
+<dependencies>
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-web</artifactId>
+    </dependency>
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-data-mongodb</artifactId>
+    </dependency>
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-actuator</artifactId>
+    </dependency>
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-configuration-processor</artifactId>
+        <optional>true</optional>
+    </dependency>
+</dependencies>

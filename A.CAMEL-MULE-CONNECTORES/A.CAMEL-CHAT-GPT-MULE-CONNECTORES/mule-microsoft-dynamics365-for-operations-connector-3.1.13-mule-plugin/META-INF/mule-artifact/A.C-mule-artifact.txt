@@ -1,0 +1,96 @@
+package com.example.camel;
+
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.annotation.Bean;
+
+@SpringBootApplication
+public class Dynamics365CamelApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(Dynamics365CamelApplication.class, args);
+    }
+
+    // ===================== CONFIGURATION =====================
+
+    // Replace with your Azure AD values
+    private static final String TENANT_ID = "your-tenant-id";
+    private static final String CLIENT_ID = "your-client-id";
+    private static final String CLIENT_SECRET = "your-client-secret";
+    private static final String RESOURCE = "https://your-instance.operations.dynamics.com";
+
+    @Bean
+    public RouteBuilder dynamicsRoutes() {
+        return new RouteBuilder() {
+
+            @Override
+            public void configure() {
+
+                restConfiguration()
+                        .component("servlet")
+                        .bindingMode(RestBindingMode.json)
+                        .dataFormatProperty("prettyPrint", "true");
+
+                // ================= REST ENTRY =================
+
+                rest("/dynamics")
+                        .post("/invoke")
+                        .route()
+                        .to("direct:getToken")
+                        .to("direct:callDynamics")
+                        .endRest();
+
+                // ================= GET OAUTH TOKEN =================
+
+                from("direct:getToken")
+                        .routeId("Get-OAuth-Token")
+                        .setHeader("Content-Type", constant("application/x-www-form-urlencoded"))
+                        .setBody(simple(
+                                "grant_type=client_credentials" +
+                                "&client_id=" + CLIENT_ID +
+                                "&client_secret=" + CLIENT_SECRET +
+                                "&resource=" + RESOURCE
+                        ))
+                        .toD("https://login.microsoftonline.com/" + TENANT_ID + "/oauth2/token")
+                        .unmarshal().json()
+                        .setProperty("access_token", simple("${body[access_token]}"));
+
+                // ================= CALL DYNAMICS 365 =================
+
+                from("direct:callDynamics")
+                        .routeId("Call-Dynamics-API")
+                        .setHeader("Authorization", simple("Bearer ${exchangeProperty.access_token}"))
+                        .setHeader("Content-Type", constant("application/json"))
+                        // Example API endpoint (replace with real one)
+                        .toD(RESOURCE + "/data/CustomersV3?bridgeEndpoint=true")
+                        .log("Response from Dynamics 365: ${body}");
+            }
+        };
+    }
+}
+
+
+Required Dependencies (pom.xml)
+
+
+<dependency>
+    <groupId>org.apache.camel.springboot</groupId>
+    <artifactId>camel-spring-boot-starter</artifactId>
+</dependency>
+
+<dependency>
+    <groupId>org.apache.camel.springboot</groupId>
+    <artifactId>camel-servlet-starter</artifactId>
+</dependency>
+
+<dependency>
+    <groupId>org.apache.camel.springboot</groupId>
+    <artifactId>camel-http-starter</artifactId>
+</dependency>
+
+<dependency>
+    <groupId>org.apache.camel.springboot</groupId>
+    <artifactId>camel-jackson-starter</artifactId>
+</dependency>

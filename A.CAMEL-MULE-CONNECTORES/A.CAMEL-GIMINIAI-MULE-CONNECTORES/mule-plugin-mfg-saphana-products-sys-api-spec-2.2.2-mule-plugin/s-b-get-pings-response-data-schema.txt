@@ -1,0 +1,86 @@
+import java.time.OffsetDateTime;
+import java.util.List;
+import javax.validation.constraints.NotBlank;
+import javax.validation.constraints.NotNull;
+import javax.validation.constraints.Size;
+import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonInclude;
+
+/**
+ * Single file containing the DTOs for the Ping Response Schema.
+ * Based on the provided JSON Schema Draft 04.
+ */
+
+// 1. Enumeration for the Global API Status
+enum ApiStatus {
+    OK, DEGRADED, OFFLINE
+}
+
+// 2. Enumeration for Dependency Status
+enum DependencyStatus {
+    UP, DOWN, ERROR
+}
+
+// 3. Child Object: PingStatus
+@JsonInclude(JsonInclude.Include.NON_NULL)
+class PingStatus {
+    @NotBlank
+    private String name;
+
+    @NotNull
+    private DependencyStatus status;
+
+    public PingStatus() {}
+
+    public PingStatus(String name, DependencyStatus status) {
+        this.name = name;
+        this.status = status;
+    }
+
+    // Getters and Seters
+    public String getName() { return name; }
+    public void setName(String name) { this.name = name; }
+
+    public DependencyStatus getStatus() { return status; }
+    public void setStatus(DependencyStatus status) { this.status = status; }
+}
+
+// 4. Main Object: PingResponse
+@JsonInclude(JsonInclude.Include.NON_NULL)
+class PingResponse {
+
+    @NotNull
+    private ApiStatus status;
+
+    @NotBlank
+    @Size(max = 128)
+    private String apiName;
+
+    @NotBlank
+    @Size(min = 5, max = 11)
+    private String apiVersion;
+
+    @NotNull
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd'T'HH:mm:ss.SSSXXX")
+    private OffsetDateTime timestamp;
+
+    private List<PingStatus> dependencies;
+
+    public PingResponse() {}
+
+    // Getters and Setters
+    public ApiStatus getStatus() { return status; }
+    public void setStatus(ApiStatus status) { this.status = status; }
+
+    public String getApiName() { return apiName; }
+    public void setApiName(String apiName) { this.apiName = apiName; }
+
+    public String getApiVersion() { return apiVersion; }
+    public void setApiVersion(String apiVersion) { this.apiVersion = apiVersion; }
+
+    public OffsetDateTime getTimestamp() { return timestamp; }
+    public void setTimestamp(OffsetDateTime timestamp) { this.timestamp = timestamp; }
+
+    public List<PingStatus> getDependencies() { return dependencies; }
+    public void setDependencies(List<PingStatus> dependencies) { this.dependencies = dependencies; }
+}

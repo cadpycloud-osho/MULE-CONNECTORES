@@ -1,0 +1,117 @@
+package com.example.sap;
+
+import org.apache.camel.Exchange;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.stereotype.Component;
+
+@SpringBootApplication
+public class SapBillingApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(SapBillingApplication.class, args);
+    }
+
+    // ================= REQUEST MODEL =================
+
+    public static class BillingRequest {
+        private String billingId;
+        private String customerId;
+        private Double netValue;
+        private Double taxValue;
+
+        public BillingRequest() {}
+
+        public String getBillingId() { return billingId; }
+        public void setBillingId(String billingId) { this.billingId = billingId; }
+
+        public String getCustomerId() { return customerId; }
+        public void setCustomerId(String customerId) { this.customerId = customerId; }
+
+        public Double getNetValue() { return netValue; }
+        public void setNetValue(Double netValue) { this.netValue = netValue; }
+
+        public Double getTaxValue() { return taxValue; }
+        public void setTaxValue(Double taxValue) { this.taxValue = taxValue; }
+    }
+
+    // ================= ROUTE =================
+
+    @Component
+    public static class SapBillingRoute extends RouteBuilder {
+
+        @Override
+        public void configure() {
+
+            restConfiguration()
+                    .component("servlet")
+                    .bindingMode(RestBindingMode.json);
+
+            // Global Error Handling
+            onException(Exception.class)
+                    .handled(true)
+                    .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(500))
+                    .setBody(simple("{\"error\": \"${exception.message}\"}"));
+
+            rest("/sap")
+                .post("/billing")
+                .type(BillingRequest.class)
+                .to("direct:createBilling");
+
+            from("direct:createBilling")
+                .routeId("sap-billing-document-route")
+
+                // Validate Input
+                .process(exchange -> {
+                    BillingRequest req =
+                            exchange.getIn().getBody(BillingRequest.class);
+
+                    if (req.getBillingId() == null ||
+                        req.getCustomerId() == null) {
+                        throw new IllegalArgumentException(
+                                "billingId and customerId are required");
+                    }
+                })
+
+                // Prepare SAP OData Payload
+                .setHeader(Exchange.CONTENT_TYPE,
+                        constant("application/json"))
+                .setHeader("Authorization",
+                        constant("Basic <BASE64_ENCODED_CREDENTIALS>"))
+
+                // Example SAP OData endpoint
+                .to("https://your-s4hana-host/sap/opu/odata/sap/API_BILLING_DOCUMENT_SRV/A_BillingDocument"
+                        + "?bridgeEndpoint=true"
+                        + "&throwExceptionOnFailure=true")
+
+                .log("SAP Response: ${body}");
+        }
+    }
+}
+
+
+
+Required Dependencies (pom.xml):
+
+<dependency>
+    <groupId>org.apache.camel.springboot</groupId>
+    <artifactId>camel-spring-boot-starter</artifactId>
+</dependency>
+
+<dependency>
+    <groupId>org.apache.camel.springboot</groupId>
+    <artifactId>camel-servlet-starter</artifactId>
+</dependency>
+
+<dependency>
+    <groupId>org.apache.camel.springboot</groupId>
+    <artifactId>camel-http-starter</artifactId>
+</dependency>
+
+<dependency>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-web</artifactId>
+</dependency>
+

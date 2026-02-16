@@ -1,0 +1,137 @@
+package com.example.result;
+
+import org.apache.camel.Exchange;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.stereotype.Component;
+
+import java.util.List;
+
+@SpringBootApplication
+public class ResultApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(ResultApplication.class, args);
+    }
+
+    // ================= ENUM =================
+
+    public enum Severity {
+        INFO,
+        WARNING,
+        ERROR
+    }
+
+    // ================= MODEL =================
+
+    public static class ResultParameter {
+        private String paramName;
+        private String paramValue;
+
+        public ResultParameter() {}
+
+        public String getParamName() { return paramName; }
+        public void setParamName(String paramName) { this.paramName = paramName; }
+
+        public String getParamValue() { return paramValue; }
+        public void setParamValue(String paramValue) { this.paramValue = paramValue; }
+    }
+
+    public static class ResultMessage {
+        private Severity severity;
+        private String code;
+        private String message;
+        private List<ResultParameter> parameters;
+
+        public ResultMessage() {}
+
+        public Severity getSeverity() { return severity; }
+        public void setSeverity(Severity severity) { this.severity = severity; }
+
+        public String getCode() { return code; }
+        public void setCode(String code) { this.code = code; }
+
+        public String getMessage() { return message; }
+        public void setMessage(String message) { this.message = message; }
+
+        public List<ResultParameter> getParameters() { return parameters; }
+        public void setParameters(List<ResultParameter> parameters) {
+            this.parameters = parameters;
+        }
+    }
+
+    // ================= ROUTE =================
+
+    @Component
+    public static class ResultRoute extends RouteBuilder {
+
+        @Override
+        public void configure() {
+
+            restConfiguration()
+                    .component("servlet")
+                    .bindingMode(RestBindingMode.json);
+
+            // Global error handler
+            onException(Exception.class)
+                    .handled(true)
+                    .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(400))
+                    .setBody(simple("{\"error\": \"${exception.message}\"}"));
+
+            rest("/result")
+                .post()
+                .type(ResultMessage.class)
+                .outType(ResultMessage.class)
+                .to("direct:processResult");
+
+            from("direct:processResult")
+                .process(exchange -> {
+
+                    ResultMessage result =
+                            exchange.getIn().getBody(ResultMessage.class);
+
+                    // Validate required fields
+                    if (result.getSeverity() == null) {
+                        throw new IllegalArgumentException("severity is required");
+                    }
+
+                    if (result.getCode() == null || result.getCode().isBlank()) {
+                        throw new IllegalArgumentException("code is required");
+                    }
+
+                    if (result.getParameters() != null) {
+                        result.getParameters().forEach(param -> {
+                            if (param.getParamName() == null ||
+                                    param.getParamValue() == null) {
+                                throw new IllegalArgumentException(
+                                        "paramName and paramValue are required");
+                            }
+                        });
+                    }
+
+                    exchange.getMessage().setBody(result);
+                });
+        }
+    }
+}
+
+
+Required Dependencies:
+
+<dependency>
+    <groupId>org.apache.camel.springboot</groupId>
+    <artifactId>camel-spring-boot-starter</artifactId>
+</dependency>
+
+<dependency>
+    <groupId>org.apache.camel.springboot</groupId>
+    <artifactId>camel-servlet-starter</artifactId>
+</dependency>
+
+<dependency>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-web</artifactId>
+</dependency>
+

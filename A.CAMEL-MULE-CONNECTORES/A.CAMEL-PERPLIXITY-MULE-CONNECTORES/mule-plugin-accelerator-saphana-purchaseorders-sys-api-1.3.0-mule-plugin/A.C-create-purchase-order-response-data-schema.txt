@@ -1,0 +1,171 @@
+package com.example.camel;
+
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.apache.camel.Exchange;
+import org.springframework.stereotype.Component;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import lombok.Data;
+import lombok.Builder;
+import lombok.NoArgsConstructor;
+import lombok.AllArgsConstructor;
+
+import java.util.List;
+
+/**
+ * Apache Camel Route for BasicResponse JSON Schema Processing
+ * Complete MuleSoft BasicResponse schema equivalent with validation & REST API
+ */
+@Component
+public class BasicResponseCamelRoutes extends RouteBuilder {
+
+    @Override
+    public void configure() throws Exception {
+
+        // REST Configuration - Auto JSON binding
+        restConfiguration()
+            .component("servlet")
+            .bindingMode(RestBindingMode.json)
+            .port(8080)
+            .host("0.0.0.0");
+
+        // POST /api/response - Process BasicResponse JSON
+        from("rest:post:/api/response")
+            .routeId("basic-response-process")
+            .description("Process BasicResponse with resultMessages")
+            .log("Received BasicResponse: ${body}")
+            
+            // Custom schema validation processor (matches draft-04 schema)
+            .process(this::validateBasicResponseSchema)
+            
+            // Process response status & messages
+            .choice()
+                .when(simple("${body.responseStatus} == 'SUCCESS'"))
+                    .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(200))
+                    .log("SUCCESS response with ${body.resultMessages.size()} messages")
+                .when(simple("${body.responseStatus} == 'WARNING'"))
+                    .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(207))
+                    .log("WARNING response processed")
+                .otherwise()
+                    .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(400))
+                    .log("ERROR response: ${body.responseStatus}")
+            .end()
+            
+            // Enrich with processing timestamp
+            .setHeader("X-Processed-Time", simple("now"))
+            
+            .log("BasicResponse processed successfully")
+            .to("rest:post:/api/response/response");
+
+        // GET /api/response/sample - Return sample BasicResponse
+        from("rest:get:/api/response/sample")
+            .routeId("basic-response-sample")
+            .process(exchange -> {
+                BasicResponse sample = BasicResponse.builder()
+                    .responseStatus(ResponseStatus.SUCCESS)
+                    .resultMessages(List.of(
+                        ResultMessage.builder()
+                            .severity(Severity.INFO)
+                            .code("PO-001")
+                            .message("Purchase order processed")
+                            .parameters(List.of(
+                                ResultParameter.builder()
+                                    .paramName("orderId")
+                                    .paramValue("PO-12345")
+                                    .build(),
+                                ResultParameter.builder()
+                                    .paramName("totalItems")
+                                    .paramValue("5")
+                                    .build()
+                            ))
+                            .build()
+                    ))
+                    .build();
+                exchange.getIn().setBody(sample);
+            });
+
+        // Error handling
+        onException(Exception.class)
+            .handled(true)
+            .setBody(simple("{\"responseStatus\": \"ERROR\", \"resultMessages\": [{\"severity\": \"ERROR\", \"code\": \"VALIDATION_FAILED\", \"message\": \"${exception.message}\"}]}"))
+            .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(400));
+    }
+
+    /**
+     * Custom BasicResponse Schema Validation (matches exact draft-04 schema)
+     */
+    private void validateBasicResponseSchema(Exchange exchange) {
+        BasicResponse response = exchange.getIn().getBody(BasicResponse.class);
+        
+        // Required: responseStatus (enum: SUCCESS|WARNING|ERROR)
+        if (response.getResponseStatus() == null) {
+            throw new IllegalArgumentException("responseStatus is required");
+        }
+        
+        // Optional: resultMessages array validation
+        if (response.getResultMessages() != null) {
+            for (ResultMessage msg : response.getResultMessages()) {
+                // Required: severity (INFO|WARNING|ERROR), code
+                if (msg.getSeverity() == null || msg.getCode() == null) {
+                    throw new IllegalArgumentException("ResultMessage requires severity and code");
+                }
+                // Validate parameters
+                if (msg.getParameters() != null) {
+                    for (ResultParameter param : msg.getParameters()) {
+                        if (param.getParamName() == null || param.getParamValue() == null) {
+                            throw new IllegalArgumentException("ResultParameter requires paramName and paramValue");
+                        }
+                    }
+                }
+            }
+        }
+        
+        exchange.getIn().setBody(response);
+    }
+
+    // ========== DTOs EXACTLY matching BasicResponse schema ==========
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public static class BasicResponse {
+        private ResponseStatus responseStatus;  // REQUIRED enum
+        private List<ResultMessage> resultMessages;
+    }
+
+    public enum ResponseStatus {
+        SUCCESS,
+        WARNING,
+        ERROR
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public static class ResultMessage {
+        private Severity severity;  // REQUIRED enum
+        private String code;        // REQUIRED
+        private String message;
+        private List<ResultParameter> parameters;
+    }
+
+    public enum Severity {
+        INFO,
+        WARNING,
+        ERROR
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public static class ResultParameter {
+        private String paramName;   // REQUIRED
+        private String paramValue;  // REQUIRED
+    }
+}

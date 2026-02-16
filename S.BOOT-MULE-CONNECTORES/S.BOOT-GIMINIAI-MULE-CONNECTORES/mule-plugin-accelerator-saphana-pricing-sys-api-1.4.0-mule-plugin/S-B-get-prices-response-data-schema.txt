@@ -1,0 +1,88 @@
+import com.fasterxml.jackson.annotation.JsonProperty;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.time.OffsetDateTime;
+import java.util.List;
+
+/**
+ * Spring Boot Data Models and Controller for PriceBookEntry API
+ */
+
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+class AuditInfo {
+    @JsonProperty("createdDate")
+    private OffsetDateTime createdDate;
+
+    @JsonProperty("createdBy")
+    private String createdBy;
+
+    @JsonProperty("updatedDate")
+    private OffsetDateTime updatedDate;
+
+    @JsonProperty("updatedBy")
+    private String updatedBy;
+
+    @JsonProperty("isDeleted")
+    private Boolean isDeleted;
+}
+
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+class PriceBookEntry {
+    @JsonProperty("id")
+    private String id;
+
+    @JsonProperty("minRequiredQuantity")
+    private Integer minRequiredQuantity;
+
+    @JsonProperty("unitListPrice")
+    private Integer unitListPrice;
+
+    @JsonProperty("product")
+    private List<String> product;
+
+    @JsonProperty("minRequiredOrderValue")
+    private Integer minRequiredOrderValue;
+
+    @JsonProperty("isActive")
+    private Boolean isActive;
+
+    @JsonProperty("maxRequiredOrderValue")
+    private Integer maxRequiredOrderValue;
+
+    @JsonProperty("useStandardPrice")
+    private Boolean useStandardPrice;
+
+    @JsonProperty("servicePeriodCount")
+    private Integer servicePeriodCount;
+
+    @JsonProperty("auditInfo")
+    private AuditInfo auditInfo;
+}
+
+@RestController
+@RequestMapping("/api/pricebook")
+class PriceBookController {
+
+    /**
+     * Handles the root schema which is an array of PriceBookEntry
+     */
+    @PostMapping("/bulk")
+    public ResponseEntity<List<PriceBookEntry>> createPriceBookEntries(@RequestBody List<PriceBookEntry> entries) {
+        // Logic to process the list of entries
+        return ResponseEntity.ok(entries);
+    }
+
+    @GetMapping
+    public ResponseEntity<List<PriceBookEntry>> getAllEntries() {
+        // Mocking return of the array type defined in schema
+        return ResponseEntity.ok(List.of(new PriceBookEntry()));
+    }
+}

@@ -1,0 +1,178 @@
+package com.example.mongo;
+
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.annotation.*;
+import org.springframework.stereotype.Service;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.http.ResponseEntity;
+
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.*;
+import org.springframework.data.mongodb.core.aggregation.*;
+
+import com.mongodb.client.MongoClients;
+
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Pure Spring Boot MongoDB Connector
+ * Converted from Mule MongoDB Connector (v6.3.11)
+ */
+
+@Configuration
+@EnableConfigurationProperties(MongoConnector.MongoProperties.class)
+public class MongoConnector {
+
+    /**
+     * Configuration Properties
+     */
+    @ConfigurationProperties(prefix = "cadpy.connector.mongo")
+    public static class MongoProperties {
+
+        private String uri;
+        private String database;
+
+        public String getUri() { return uri; }
+        public void setUri(String uri) { this.uri = uri; }
+
+        public String getDatabase() { return database; }
+        public void setDatabase(String database) { this.database = database; }
+    }
+
+    /**
+     * MongoTemplate Bean
+     */
+    @Bean
+    public MongoTemplate mongoTemplate(MongoProperties properties) {
+        return new MongoTemplate(
+                MongoClients.create(properties.getUri()),
+                properties.getDatabase()
+        );
+    }
+
+    /**
+     * Mongo Service (CRUD + Aggregation)
+     */
+    @Service
+    public static class MongoService {
+
+        private final MongoTemplate mongoTemplate;
+
+        public MongoService(MongoTemplate mongoTemplate) {
+            this.mongoTemplate = mongoTemplate;
+        }
+
+        // Insert
+        public Object insert(String collection, Map<String, Object> document) {
+            return mongoTemplate.insert(document, collection);
+        }
+
+        // Find All
+        public List<?> findAll(String collection) {
+            return mongoTemplate.findAll(Map.class, collection);
+        }
+
+        // Find with Query
+        public List<?> find(String collection, String field, Object value) {
+            Query query = new Query(Criteria.where(field).is(value));
+            return mongoTemplate.find(query, Map.class, collection);
+        }
+
+        // Update
+        public void update(String collection, String field, Object value,
+                           String updateField, Object updateValue) {
+
+            Query query = new Query(Criteria.where(field).is(value));
+            Update update = new Update().set(updateField, updateValue);
+            mongoTemplate.updateMulti(query, update, collection);
+        }
+
+        // Delete
+        public void delete(String collection, String field, Object value) {
+            Query query = new Query(Criteria.where(field).is(value));
+            mongoTemplate.remove(query, collection);
+        }
+
+        // Aggregation Example
+        public List<?> aggregate(String collection, String groupField) {
+
+            Aggregation aggregation = Aggregation.newAggregation(
+                    Aggregation.group(groupField).count().as("count")
+            );
+
+            return mongoTemplate.aggregate(aggregation, collection, Map.class)
+                    .getMappedResults();
+        }
+    }
+
+    /**
+     * REST Controller (Testing)
+     */
+    @RestController
+    @RequestMapping("/api/mongo")
+    public static class MongoController {
+
+        private final MongoService service;
+
+        public MongoController(MongoService service) {
+            this.service = service;
+        }
+
+        @PostMapping("/{collection}")
+        public ResponseEntity<?> insert(@PathVariable String collection,
+                                        @RequestBody Map<String, Object> body) {
+            return ResponseEntity.ok(service.insert(collection, body));
+        }
+
+        @GetMapping("/{collection}")
+        public ResponseEntity<?> findAll(@PathVariable String collection) {
+            return ResponseEntity.ok(service.findAll(collection));
+        }
+
+        @GetMapping("/{collection}/search")
+        public ResponseEntity<?> find(@PathVariable String collection,
+                                      @RequestParam String field,
+                                      @RequestParam String value) {
+            return ResponseEntity.ok(service.find(collection, field, value));
+        }
+
+        @PutMapping("/{collection}")
+        public ResponseEntity<String> update(@PathVariable String collection,
+                                             @RequestParam String field,
+                                             @RequestParam String value,
+                                             @RequestParam String updateField,
+                                             @RequestParam String updateValue) {
+
+            service.update(collection, field, value, updateField, updateValue);
+            return ResponseEntity.ok("Updated successfully");
+        }
+
+        @DeleteMapping("/{collection}")
+        public ResponseEntity<String> delete(@PathVariable String collection,
+                                             @RequestParam String field,
+                                             @RequestParam String value) {
+            service.delete(collection, field, value);
+            return ResponseEntity.ok("Deleted successfully");
+        }
+
+        @GetMapping("/{collection}/aggregate")
+        public ResponseEntity<?> aggregate(@PathVariable String collection,
+                                           @RequestParam String groupField) {
+            return ResponseEntity.ok(service.aggregate(collection, groupField));
+        }
+    }
+}
+
+
+Required Maven Dependencies:
+
+<dependencies>
+
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-data-mongodb</artifactId>
+    </dependency>
+
+</dependencies>

@@ -1,0 +1,115 @@
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RestController;
+
+import javax.validation.Valid;
+
+@SpringBootApplication
+public class MuleExtensionDescriptorApplication {
+    public static void main(String[] args) {
+        SpringApplication.run(MuleExtensionDescriptorApplication.class, args);
+    }
+}
+
+@Validated
+@RestController
+class ExtensionDescriptorController {
+
+    @PostMapping("/extension-descriptor")
+    public ResponseEntity<MuleExtensionDescriptor> processDescriptor(@Valid @RequestBody MuleExtensionDescriptor descriptor) {
+        return ResponseEntity.ok(descriptor);
+    }
+}
+
+class DescriptorAttributes {
+    private boolean validateXml;
+    private String resourceXml;
+
+    public DescriptorAttributes() {}
+
+    public boolean isValidateXml() { return validateXml; }
+    public void setValidateXml(boolean validateXml) { this.validateXml = validateXml; }
+
+    public String getResourceXml() { return resourceXml; }
+    public void setResourceXml(String resourceXml) { this.resourceXml = resourceXml; }
+}
+
+class ClassLoaderModelLoaderDescriptor {
+    private String id;
+    private DescriptorAttributes attributes = new DescriptorAttributes();
+
+    public ClassLoaderModelLoaderDescriptor() {}
+
+    public String getId() { return id; }
+    public void setId(String id) { this.id = id; }
+
+    public DescriptorAttributes getAttributes() { return attributes; }
+    public void setAttributes(DescriptorAttributes attributes) { this.attributes = attributes; }
+}
+
+class BundleDescriptorLoader {
+    private String id;
+    private DescriptorAttributes attributes = new DescriptorAttributes();
+
+    public BundleDescriptorLoader() {}
+
+    public String getId() { return id; }
+    public void setId(String id) { this.id = id; }
+
+    public DescriptorAttributes getAttributes() { return attributes; }
+    public void setAttributes(DescriptorAttributes attributes) { this.attributes = attributes; }
+}
+
+class MuleExtensionDescriptor {
+    private ExtensionModelLoaderDescriptor extensionModelLoaderDescriptor;
+    private String name;
+    private String requiredProduct;
+    private ClassLoaderModelLoaderDescriptor classLoaderModelLoaderDescriptor;
+    private BundleDescriptorLoader bundleDescriptorLoader;
+    private String minMuleVersion;
+
+    public MuleExtensionDescriptor() {}
+
+    public ExtensionModelLoaderDescriptor getExtensionModelLoaderDescriptor() { 
+        return extensionModelLoaderDescriptor; 
+    }
+    public void setExtensionModelLoaderDescriptor(ExtensionModelLoaderDescriptor extensionModelLoaderDescriptor) { 
+        this.extensionModelLoaderDescriptor = extensionModelLoaderDescriptor; 
+    }
+
+    public String getName() { return name; }
+    public void setName(String name) { this.name = name; }
+
+    public String getRequiredProduct() { return requiredProduct; }
+    public void setRequiredProduct(String requiredProduct) { this.requiredProduct = requiredProduct; }
+
+    public ClassLoaderModelLoaderDescriptor getClassLoaderModelLoaderDescriptor() { 
+        return classLoaderModelLoaderDescriptor; 
+    }
+    public void setClassLoaderModelLoaderDescriptor(ClassLoaderModelLoaderDescriptor classLoaderModelLoaderDescriptor) { 
+        this.classLoaderModelLoaderDescriptor = classLoaderModelLoaderDescriptor; 
+    }
+
+    public BundleDescriptorLoader getBundleDescriptorLoader() { return bundleDescriptorLoader; }
+    public void setBundleDescriptorLoader(BundleDescriptorLoader bundleDescriptorLoader) { this.bundleDescriptorLoader = bundleDescriptorLoader; }
+
+    public String getMinMuleVersion() { return minMuleVersion; }
+    public void setMinMuleVersion(String minMuleVersion) { this.minMuleVersion = minMuleVersion; }
+}
+
+class ExtensionModelLoaderDescriptor {
+    private String id;
+    private DescriptorAttributes attributes;
+
+    public ExtensionModelLoaderDescriptor() {}
+
+    public String getId() { return id; }
+    public void setId(String id) { this.id = id; }
+
+    public DescriptorAttributes getAttributes() { return attributes; }
+    public void setAttributes(DescriptorAttributes attributes) { this.attributes = attributes; }
+}

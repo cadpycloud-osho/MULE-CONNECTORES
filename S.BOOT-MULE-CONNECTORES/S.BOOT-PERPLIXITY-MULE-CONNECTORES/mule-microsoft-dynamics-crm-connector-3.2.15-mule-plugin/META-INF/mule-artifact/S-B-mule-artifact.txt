@@ -1,0 +1,175 @@
+@SpringBootApplication
+public class DynamicsCrmApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(DynamicsCrmApplication.class, args);
+    }
+
+    @Bean
+    @ConfigurationProperties(prefix = "dynamics-crm")
+    public DynamicsCrmProperties dynamicsCrmProperties() {
+        return new DynamicsCrmProperties();
+    }
+
+    @Bean
+    public RestTemplate dynamicsCrmRestTemplate() {
+        RestTemplate restTemplate = new RestTemplate();
+        // OAuth2 interceptors and timeout configuration
+        return restTemplate;
+    }
+
+    @Bean
+    public ExtensionModelLoaderDescriptor extensionModelLoaderDescriptor() {
+        ExtensionModelLoaderDescriptor descriptor = new ExtensionModelLoaderDescriptor();
+        descriptor.setId("java");
+        Map<String, Object> attributes = new HashMap<>();
+        attributes.put("type", "com.mulesoft.connectors.microsoft.dynamics.crm.internal.extension.DynamicsCRMExtension");
+        attributes.put("version", "3.2.15");
+        descriptor.setAttributes(attributes);
+        return descriptor;
+    }
+
+    @Bean
+    public License license() {
+        License license = new License();
+        license.setAllowsEvaluation(true);
+        return license;
+    }
+
+    @RestController
+    @RequestMapping("/dynamics-crm")
+    public static class DynamicsCrmController {
+
+        private final RestTemplate restTemplate;
+        private final DynamicsCrmProperties properties;
+
+        public DynamicsCrmController(RestTemplate restTemplate, DynamicsCrmProperties properties) {
+            this.restTemplate = restTemplate;
+            this.properties = properties;
+        }
+
+        @GetMapping("/entities")
+        public ResponseEntity<Map<String, Object>> listEntities() {
+            Map<String, Object> response = new HashMap<>();
+            response.put("name", "Microsoft Dynamics CRM");
+            response.put("version", "3.2.15");
+            response.put("minMuleVersion", "4.1.1");
+            response.put("requiredProduct", "MULE_EE");
+            response.put("license", Map.of("allowsEvaluation", true));
+            response.put("status", "Dynamics CRM Connector Ready - OAuth2 Required");
+            return ResponseEntity.ok(response);
+        }
+
+        @PostMapping("/create/{entity}")
+        public ResponseEntity<Map<String, Object>> createRecord(
+                @PathVariable String entity,
+                @RequestBody Map<String, Object> recordData) {
+            
+            Map<String, Object> response = new HashMap<>();
+            response.put("status", "success");
+            response.put("entity", entity);
+            response.put("data", recordData);
+            response.put("message", "Record creation endpoint ready");
+            return ResponseEntity.ok(response);
+        }
+
+        @GetMapping("/{entity}/{id}")
+        public ResponseEntity<Map<String, Object>> getRecord(
+                @PathVariable String entity,
+                @PathVariable String id) {
+            
+            Map<String, Object> response = new HashMap<>();
+            response.put("status", "success");
+            response.put("entity", entity);
+            response.put("id", id);
+            response.put("message", "Single record retrieval ready");
+            return ResponseEntity.ok(response);
+        }
+
+        @GetMapping("/query")
+        public ResponseEntity<Map<String, Object>> queryRecords(
+                @RequestParam String fetchXml,
+                @RequestParam(required = false) String entity) {
+            
+            Map<String, Object> response = new HashMap<>();
+            response.put("status", "success");
+            response.put("queryType", "FetchXML");
+            response.put("fetchXml", fetchXml);
+            response.put("entity", entity);
+            response.put("message", "FetchXML query endpoint ready");
+            return ResponseEntity.ok(response);
+        }
+
+        @PostMapping("/metadata")
+        public ResponseEntity<Map<String, Object>> getMetadata() {
+            Map<String, Object> response = new HashMap<>();
+            response.put("status", "success");
+            response.put("message", "Entity metadata retrieval ready");
+            return ResponseEntity.ok(response);
+        }
+    }
+
+    @Component
+    public static class DynamicsCrmInfo {
+        
+        public String getName() {
+            return "Microsoft Dynamics CRM";
+        }
+        
+        public String getVersion() {
+            return "3.2.15";
+        }
+        
+        public String getMinMuleVersion() {
+            return "4.1.1";
+        }
+        
+        public String getRequiredProduct() {
+            return "MULE_EE";
+        }
+        
+        public boolean allowsEvaluation() {
+            return true;
+        }
+    }
+}
+
+@Data
+@ConfigurationProperties(prefix = "dynamics-crm")
+class DynamicsCrmProperties {
+    private String clientId;
+    private String clientSecret;
+    private String username;
+    private String password;
+    private String authUrl = "https://login.microsoftonline.com/{tenantId}/oauth2/token";
+    private String crmUrl;
+    private String tenantId;
+}
+
+
+pom.xml dependencies:
+
+<dependencies>
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-web</artifactId>
+    </dependency>
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-oauth2-client</artifactId>
+    </dependency>
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-security</artifactId>
+    </dependency>
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-actuator</artifactId>
+    </dependency>
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-configuration-processor</artifactId>
+        <optional>true</optional>
+    </dependency>
+</dependencies>
+

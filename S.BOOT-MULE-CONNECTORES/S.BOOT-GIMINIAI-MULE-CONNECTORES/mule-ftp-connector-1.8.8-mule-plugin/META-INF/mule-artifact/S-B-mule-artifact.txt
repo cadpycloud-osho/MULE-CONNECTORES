@@ -1,0 +1,114 @@
+package org.mule.extension.ftp;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
+import org.apache.commons.net.ftp.FTPClient;
+import org.apache.commons.net.ftp.FTPReply;
+import java.io.IOException;
+import java.util.List;
+
+/**
+ * Metadata Conversion:
+ * Name: FTP Connector
+ * Version: 1.8.8
+ * Replaces: org.mule.extension.ftp.internal.FtpConnector
+ */
+@SpringBootApplication
+public class FtpConnectorApplication {
+    public static void main(String[] args) {
+        SpringApplication.run(FtpConnectorApplication.class, args);
+    }
+}
+
+/**
+ * Replaces: extensionModelLoaderDescriptor
+ * Internal component representing the FTP Connector lifecycle.
+ */
+@Component
+class FtpConnector {
+    private final String type = "org.mule.extension.ftp.internal.FtpConnector";
+    private final String version = "1.8.8";
+
+    public FtpConnector() {
+        System.out.println("FTP Connector initialized: " + type + " v" + version);
+    }
+}
+
+/**
+ * Replaces: classLoaderModelLoaderDescriptor & exportedPackages
+ * Explicitly references the Apache Commons Net library used in the original privileged exports.
+ */
+@Configuration
+class FtpConfiguration {
+
+    @Bean
+    public List<String> exportedPackages() {
+        return List.of(
+            "org.mule.extension.ftp.api",
+            "org.mule.extension.ftp.api.ftp",
+            "org.apache.commons.net.ftp",
+            "org.mule.extension.file.common.api"
+        );
+    }
+
+    @Bean
+    public FTPClient ftpClient() {
+        return new FTPClient();
+    }
+}
+
+/**
+ * Service layer representing FTP Operations (Read, Write, List).
+ * Replaces <ftp:read>, <ftp:write>, and connection management logic.
+ */
+@Service
+class FtpOperationsService {
+
+    private final FTPClient ftpClient;
+
+    public FtpOperationsService(FTPClient ftpClient) {
+        this.ftpClient = ftpClient;
+    }
+
+    /**
+     * Replaces FTP Connection Logic (Internal Connection Provider)
+     */
+    public void connect(String host, int port, String user, String pass) throws IOException {
+        ftpClient.connect(host, port);
+        int reply = ftpClient.getReplyCode();
+        if (!FTPReply.isPositiveCompletion(reply)) {
+            ftpClient.disconnect();
+            throw new IOException("FTP server refused connection.");
+        }
+        ftpClient.login(user, pass);
+        ftpClient.enterLocalPassiveMode();
+    }
+
+    /**
+     * Replaces <ftp:list>
+     */
+    public String[] listFiles(String remotePath) throws IOException {
+        return ftpClient.listNames(remotePath);
+    }
+
+    /**
+     * Replaces <ftp:write>
+     */
+    public void uploadFile(String remotePath, java.io.InputStream inputStream) throws IOException {
+        boolean success = ftpClient.storeFile(remotePath, inputStream);
+        if (success) {
+            System.out.println("File uploaded successfully to: " + remotePath);
+        }
+    }
+
+    public void disconnect() throws IOException {
+        if (ftpClient.isConnected()) {
+            ftpClient.logout();
+            ftpClient.disconnect();
+        }
+    }
+}

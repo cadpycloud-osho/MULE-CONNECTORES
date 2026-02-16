@@ -1,0 +1,107 @@
+package com.example.camel.ftp;
+
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.main.Main;
+
+public class CamelFtpConnectorApp {
+
+    public static void main(String[] args) throws Exception {
+
+        Main main = new Main();
+
+        main.configure().addRoutesBuilder(new RouteBuilder() {
+
+            @Override
+            public void configure() {
+
+                // ================= GLOBAL ERROR HANDLER =================
+                onException(Exception.class)
+                        .handled(true)
+                        .log("FTP ERROR: ${exception.message}")
+                        .to("file:error-folder");
+
+                // ========================================================
+                // 1️⃣ FTP LISTENER (Equivalent to Mule FTP Source)
+                // ========================================================
+                from("ftp://ftp.server.com/input"
+                        + "?username=user"
+                        + "&password=pass"
+                        + "&binary=true"
+                        + "&passiveMode=true"
+                        + "&delete=false"
+                        + "&move=processed/${file:name}"
+                        + "&initialDelay=2000"
+                        + "&delay=5000")
+                        .routeId("ftp-consumer-route")
+                        .log("Received file: ${file:name}")
+                        .to("file:local-downloads");
+
+                // ========================================================
+                // 2️⃣ FTP UPLOAD (Equivalent to Mule Write Operation)
+                // ========================================================
+                from("direct:upload")
+                        .routeId("ftp-upload-route")
+                        .setBody(constant("Hello from Apache Camel FTP"))
+                        .to("ftp://ftp.server.com/output"
+                                + "?username=user"
+                                + "&password=pass"
+                                + "&binary=true"
+                                + "&passiveMode=true"
+                                + "&fileName=hello.txt")
+                        .log("File uploaded successfully");
+
+                // ========================================================
+                // 3️⃣ FTP DELETE FILE
+                // ========================================================
+                from("direct:delete")
+                        .routeId("ftp-delete-route")
+                        .to("ftp://ftp.server.com/output"
+                                + "?username=user"
+                                + "&password=pass"
+                                + "&delete=true"
+                                + "&fileName=oldfile.txt")
+                        .log("File deleted successfully");
+
+                // ========================================================
+                // 4️⃣ FTPS (Secure FTP) Example
+                // ========================================================
+                from("direct:secureUpload")
+                        .routeId("ftps-route")
+                        .setBody(constant("Secure file content"))
+                        .to("ftps://ftp.server.com/secure"
+                                + "?username=user"
+                                + "&password=pass"
+                                + "&securityProtocol=TLS"
+                                + "&binary=true"
+                                + "&passiveMode=true")
+                        .log("Secure upload completed");
+
+            }
+        });
+
+        main.start();
+
+        // Trigger upload for demo
+        main.getCamelContext()
+                .createProducerTemplate()
+                .sendBody("direct:upload", null);
+
+        Thread.sleep(20000);
+        main.stop();
+    }
+}
+
+Required Maven Dependencies:
+
+<dependency>
+    <groupId>org.apache.camel</groupId>
+    <artifactId>camel-main</artifactId>
+    <version>4.4.0</version>
+</dependency>
+
+<dependency>
+    <groupId>org.apache.camel</groupId>
+    <artifactId>camel-ftp</artifactId>
+    <version>4.4.0</version>
+</dependency>
+

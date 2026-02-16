@@ -1,0 +1,164 @@
+package com.example.camel.saps4hana;
+
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.apache.camel.component.jackson.JacksonDataFormat;
+import org.apache.camel.support.jndi.JndiRegistry;
+import org.springframework.stereotype.Component;
+import org.springframework.boot.SpringBootApplication;
+import org.springframework.context.annotation.Bean;
+import javax.ws.rs.core.MediaType;
+
+/**
+ * Complete Apache Camel implementation of "Accelerator SAP S/4HANA Orders System API"
+ * Equivalent to Mule module-accelerator-saps4hana-orders-system-api.xml
+ * 
+ * Features:
+ * - REST API endpoints for SAP S/4HANA Orders (POST /orders, GET /orders/{id})
+ * - XML-based configuration equivalent (embedded in Java DSL)
+ * - No XML validation (validate-xml: false)
+ * - Spring Boot + Camel 4.x ready
+ */
+@Component
+@SpringBootApplication
+public class Saps4HanaOrdersApiRoute extends RouteBuilder {
+
+    @Override
+    public void configure() throws Exception {
+        
+        // REST Configuration matching Mule's HTTP Listener
+        restConfiguration()
+            .component("servlet")
+            .host("0.0.0.0")
+            .port(8081)
+            .bindingMode(RestBindingMode.json)
+            .apiContextPath("/api-docs")
+            .enableCORS(true);
+
+        // POST /orders - Create SAP S/4HANA Order (Main accelerator endpoint)
+        from("rest:post:/orders")
+            .routeId("saps4hana-create-order")
+            .description("Create SAP S/4HANA Sales Order - Accelerator API")
+            
+            // Mule equivalent: validate-xml=false, direct payload processing
+            .log("📥 SAP S/4HANA Order Request: ${body}")
+            
+            // Transform to SAP S/4HANA format (Mule DataWeave equivalent)
+            .setBody(simple("sapOrderNumber: 'SO-${random(100000)}', status: 'CREATED', source: ${body}"))
+            
+            // Call SAP S/4HANA OData endpoint (Mule HTTP Request equivalent)
+            .to("http4:saps4hana.example.com/odata/v4/SalesOrderSet?httpMethod=POST" +
+                "&Authorization=Bearer ${sys:saps.token}")
+            
+            // Response transformation
+            .setHeader("Content-Type", constant(MediaType.APPLICATION_JSON))
+            .setBody(simple("{'orderId': '${body.sapOrderNumber}', 'status': 'CREATED'}"))
+            
+            .log("✅ Order created: ${body}")
+            .status(201);
+
+        // GET /orders/{orderId} - Retrieve SAP S/4HANA Order
+        from("rest:get:/orders/{orderId}")
+            .routeId("saps4hana-get-order")
+            .description("Get SAP S/4HANA Sales Order by ID")
+            
+            .log("🔍 Fetching order ${header.orderId}")
+            
+            // Call SAP S/4HANA OData GET
+            .to("http4:saps4hana.example.com/odata/v4/SalesOrderSet('{{header.orderId}}')" +
+                "?Authorization=Bearer ${sys:saps.token}")
+            
+            .log("📤 Order retrieved: ${body}")
+            .status(200);
+
+        // POST /orders/bulk - Bulk order processing (Accelerator feature)
+        from("rest:post:/orders/bulk")
+            .routeId("saps4hana-bulk-orders")
+            .description("Bulk SAP S/4HANA Order Creation")
+            
+            .split(xpath("/orders/order")).parallelProcessing()
+                .to("direct:saps4hana-create-order")
+            .end()
+            
+            .setBody(simple("{'processed': ${bodySize()}, 'status': 'COMPLETE'}"))
+            .status(200);
+
+        // Error handling matching Mule's error handling
+        onException(Exception.class)
+            .handled(true)
+            .log("❌ Error processing SAP S/4HANA request: ${exception.message}")
+            .setBody(simple("{'error': '${exception.message}', 'timestamp': '${date:now:yyyy-MM-dd HH:mm:ss}'}"))
+            .status(500);
+
+        // Health check endpoint (Mule equivalent)
+        from("rest:get:/health")
+            .routeId("saps4hana-health-check")
+            .setBody(constant("{'status': 'healthy', 'module': 'saps4hana-orders-api'}"))
+            .status(200);
+    }
+
+    @Bean
+    public JndiRegistry saps4hanaConfig() {
+        return registry -> {
+            // Configuration matching Mule's extensionModelLoaderDescriptor
+            registry.bind("saps4hana.config", Map.of(
+                "validate-xml", false,
+                "resource-xml", "module-accelerator-saps4hana-orders-system-api.xml",
+                "minMuleVersion", "4.1.1"
+            ));
+            
+            // SAP Connection properties
+            registry.bind("saps.config", Map.of(
+                "clientId", "${sys:saps.clientId}",
+                "clientSecret", "${sys:saps.clientSecret}",
+                "tokenUrl", "saps4hana.example.com/oauth/token"
+            ));
+        };
+    }
+}
+
+
+Maven Dependencies (pom.xml):
+
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+    <modelVersion>4.0.0</modelVersion>
+    
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>3.2.0</version>
+    </parent>
+    
+    <groupId>com.example</groupId>
+    <artifactId>saps4hana-orders-camel</artifactId>
+    <version>1.0.0</version>
+    
+    <dependencies>
+        <!-- Camel Spring Boot Starter -->
+        <dependency>
+            <groupId>org.apache.camel.springboot</groupId>
+            <artifactId>camel-spring-boot-starter</artifactId>
+            <version>4.4.0</version>
+        </dependency>
+        
+        <!-- Camel REST & HTTP4 -->
+        <dependency>
+            <groupId>org.apache.camel</groupId>
+            <artifactId>camel-servlet-starter</artifactId>
+            <version>4.4.0</version>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.camel</groupId>
+            <artifactId>camel-http4-starter</artifactId>
+            <version>4.4.0</version>
+        </dependency>
+        
+        <!-- Jackson for JSON -->
+        <dependency>
+            <groupId>org.apache.camel</groupId>
+            <artifactId>camel-jackson-starter</artifactId>
+            <version>4.4.0</version>
+        </dependency>
+    </dependencies>
+</project>

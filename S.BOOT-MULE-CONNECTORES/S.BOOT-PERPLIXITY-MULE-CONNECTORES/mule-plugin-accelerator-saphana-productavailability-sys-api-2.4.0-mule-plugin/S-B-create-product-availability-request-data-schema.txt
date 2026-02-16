@@ -1,0 +1,168 @@
+package com.example.entity;
+
+import com.fasterxml.jackson.annotation.JsonFormat;
+import jakarta.persistence.*;
+import jakarta.validation.constraints.NotNull;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
+import java.time.LocalDateTime;
+import java.io.Serializable;
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+@Entity
+@Table(name = "product_availability")
+public class ProductAvailability implements Serializable {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "id", nullable = false, updatable = false)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    private String id;
+
+    @NotNull(message = "Product ID is required")
+    @Column(name = "product_id", nullable = false)
+    private String productId;
+
+    @Column(name = "product_name", length = 255)
+    private String productName;
+
+    @Column(name = "external_id", length = 255)
+    private String externalId;
+
+    @Column(name = "variant_id", length = 255)
+    private String variantId;
+
+    @Column(name = "location_id", length = 100)
+    private String locationId;
+
+    @Column(name = "location_name", length = 255)
+    private String locationName;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "location_type", length = 20)
+    private LocationType locationType;
+
+    @Column(name = "quantity_in_stock")
+    private Integer quantityInStock;
+
+    @Embedded
+    private AuditInfo auditInfo;
+}
+
+enum LocationType {
+    STORE, WAREHOUSE, PARTNER
+}
+package com.example.entity;
+
+import com.fasterxml.jackson.annotation.JsonFormat;
+import jakarta.persistence.*;
+import jakarta.validation.constraints.NotNull;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
+import java.time.LocalDateTime;
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+@Embeddable
+public class AuditInfo {
+
+    @NotNull(message = "isDeleted is required")
+    @Column(name = "is_deleted", nullable = false)
+    @JdbcTypeCode(SqlTypes.BOOLEAN)
+    private Boolean isDeleted;
+
+    @NotNull(message = "createdBy is required")
+    @Column(name = "created_by", nullable = false, length = 100)
+    private String createdBy;
+
+    @NotNull(message = "updatedBy is required")
+    @Column(name = "updated_by", nullable = false, length = 100)
+    private String updatedBy;
+
+    @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'")
+    @Column(name = "updated_date")
+    @JdbcTypeCode(SqlTypes.TIMESTAMP)
+    private LocalDateTime updatedDate;
+
+    @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'")
+    @Column(name = "created_date", nullable = false)
+    @JdbcTypeCode(SqlTypes.TIMESTAMP)
+    private LocalDateTime createdDate;
+}
+
+// DTO for API responses (optional but recommended)
+package com.example.dto;
+
+import com.fasterxml.jackson.annotation.JsonFormat;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.time.LocalDateTime;
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class ProductAvailabilityDto {
+    private String id;
+    private String productId;
+    private String productName;
+    private String externalId;
+    private String variantId;
+    private String locationId;
+    private String locationName;
+    private String locationType;
+    private Integer quantityInStock;
+    private AuditInfoDto auditInfo;
+}
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+class AuditInfoDto {
+    private Boolean isDeleted;
+    private String createdBy;
+    private String updatedBy;
+    @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'")
+    private LocalDateTime updatedDate;
+    @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'")
+    private LocalDateTime createdDate;
+}
+
+
+Maven Dependencies needed:
+
+<dependencies>
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-data-jpa</artifactId>
+    </dependency>
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-validation</artifactId>
+    </dependency>
+    <dependency>
+        <groupId>org.projectlombok</groupId>
+        <artifactId>lombok</artifactId>
+        <optional>true</optional>
+    </dependency>
+</dependencies>
+

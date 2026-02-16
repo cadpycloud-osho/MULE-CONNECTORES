@@ -1,0 +1,139 @@
+package com.example.camel;
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import lombok.Data;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.annotation.Bean;
+
+import java.util.List;
+
+@SpringBootApplication
+public class BasicResponseCamelApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(BasicResponseCamelApplication.class, args);
+    }
+
+    // =========================================
+    // =============== ROUTES ==================
+    // =========================================
+
+    @Bean
+    public RouteBuilder basicResponseRoutes() {
+        return new RouteBuilder() {
+            @Override
+            public void configure() {
+
+                restConfiguration()
+                        .component("servlet")
+                        .bindingMode(RestBindingMode.json);
+
+                rest("/basic-response")
+                        .post()
+                        .type(BasicResponse.class)
+                        .outType(BasicResponse.class)
+                        .to("direct:processBasicResponse");
+
+                from("direct:processBasicResponse")
+                        .routeId("process-basic-response")
+                        .log("Received BasicResponse: ${body}")
+                        .process(exchange -> {
+                            BasicResponse response = exchange.getIn().getBody(BasicResponse.class);
+
+                            // Example processing logic
+                            if (response.getResponseStatus() == ResponseStatus.ERROR) {
+                                exchange.getMessage().setBody(response);
+                                return;
+                            }
+
+                            response.setResponseStatus(ResponseStatus.SUCCESS);
+                            exchange.getMessage().setBody(response);
+                        })
+                        .end();
+            }
+        };
+    }
+
+    // ==================================================
+    // ================= MODEL CLASSES ==================
+    // ==================================================
+
+    // -------------------- BASIC RESPONSE --------------------
+
+    @Data
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class BasicResponse {
+
+        private ResponseStatus responseStatus;
+        private List<ResultMessage> resultMessages;
+    }
+
+    // -------------------- RESPONSE STATUS ENUM --------------------
+
+    public enum ResponseStatus {
+        SUCCESS,
+        WARNING,
+        ERROR
+    }
+
+    // -------------------- RESULT MESSAGE --------------------
+
+    @Data
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class ResultMessage {
+
+        private Severity severity;
+        private String code;
+        private String message;
+        private List<ResultParameter> parameters;
+    }
+
+    // -------------------- SEVERITY ENUM --------------------
+
+    public enum Severity {
+        INFO,
+        WARNING,
+        ERROR
+    }
+
+    // -------------------- RESULT PARAMETER --------------------
+
+    @Data
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class ResultParameter {
+
+        private String paramName;
+        private String paramValue;
+    }
+}
+
+
+Required Maven Dependencies:
+
+<dependencies>
+
+    <dependency>
+        <groupId>org.apache.camel.springboot</groupId>
+        <artifactId>camel-spring-boot-starter</artifactId>
+    </dependency>
+
+    <dependency>
+        <groupId>org.apache.camel.springboot</groupId>
+        <artifactId>camel-servlet-starter</artifactId>
+    </dependency>
+
+    <dependency>
+        <groupId>org.projectlombok</groupId>
+        <artifactId>lombok</artifactId>
+        <optional>true</optional>
+    </dependency>
+
+</dependencies>
+

@@ -1,0 +1,172 @@
+package com.example.ftp;
+
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.stereotype.Service;
+
+import org.apache.commons.net.ftp.FTP;
+import org.apache.commons.net.ftp.FTPClient;
+
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Pure Spring Boot FTP Connector
+ * Converted from Mule FTP Connector (v1.8.8)
+ */
+@Configuration
+@EnableConfigurationProperties(FtpConnector.FtpProperties.class)
+public class FtpConnector {
+
+    /**
+     * Configuration Properties (Equivalent to Mule JSON Descriptor)
+     */
+    @ConfigurationProperties(prefix = "cadpy.connector.ftp")
+    public static class FtpProperties {
+
+        private String name = "FTP";
+        private String version = "1.8.8";
+        private String minVersion = "4.1.2";
+
+        private String host;
+        private int port = 21;
+        private String username;
+        private String password;
+        private boolean passiveMode = true;
+
+        public String getName() { return name; }
+        public void setName(String name) { this.name = name; }
+
+        public String getVersion() { return version; }
+        public void setVersion(String version) { this.version = version; }
+
+        public String getMinVersion() { return minVersion; }
+        public void setMinVersion(String minVersion) { this.minVersion = minVersion; }
+
+        public String getHost() { return host; }
+        public void setHost(String host) { this.host = host; }
+
+        public int getPort() { return port; }
+        public void setPort(int port) { this.port = port; }
+
+        public String getUsername() { return username; }
+        public void setUsername(String username) { this.username = username; }
+
+        public String getPassword() { return password; }
+        public void setPassword(String password) { this.password = password; }
+
+        public boolean isPassiveMode() { return passiveMode; }
+        public void setPassiveMode(boolean passiveMode) { this.passiveMode = passiveMode; }
+    }
+
+    /**
+     * FTP Service (Connector Operations)
+     */
+    @Service
+    public static class FtpService {
+
+        private final FtpProperties properties;
+
+        public FtpService(FtpProperties properties) {
+            this.properties = properties;
+        }
+
+        private FTPClient connect() throws IOException {
+            FTPClient ftpClient = new FTPClient();
+            ftpClient.connect(properties.getHost(), properties.getPort());
+            ftpClient.login(properties.getUsername(), properties.getPassword());
+            ftpClient.setFileType(FTP.BINARY_FILE_TYPE);
+
+            if (properties.isPassiveMode()) {
+                ftpClient.enterLocalPassiveMode();
+            }
+
+            return ftpClient;
+        }
+
+        /**
+         * Upload file to FTP server
+         */
+        public boolean upload(String localFilePath, String remoteFilePath) throws IOException {
+            FTPClient ftpClient = connect();
+            try (InputStream inputStream = new FileInputStream(localFilePath)) {
+                return ftpClient.storeFile(remoteFilePath, inputStream);
+            } finally {
+                ftpClient.logout();
+                ftpClient.disconnect();
+            }
+        }
+
+        /**
+         * Download file from FTP server
+         */
+        public boolean download(String remoteFilePath, String localFilePath) throws IOException {
+            FTPClient ftpClient = connect();
+            try (FileOutputStream outputStream = new FileOutputStream(localFilePath)) {
+                return ftpClient.retrieveFile(remoteFilePath, outputStream);
+            } finally {
+                ftpClient.logout();
+                ftpClient.disconnect();
+            }
+        }
+
+        /**
+         * List files in remote directory
+         */
+        public List<String> listFiles(String remoteDir) throws IOException {
+            FTPClient ftpClient = connect();
+            try {
+                var files = ftpClient.listFiles(remoteDir);
+                List<String> fileNames = new ArrayList<>();
+                for (var file : files) {
+                    if (file.isFile()) {
+                        fileNames.add(file.getName());
+                    }
+                }
+                return fileNames;
+            } finally {
+                ftpClient.logout();
+                ftpClient.disconnect();
+            }
+        }
+
+        /**
+         * Delete remote file
+         */
+        public boolean delete(String remoteFilePath) throws IOException {
+            FTPClient ftpClient = connect();
+            try {
+                return ftpClient.deleteFile(remoteFilePath);
+            } finally {
+                ftpClient.logout();
+                ftpClient.disconnect();
+            }
+        }
+    }
+}
+
+
+
+
+Required Maven Dependency:
+
+<dependencies>
+
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter</artifactId>
+    </dependency>
+
+    <dependency>
+        <groupId>commons-net</groupId>
+        <artifactId>commons-net</artifactId>
+        <version>3.9.0</version>
+    </dependency>
+
+</dependencies>
+

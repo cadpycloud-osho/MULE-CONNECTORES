@@ -1,0 +1,107 @@
+package com.example.demo.model;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.io.Serializable;
+import java.util.List;
+
+/**
+ * Represents a basic response structure that can be returned by APIs
+ * to indicate status and result messages for success or extended error scenarios.
+ */
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+@JsonInclude(JsonInclude.Include.NON_NULL)
+public class BasicResponse implements Serializable {
+
+    private static final long serialVersionUID = 1L;
+
+    /**
+     * Required field
+     */
+    @NotNull(message = "responseStatus is required")
+    private ResponseStatus responseStatus;
+
+    private List<ResultMessage> resultMessages;
+
+
+    /**
+     * Represents the overall status of the operation.
+     */
+    public enum ResponseStatus {
+        SUCCESS,
+        WARNING,
+        ERROR
+    }
+
+
+    /**
+     * Represents a single message to be included in the response.
+     */
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public static class ResultMessage implements Serializable {
+
+        private static final long serialVersionUID = 1L;
+
+        /**
+         * Required field
+         */
+        @NotNull(message = "severity is required")
+        private Severity severity;
+
+        /**
+         * Required field
+         */
+        @NotBlank(message = "code is required")
+        private String code;
+
+        private String message;
+
+        private List<ResultParameter> parameters;
+
+
+        /**
+         * Indicates the severity of this particular message item.
+         */
+        public enum Severity {
+            INFO,
+            WARNING,
+            ERROR
+        }
+    }
+
+
+    /**
+     * Represents an arbitrary name/value pair
+     * for returning extended response data.
+     */
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public static class ResultParameter implements Serializable {
+
+        private static final long serialVersionUID = 1L;
+
+        /**
+         * Required field
+         */
+        @NotBlank(message = "paramName is required")
+        private String paramName;
+
+        /**
+         * Required field
+         */
+        @NotBlank(message = "paramValue is required")
+        private String paramValue;
+    }
+}

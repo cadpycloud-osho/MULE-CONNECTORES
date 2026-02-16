@@ -1,0 +1,159 @@
+package com.accelerator.api;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+import java.util.Map;
+
+@SpringBootApplication
+public class WorkdayConnectorApplication {
+    public static void main(String[] args) {
+        SpringApplication.run(WorkdayConnectorApplication.class, args);
+    }
+}
+
+// Main Mule Extension Descriptor
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+@JsonInclude(JsonInclude.Include.NON_NULL)
+class MuleExtensionDescriptor {
+    
+    private ExtensionModelLoaderDescriptor extensionModelLoaderDescriptor;
+    private License license;
+    private String name;
+    private String requiredProduct;
+    private ClassLoaderModelLoaderDescriptor classLoaderModelLoaderDescriptor;
+    private BundleDescriptorLoader bundleDescriptorLoader;
+    private String minMuleVersion;
+}
+
+// Extension Model Loader Descriptor
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+@JsonInclude(JsonInclude.Include.NON_NULL)
+class ExtensionModelLoaderDescriptor {
+    
+    private String id;
+    private Map<String, String> attributes;
+}
+
+// License
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+@JsonInclude(JsonInclude.Include.NON_NULL)
+class License {
+    
+    private Boolean allowsEvaluation;
+}
+
+// Class Loader Model Loader Descriptor
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+@JsonInclude(JsonInclude.Include.NON_NULL)
+class ClassLoaderModelLoaderDescriptor {
+    
+    private String id;
+    private ClassLoaderAttributes attributes;
+}
+
+// Bundle Descriptor Loader
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+@JsonInclude(JsonInclude.Include.NON_NULL)
+class BundleDescriptorLoader {
+    
+    private String id;
+    private Map<String, Object> attributes;
+}
+
+// Class Loader Attributes
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+@JsonInclude(JsonInclude.Include.NON_NULL)
+class ClassLoaderAttributes {
+    
+    private List<String> privilegedExportedPackages;
+    private List<String> privilegedArtifactIds;
+    private List<String> exportedPackages;
+    private List<String> exportedResources;
+}
+
+@RestController
+class WorkdayConnectorController {
+
+    @GetMapping(path = "/mule-extension/workday", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<MuleExtensionDescriptor> getWorkdayConnector() {
+        MuleExtensionDescriptor descriptor = MuleExtensionDescriptor.builder()
+            .extensionModelLoaderDescriptor(
+                ExtensionModelLoaderDescriptor.builder()
+                    .id("java")
+                    .attributes(Map.of(
+                        "type", "com.mulesoft.connector.workday.extension.internal.extension.WorkdayConnector",
+                        "version", "16.0.0"
+                    ))
+                    .build()
+            )
+            .license(
+                License.builder()
+                    .allowsEvaluation(true)
+                    .build()
+            )
+            .name("Workday")
+            .requiredProduct("MULE_EE")
+            .classLoaderModelLoaderDescriptor(
+                ClassLoaderModelLoaderDescriptor.builder()
+                    .id("mule")
+                    .attributes(
+                        ClassLoaderAttributes.builder()
+                            .privilegedExportedPackages(List.of())
+                            .privilegedArtifactIds(List.of())
+                            .exportedPackages(List.of(
+                                "com.mulesoft.connector.workday.extension.api.proxy",
+                                "com.mulesoft.connector.workday.extension.api"
+                            ))
+                            .exportedResources(List.of())
+                            .build()
+                    )
+                    .build()
+            )
+            .bundleDescriptorLoader(
+                BundleDescriptorLoader.builder()
+                    .id("mule")
+                    .attributes(Map.of())
+                    .build()
+            )
+            .minMuleVersion("4.3.0")
+            .build();
+        
+        return ResponseEntity.ok(descriptor);
+    }
+
+    @PostMapping(path = "/mule-extension/workday", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<MuleExtensionDescriptor> validateWorkdayConnector(@RequestBody MuleExtensionDescriptor request) {
+        return ResponseEntity.ok(request);
+    }
+}

@@ -1,0 +1,162 @@
+package com.example.camel.teams;
+
+import org.apache.camel.Exchange;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.component.jackson.JacksonDataFormat;
+import org.apache.camel.impl.DefaultCamelContext;
+import org.apache.camel.model.dataformat.JsonLibrary;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import java.util.List;
+import java.util.Map;
+
+@JsonIgnoreProperties(ignoreUnknown = true)
+public class MicrosoftTeamsConnector extends RouteBuilder {
+    
+    // Core Teams Message Model (from previous context)
+    public static class TeamsMessage {
+        private String id, subject, summary;
+        private From from;
+        private Body body;
+        private List<Attachment> attachments;
+        private String importance;
+        
+        // getters/setters
+        public String getId() { return id; }
+        public void setId(String id) { this.id = id; }
+        public String getSubject() { return subject; }
+        public void setSubject(String subject) { this.subject = subject; }
+        public From getFrom() { return from; }
+        public void setFrom(From from) { this.from = from; }
+        public Body getBody() { return body; }
+        public void setBody(Body body) { this.body = body; }
+        public List<Attachment> getAttachments() { return attachments; }
+        public void setAttachments(List<Attachment> attachments) { this.attachments = attachments; }
+        public String getImportance() { return importance; }
+        public void setImportance(String importance) { this.importance = importance; }
+    }
+    
+    public static class From {
+        private Entity user;
+        public Entity getUser() { return user; }
+        public void setUser(Entity user) { this.user = user; }
+    }
+    
+    public static class Entity {
+        private String id, displayName;
+        public String getId() { return id; }
+        public void setId(String id) { this.id = id; }
+        public String getDisplayName() { return displayName; }
+        public void setDisplayName(String displayName) { this.displayName = displayName; }
+    }
+    
+    public static class Body {
+        private String content, contentType;
+        public String getContent() { return content; }
+        public void setContent(String content) { this.content = content; }
+        public String getContentType() { return contentType; }
+        public void setContentType(String contentType) { this.contentType = contentType; }
+    }
+    
+    public static class Attachment {
+        private String id, name, contentType, contentUrl;
+        public String getId() { return id; }
+        public void setId(String id) { this.id = id; }
+        public String getName() { return name; }
+        public void setName(String name) { this.name = name; }
+        public String getContentType() { return contentType; }
+        public void setContentType(String contentType) { this.contentType = contentType; }
+        public String getContentUrl() { return contentUrl; }
+        public void setContentUrl(String contentUrl) { this.contentUrl = contentUrl; }
+    }
+    
+    @Override
+    public void configure() throws Exception {
+        // Main Teams Connector Routes (equivalent to MicrosoftTeamsConnector 1.1.4)
+        
+        // Route 1: Receive Teams Messages
+        from("direct:teamsReceiveMessage")
+            .routeId("teams-receive-message")
+            .unmarshal().json(JsonLibrary.Jackson, TeamsMessage.class)
+            .log("Teams msg ${body.id} from ${body.from.user.displayName}")
+            .choice()
+                .when(header(Exchange.HTTP_METHOD).isEqualTo("POST"))
+                    .to("direct:processTeamsMessage")
+                .otherwise()
+                    .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(405));
+        
+        // Route 2: Process Teams Messages (core connector logic)
+        from("direct:processTeamsMessage")
+            .routeId("teams-process-message")
+            .filter(body().isNotNull())
+                .choice()
+                    .when(body().get("importance").isEqualTo("high"))
+                        .log("🔴 High priority: ${body.subject}")
+                        .setHeader("X-Teams-Priority", constant("high"))
+                    .when(body().attachments().isNotEmpty())
+                        .split(body().attachments())
+                            .log("📎 Attachment: ${body.name} (${body.contentType})")
+                            .to("direct:handleAttachment")
+                        .end()
+                    .otherwise()
+                        .log("📨 Regular: ${body.summary}")
+                .end()
+            .end()
+            .marshal().json(JsonLibrary.Jackson)
+            .to("direct:teamsResponse");
+        
+        // Route 3: Handle Teams Attachments
+        from("direct:handleAttachment")
+            .routeId("teams-handle-attachment")
+            .choice()
+                .when(body().contentUrl().startsWith("http"))
+                    .log("🌐 External attachment: ${body.contentUrl}")
+                    .to("http://{{teams.attachment.url}}?bridgeEndpoint=true")
+                .otherwise()
+                    .log("📄 Inline attachment: ${body.contentType}")
+            .end();
+        
+        // Route 4: Send Teams Message (equivalent to connector send operation)
+        from("direct:teamsSendMessage")
+            .routeId("teams-send-message")
+            .setHeader(Exchange.HTTP_METHOD, constant("POST"))
+            .setHeader("Content-Type", constant("application/json"))
+            .setHeader("Ocp-Apim-Subscription-Key", simple("{{teams.subscription.key}}"))
+            .to("https://graph.microsoft.com/v1.0/teams/{{teamId}}/channels/{{channelId}}/messages?bridgeEndpoint=true")
+            .log("✅ Sent to Teams: ${body.subject}");
+        
+        // Route 5: Teams Channel Operations
+        from("direct:teamsListChannels")
+            .routeId("teams-list-channels")
+            .setHeader(Exchange.HTTP_METHOD, constant("GET"))
+            .to("https://graph.microsoft.com/v1.0/teams/{{teamId}}/channels")
+            .unmarshal().json(JsonLibrary.Jackson);
+        
+        // Teams REST Proxy (Mule EE equivalent)
+        rest("/teams")
+            .post("/messages").route().routeId("rest-teams-messages")
+                .to("direct:teamsReceiveMessage")
+            .get("/channels").route().routeId("rest-teams-channels")
+                .to("direct:teamsListChannels");
+    }
+    
+    public static void main(String[] args) throws Exception {
+        DefaultCamelContext context = new DefaultCamelContext();
+        context.addRoutes(new MicrosoftTeamsConnector());
+        
+        // Teams Connector Configuration (mule-artifact.json equivalent)
+        context.getPropertiesComponent().setProperties(Map.of(
+            "teams.subscription.key", "your-microsoft-graph-key",
+            "teamId", "your-team-id",
+            "channelId", "your-channel-id"
+        ));
+        
+        context.start();
+        System.out.println("🚀 Microsoft Teams Connector v1.1.4 (Camel) started!");
+        System.out.println("Endpoints: direct:teamsReceiveMessage, direct:teamsSendMessage");
+        
+        // Keep running
+        Thread.sleep(30000);
+        context.stop();
+    }
+}

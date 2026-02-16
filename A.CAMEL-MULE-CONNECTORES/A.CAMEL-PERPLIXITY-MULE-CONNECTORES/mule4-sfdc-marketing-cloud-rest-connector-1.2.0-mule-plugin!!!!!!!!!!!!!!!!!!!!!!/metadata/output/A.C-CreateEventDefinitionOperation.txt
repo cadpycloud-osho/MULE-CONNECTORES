@@ -1,0 +1,229 @@
+package com.example.channel;
+
+import lombok.Data;
+import org.apache.camel.Exchange;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.apache.camel.main.SimpleMain;
+import org.apache.camel.validator.jsonschema.JsonSchemaValidator;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.util.List;
+import java.util.Map;
+
+public class McEventDefinitionFullCamelApp {
+    private static final Logger log = LoggerFactory.getLogger(McEventDefinitionFullCamelApp.class);
+
+    public static void main(String[] args) throws Exception {
+        SimpleMain main = new SimpleMain();
+        main.configure().addRoutesBuilder(new McEventDefinitionFullRouteBuilder());
+        main.run(args);
+    }
+
+    // ================= ROUTE BUILDER =================
+    public static class McEventDefinitionFullRouteBuilder extends RouteBuilder {
+        @Override
+        public void configure() {
+            restConfiguration()
+                .component("servlet")
+                .host("0.0.0.0")
+                .port(8080)
+                .bindingMode(RestBindingMode.json);
+
+            // Test endpoint
+            rest("/api")
+                .get("/test")
+                .route()
+                .transform(constant("MC Event Definition Full API Running"))
+                .log("Test endpoint called");
+
+            // Event Definition validation endpoint
+            rest("/api/mc-event-def-full/validate")
+                .post()
+                .consumes("application/json")
+                .route()
+                .routeId("mc-event-def-full-validate")
+                .log("Validating Full Event Definition")
+                .to("direct:validateMcEventDefFull")
+                .choice()
+                    .when(header(Exchange.VALIDATION_RESULT).isEqualTo(true))
+                        .setHeader("CamelHttpResponseCode", constant(200))
+                        .setBody(simple("VALID Event Def - ${body.name} (${body.id})"))
+                        .log("Event Definition VALID: ${body.name}")
+                    .otherwise()
+                        .setHeader("CamelHttpResponseCode", constant(400))
+                        .setBody(simple("Event Definition validation failed: ${header.CamelValidationException}"))
+                        .log("Event Definition validation FAILED");
+
+            // Main Event Definition endpoint
+            rest("/api/mc-event-def-full")
+                .post()
+                .type(EventDefinitionFull.class)
+                .outType(EventDefinitionFull.class)
+                .route()
+                .routeId("mc-event-def-full-main")
+                .log("Processing Event Def: ${body.name} (ID: ${body.id})")
+                .log("  Type: ${body.type}, DataExt: ${body.dataExtensionId}")
+                .log("  Schema fields: ${body.schema.fields.size()}")
+                .to("direct:validateMcEventDefFull")
+                .choice()
+                    .when(header(Exchange.VALIDATION_RESULT).isEqualTo(true))
+                        .log("✓ Event Definition processed successfully")
+                        .setHeader("CamelHttpResponseCode", constant(200))
+                        .setBody(exchange -> exchange.getIn().getBody(EventDefinitionFull.class))
+                    .otherwise()
+                        .setHeader("CamelHttpResponseCode", constant(400))
+                        .setBody(simple("Invalid Event Definition: ${header.CamelValidationException}"))
+                        .log("✗ Event Definition validation FAILED");
+
+            from("direct:validateMcEventDefFull")
+                .routeId("validate-mc-event-def-full")
+                .to("direct:loadMcEventDefFullSchema")
+                .setHeader(JsonSchemaValidator.SCHEMA, simple("${body}"))
+                .to("validator:json-schema")
+                .log("Event Definition Full schema validation completed");
+        }
+
+        private String getMcEventDefFullSchema() {
+            return """
+                {
+                  "$schema": "http://json-schema.org/draft-04/schema#",
+                  "$ref": "#/definitions/schema",
+                  "definitions": {
+                    "schema": {
+                      "additionalProperties": true,
+                      "type": "object",
+                      "required": ["arguments","automationId","category","createdBy","createdDate","dataExtensionId","dataExtensionName","eventDefinitionKey","filterDefinitionId","id","interactionCount","isVisibleInPicker","metaData","mode","modifiedBy","modifiedDate","name","publishedInteractionCount","schema","type"],
+                      "properties": {
+                        "arguments": {"$ref": "#/definitions/arguments"},
+                        "automationId": {"type": "string"},
+                        "category": {"type": "string"},
+                        "createdBy": {"type": "number"},
+                        "createdDate": {"type": "string"},
+                        "dataExtensionId": {"type": "string"},
+                        "dataExtensionName": {"type": "string"},
+                        "description": {"type": "string"},
+                        "eventDefinitionKey": {"type": "string"},
+                        "filterDefinitionId": {"type": "string"},
+                        "filterDefinitionTemplate": {"type": "string"},
+                        "iconUrl": {"type": "string"},
+                        "id": {"type": "string"},
+                        "interactionCount": {"type": "number"},
+                        "isVisibleInPicker": {"type": "boolean"},
+                        "metaData": {"type": "object"},
+                        "mode": {"type": "string"},
+                        "modifiedBy": {"type": "number"},
+                        "modifiedDate": {"type": "string"},
+                        "name": {"type": "string"},
+                        "publishedInteractionCount": {"type": "number"},
+                        "schema": {"$ref": "#/definitions/eventSchema"},
+                        "type": {"type": "string"}
+                      }
+                    },
+                    "arguments": {
+                      "additionalProperties": true,
+                      "type": "object",
+                      "required": ["dataExtensionId","eventDefinitionId","eventDefinitionKey","serializedObjectType"],
+                      "properties": {
+                        "criteria": {"type": "string"},
+                        "dataExtensionId": {"type": "string"},
+                        "eventDefinitionId": {"type": "string"},
+                        "eventDefinitionKey": {"type": "string"},
+                        "serializedObjectType": {"type": "string"}
+                      }
+                    },
+                    "eventSchema": {
+                      "additionalProperties": true,
+                      "type": "object",
+                      "required": ["fields","id","isPlatformObject","name","sendableCustomObjectField","sendableSubscriberField"],
+                      "properties": {
+                        "fields": {"type": "array", "items": {"$ref": "#/definitions/eventSchemaField"}},
+                        "id": {"type": "string"},
+                        "isPlatformObject": {"type": "boolean"},
+                        "name": {"type": "string"},
+                        "sendableCustomObjectField": {"type": "string"},
+                        "sendableSubscriberField": {"type": "string"}
+                      }
+                    },
+                    "eventSchemaField": {
+                      "additionalProperties": true,
+                      "type": "object",
+                      "required": ["dataType","defaultValue","isDevicePreference","isNullable","isPrimaryKey","maxLength","name"],
+                      "properties": {
+                        "dataType": {"type": "string"},
+                        "defaultValue": {"type": "string"},
+                        "isDevicePreference": {"type": "boolean"},
+                        "isNullable": {"type": "boolean"},
+                        "isPrimaryKey": {"type": "boolean"},
+                        "maxLength": {"type": "string"},
+                        "name": {"type": "string"}
+                      }
+                    }
+                  }
+                }
+                """;
+        }
+
+        from("direct:loadMcEventDefFullSchema")
+            .setBody(constant(getMcEventDefFullSchema()));
+    }
+
+    // ================= MODEL CLASSES =================
+    @Data
+    public static class EventDefinitionFull {
+        private Arguments arguments;
+        private String automationId;
+        private String category;
+        private Double createdBy;
+        private String createdDate;
+        private String dataExtensionId;
+        private String dataExtensionName;
+        private String description;
+        private String eventDefinitionKey;
+        private String filterDefinitionId;
+        private String filterDefinitionTemplate;
+        private String iconUrl;
+        private String id;
+        private Double interactionCount;
+        private Boolean isVisibleInPicker;
+        private Map<String, Object> metaData;
+        private String mode;
+        private Double modifiedBy;
+        private String modifiedDate;
+        private String name;
+        private Double publishedInteractionCount;
+        private EventSchema schema;
+        private String type;
+    }
+
+    @Data
+    public static class Arguments {
+        private String criteria;
+        private String dataExtensionId;
+        private String eventDefinitionId;
+        private String eventDefinitionKey;
+        private String serializedObjectType;
+    }
+
+    @Data
+    public static class EventSchema {
+        private List<EventSchemaField> fields;
+        private String id;
+        private Boolean isPlatformObject;
+        private String name;
+        private String sendableCustomObjectField;
+        private String sendableSubscriberField;
+    }
+
+    @Data
+    public static class EventSchemaField {
+        private String dataType;
+        private String defaultValue;
+        private Boolean isDevicePreference;
+        private Boolean isNullable;
+        private Boolean isPrimaryKey;
+        private String maxLength;
+        private String name;
+    }
+}

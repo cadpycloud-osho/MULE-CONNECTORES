@@ -1,0 +1,175 @@
+package com.example.order;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.DecimalMin;
+
+import java.math.BigDecimal;
+import java.time.OffsetDateTime;
+import java.util.List;
+
+/**
+ * Get Order By OrderId Response DTO
+ * Generated from get-order-by-order-id-response-data-schema.json
+ */
+public class GetOrderByOrderIdResponse {
+
+    @NotBlank
+    private String orderId;
+
+    @NotBlank
+    private String customerId;
+
+    @NotNull
+    private OffsetDateTime orderDate;
+
+    @NotNull
+    private Status status;
+
+    @DecimalMin(value = "0.0", inclusive = true)
+    private BigDecimal totalAmount;
+
+    @Valid
+    private List<OrderItem> items;
+
+    public GetOrderByOrderIdResponse() {
+    }
+
+    public GetOrderByOrderIdResponse(String orderId,
+                                     String customerId,
+                                     OffsetDateTime orderDate,
+                                     Status status,
+                                     BigDecimal totalAmount,
+                                     List<OrderItem> items) {
+        this.orderId = orderId;
+        this.customerId = customerId;
+        this.orderDate = orderDate;
+        this.status = status;
+        this.totalAmount = totalAmount;
+        this.items = items;
+    }
+
+    public String getOrderId() {
+        return orderId;
+    }
+
+    public void setOrderId(String orderId) {
+        this.orderId = orderId;
+    }
+
+    public String getCustomerId() {
+        return customerId;
+    }
+
+    public void setCustomerId(String customerId) {
+        this.customerId = customerId;
+    }
+
+    public OffsetDateTime getOrderDate() {
+        return orderDate;
+    }
+
+    public void setOrderDate(OffsetDateTime orderDate) {
+        this.orderDate = orderDate;
+    }
+
+    public Status getStatus() {
+        return status;
+    }
+
+    public void setStatus(Status status) {
+        this.status = status;
+    }
+
+    public BigDecimal getTotalAmount() {
+        return totalAmount;
+    }
+
+    public void setTotalAmount(BigDecimal totalAmount) {
+        this.totalAmount = totalAmount;
+    }
+
+    public List<OrderItem> getItems() {
+        return items;
+    }
+
+    public void setItems(List<OrderItem> items) {
+        this.items = items;
+    }
+
+    /**
+     * Order Status ENUM
+     */
+    public enum Status {
+        CREATED,
+        PROCESSING,
+        SHIPPED,
+        DELIVERED,
+        CANCELLED,
+        FAILED
+    }
+
+    /**
+     * Order Item Model
+     */
+    public static class OrderItem {
+
+        @NotBlank
+        private String productId;
+
+        @DecimalMin(value = "0.0", inclusive = true)
+        private BigDecimal quantity;
+
+        @DecimalMin(value = "0.0", inclusive = true)
+        private BigDecimal unitPrice;
+
+        @DecimalMin(value = "0.0", inclusive = true)
+        private BigDecimal lineTotal;
+
+        public OrderItem() {
+        }
+
+        public OrderItem(String productId,
+                         BigDecimal quantity,
+                         BigDecimal unitPrice,
+                         BigDecimal lineTotal) {
+            this.productId = productId;
+            this.quantity = quantity;
+            this.unitPrice = unitPrice;
+            this.lineTotal = lineTotal;
+        }
+
+        public String getProductId() {
+            return productId;
+        }
+
+        public void setProductId(String productId) {
+            this.productId = productId;
+        }
+
+        public BigDecimal getQuantity() {
+            return quantity;
+        }
+
+        public void setQuantity(BigDecimal quantity) {
+            this.quantity = quantity;
+        }
+
+        public BigDecimal getUnitPrice() {
+            return unitPrice;
+        }
+
+        public void setUnitPrice(BigDecimal unitPrice) {
+            this.unitPrice = unitPrice;
+        }
+
+        public BigDecimal getLineTotal() {
+            return lineTotal;
+        }
+
+        public void setLineTotal(BigDecimal lineTotal) {
+            this.lineTotal = lineTotal;
+        }
+    }
+}

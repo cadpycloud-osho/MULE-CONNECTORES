@@ -1,0 +1,308 @@
+package com.example.channel;
+
+import lombok.Data;
+import org.apache.camel.Exchange;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.apache.camel.main.SimpleMain;
+import org.apache.camel.validator.jsonschema.JsonSchemaValidator;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.util.List;
+import java.util.Map;
+
+public class McContentAssetCamelApp {
+    private static final Logger log = LoggerFactory.getLogger(McContentAssetCamelApp.class);
+
+    public static void main(String[] args) throws Exception {
+        SimpleMain main = new SimpleMain();
+        main.configure().addRoutesBuilder(new McContentAssetRouteBuilder());
+        main.run(args);
+    }
+
+    // ================= ROUTE BUILDER =================
+    public static class McContentAssetRouteBuilder extends RouteBuilder {
+        @Override
+        public void configure() {
+            restConfiguration()
+                .component("servlet")
+                .host("0.0.0.0")
+                .port(8080)
+                .bindingMode(RestBindingMode.json);
+
+            // Test endpoint
+            rest("/api")
+                .get("/test")
+                .route()
+                .transform(constant("Marketing Cloud Content Asset API Running"))
+                .log("Test endpoint called");
+
+            // Asset validation endpoint
+            rest("/api/mc-content-asset/validate")
+                .post()
+                .consumes("application/json")
+                .route()
+                .routeId("mc-content-asset-validate")
+                .log("Validating Content Builder Asset")
+                .to("direct:validateMcContentAsset")
+                .choice()
+                    .when(header(Exchange.VALIDATION_RESULT).isEqualTo(true))
+                        .setHeader("CamelHttpResponseCode", constant(200))
+                        .setBody(simple("VALID Asset - ID: ${body.id}, Name: ${body.name}"))
+                        .log("Content Asset VALID: ${body.name}")
+                    .otherwise()
+                        .setHeader("CamelHttpResponseCode", constant(400))
+                        .setBody(simple("Asset validation failed: ${header.CamelValidationException}"))
+                        .log("Content Asset validation FAILED");
+
+            // Main Content Asset endpoint
+            rest("/api/mc-content-asset")
+                .post()
+                .type(McContentAsset.class)
+                .outType(McContentAsset.class)
+                .route()
+                .routeId("mc-content-asset-main")
+                .log("Processing Content Asset: ${body.name} (ID: ${body.id})")
+                .log("  CustomerKey: ${body.customerKey}, AssetType: ${body.assetType.name}")
+                .to("direct:validateMcContentAsset")
+                .choice()
+                    .when(header(Exchange.VALIDATION_RESULT).isEqualTo(true))
+                        .log("✓ Content Asset processed - Category: ${body.category.name}")
+                        .setHeader("CamelHttpResponseCode", constant(200))
+                        .setBody(exchange -> exchange.getIn().getBody(McContentAsset.class))
+                    .otherwise()
+                        .setHeader("CamelHttpResponseCode", constant(400))
+                        .setBody(simple("Invalid Content Asset: ${header.CamelValidationException}"))
+                        .log("✗ Content Asset validation FAILED");
+
+            from("direct:validateMcContentAsset")
+                .routeId("validate-mc-content-asset")
+                .to("direct:loadMcContentAssetSchema")
+                .setHeader(JsonSchemaValidator.SCHEMA, simple("${body}"))
+                .to("validator:json-schema")
+                .log("Content Asset schema validation completed");
+        }
+
+        private String getMcContentAssetSchema() {
+            return """
+                {
+                  "$schema": "http://json-schema.org/draft-04/schema#",
+                  "type": "object",
+                  "properties": {
+                    "id": {"type": "integer"},
+                    "customerKey": {"type": "string"},
+                    "objectID": {"type": "string"},
+                    "contentType": {"type": "string"},
+                    "assetType": {
+                      "type": "object",
+                      "properties": {
+                        "id": {"type": "integer"},
+                        "name": {"type": "string"},
+                        "displayName": {"type": "string"}
+                      }
+                    },
+                    "name": {"type": "string"},
+                    "owner": {
+                      "type": "object",
+                      "properties": {
+                        "id": {"type": "integer"},
+                        "email": {"type": "string"},
+                        "name": {"type": "string"},
+                        "userid": {"type": "string"}
+                      }
+                    },
+                    "createdDate": {"type": "string"},
+                    "createdBy": {
+                      "type": "object",
+                      "properties": {
+                        "id": {"type": "integer"},
+                        "email": {"type": "string"},
+                        "name": {"type": "string"},
+                        "userid": {"type": "string"}
+                      }
+                    },
+                    "modifiedDate": {"type": "string"},
+                    "modifiedBy": {
+                      "type": "object",
+                      "properties": {
+                        "id": {"type": "integer"},
+                        "email": {"type": "string"},
+                        "name": {"type": "string"},
+                        "userid": {"type": "string"}
+                      }
+                    },
+                    "enterpriseId": {"type": "integer"},
+                    "memberId": {"type": "integer"},
+                    "status": {
+                      "type": "object",
+                      "properties": {
+                        "id": {"type": "integer"},
+                        "name": {"type": "string"}
+                      }
+                    },
+                    "thumbnail": {
+                      "type": "object",
+                      "properties": {
+                        "thumbnailUrl": {"type": "string"}
+                      }
+                    },
+                    "category": {
+                      "type": "object",
+                      "properties": {
+                        "id": {"type": "integer"},
+                        "name": {"type": "string"},
+                        "parentId": {"type": "integer"}
+                      }
+                    },
+                    "views": {
+                      "type": "object",
+                      "properties": {
+                        "html": {
+                          "type": "object",
+                          "properties": {
+                            "thumbnail": {"type": "object"},
+                            "modelVersion": {"type": "integer"}
+                          }
+                        },
+                        "text": {
+                          "type": "object",
+                          "properties": {
+                            "thumbnail": {"type": "object"},
+                            "content": {"type": "string"},
+                            "modelVersion": {"type": "integer"}
+                          }
+                        },
+                        "subjectline": {
+                          "type": "object",
+                          "properties": {
+                            "thumbnail": {"type": "object"},
+                            "content": {"type": "string"},
+                            "modelVersion": {"type": "integer"}
+                          }
+                        },
+                        "preheader": {
+                          "type": "object",
+                          "properties": {
+                            "thumbnail": {"type": "object"},
+                            "modelVersion": {"type": "integer"}
+                          }
+                        }
+                      }
+                    },
+                    "availableViews": {
+                      "type": "array",
+                      "items": {"type": "string"}
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "email": {
+                          "type": "object",
+                          "properties": {
+                            "options": {
+                              "type": "object",
+                              "properties": {
+                                "characterEncoding": {"type": "string"}
+                              }
+                            },
+                            "legacy": {
+                              "type": "object",
+                              "properties": {
+                                "legacyId": {"type": "integer"},
+                                "legacyKey": {"type": "string"},
+                                "legacyType": {"type": "string"},
+                                "legacyCategoryId": {"type": "integer"}
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "legacyData": {
+                      "type": "object",
+                      "properties": {
+                        "legacyId": {"type": "integer"},
+                        "legacyKey": {"type": "string"},
+                        "legacyType": {"type": "string"},
+                        "legacyCategoryId": {"type": "integer"}
+                      }
+                    },
+                    "modelVersion": {"type": "integer"}
+                  }
+                }
+                """;
+        }
+
+        from("direct:loadMcContentAssetSchema")
+            .setBody(constant(getMcContentAssetSchema()));
+    }
+
+    // ================= MODEL CLASSES =================
+    @Data
+    public static class McContentAsset {
+        private Integer id;
+        private String customerKey;
+        private String objectID;
+        private String contentType;
+        private AssetType assetType;
+        private String name;
+        private Owner owner;
+        private String createdDate;
+        private Owner createdBy;
+        private String modifiedDate;
+        private Owner modifiedBy;
+        private Integer enterpriseId;
+        private Integer memberId;
+        private Status status;
+        private Thumbnail thumbnail;
+        private Category category;
+        private Views views;
+        private List<String> availableViews;
+        private Data data;
+        private LegacyData legacyData;
+        private Integer modelVersion;
+    }
+
+    @Data public static class AssetType { private Integer id; private String name; private String displayName; }
+    @Data public static class Owner { private Integer id; private String email; private String name; private String userid; }
+    @Data public static class Status { private Integer id; private String name; }
+    @Data public static class Thumbnail { private String thumbnailUrl; }
+    @Data public static class Category { private Integer id; private String name; private Integer parentId; }
+    
+    @Data public static class Views {
+        private HtmlView html;
+        private TextView text;
+        private SubjectLineView subjectline;
+        private PreheaderView preheader;
+    }
+    
+    @Data public static class HtmlView { private Map<String, Object> thumbnail; private Integer modelVersion; }
+    @Data public static class TextView { private Map<String, Object> thumbnail; private String content; private Integer modelVersion; }
+    @Data public static class SubjectLineView { private Map<String, Object> thumbnail; private String content; private Integer modelVersion; }
+    @Data public static class PreheaderView { private Map<String, Object> thumbnail; private Integer modelVersion; }
+    
+    @Data public static class Data {
+        private EmailData email;
+    }
+    
+    @Data public static class EmailData {
+        private EmailOptions options;
+        private LegacyInfo legacy;
+    }
+    
+    @Data public static class EmailOptions { private Map<String, Object> characterEncoding; }
+    @Data public static class LegacyInfo {
+        private Integer legacyId;
+        private String legacyKey;
+        private String legacyType;
+        private Integer legacyCategoryId;
+    }
+    
+    @Data public static class LegacyData {
+        private Integer legacyId;
+        private String legacyKey;
+        private String legacyType;
+        private Integer legacyCategoryId;
+    }
+}

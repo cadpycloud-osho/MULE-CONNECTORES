@@ -1,0 +1,62 @@
+import org.apache.camel.CamelContext;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.impl.DefaultCamelContext;
+import org.apache.camel.component.mongodb.MongoDbConstants;
+import com.mongodb.client.MongoClients;
+import com.mongodb.client.MongoClient;
+
+/**
+ * Single-file Apache Camel implementation migrating from MuleSoft MongoDB Connector.
+ * This code initializes the MongoDB client and sets up basic CRUD operations.
+ */
+public class MongoDBStoreRoute {
+
+    public static void main(String[] args) throws Exception {
+        // 1. Initialize the MongoDB Client (Equivalent to Mule's Connector Config)
+        // Standard connection string: mongodb://[username:password@]host1[:port1]
+        String mongoUri = "mongodb://localhost:27017";
+        MongoClient mongoClient = MongoClients.create(mongoUri);
+
+        CamelContext context = new DefaultCamelContext();
+
+        // Register the client bean so Camel components can find it
+        context.getRegistry().bind("myDbClient", mongoClient);
+
+        context.addRoutes(new RouteBuilder() {
+            @Override
+            public void configure() throws Exception {
+                
+                // Route A: Insert a Document
+                // Equivalent to Mule's <mongo:insert-document>
+                from("direct:insertData")
+                    .log("Inserting record into MongoDB...")
+                    .to("mongodb:myDbClient?database=myDatabase&collection=myCollection&operation=insert")
+                    .log("Document inserted with ID: ${header.CamelMongoDbInsertId}");
+
+                // Route B: Find Documents with a Filter
+                // Equivalent to Mule's <mongo:find-documents>
+                from("direct:findData")
+                    .setHeader(MongoDbConstants.CRITERIA, constant("{ \"status\": \"active\" }"))
+                    .to("mongodb:myDbClient?database=myDatabase&collection=myCollection&operation=findAll")
+                    .split(body())
+                        .log("Retrieved Document: ${body}");
+
+                // Route C: Delete a Document
+                from("direct:deleteData")
+                    .setHeader(MongoDbConstants.CRITERIA, constant("{ \"_id\": \"12345\" }"))
+                    .to("mongodb:myDbClient?database=myDatabase&collection=myCollection&operation=remove")
+                    .log("Deletion complete.");
+            }
+        });
+
+        context.start();
+
+        // Example: Sending a JSON string to be inserted
+        String jsonPayload = "{ \"name\": \"Camel User\", \"status\": \"active\" }";
+        context.createProducerTemplate().sendBody("direct:insertData", jsonPayload);
+
+        Thread.sleep(3000);
+        context.stop();
+        mongoClient.close();
+    }
+}

@@ -1,0 +1,124 @@
+package com.accelerator.api.dto;
+
+import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
+
+// ================================ PURCHASE ORDER DTOs ================================
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+@JsonInclude(JsonInclude.Include.NON_NULL)
+public class PurchaseOrderExt {
+    private String id;  // REQUIRED
+    
+    // Polymorphic array: String | PurchaseOrderItemExt
+    private List<Object> orderLineItemsExt;
+    private String currency;
+    private String nativeId;
+    private String companyCode;
+    private String purchaseOrderNumber;
+    private String paymentTerms;
+    @JsonFormat(pattern = "yyyy-MM-dd")
+    private LocalDate purchaseOrderDate;
+    private String supplierId;
+    private String purchasingOrganization;
+    private Boolean exported;
+    
+    // Polymorphic array: String | PurchaseOrderItem
+    private List<Object> orderLineItems;
+    
+    // Polymorphic array: String | ExternalId
+    private List<Object> externalIds;
+    private AuditInfo auditInfo;
+}
+
+// ================================ ITEM DTOs ================================
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+@JsonInclude(JsonInclude.Include.NON_NULL)
+public class PurchaseOrderItemExt {
+    private String id;  // REQUIRED
+    private String plant;
+    private String unit;
+    private String currency;
+    private String name;
+    private String code;
+    private BigDecimal unitPrice;
+    private Integer quantity;
+    private AuditInfo auditInfo;
+}
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+@JsonInclude(JsonInclude.Include.NON_NULL)
+public class PurchaseOrderItem {
+    private String id;  // REQUIRED
+    private String name;
+    private String code;
+    private BigDecimal unitPrice;
+    private Integer quantity;
+    private AuditInfo auditInfo;
+}
+
+// ================================ EXTERNAL ID DTOs ================================
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+@JsonInclude(JsonInclude.Include.NON_NULL)
+public class ExternalId {
+    private String id;              // REQUIRED
+    private String externalId;      // REQUIRED
+    private List<Object> externalIdType;  // String | ExternalIdType[]
+    private ExternalIdStatus status;
+    @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'")
+    private LocalDateTime statusLastChangedDate;
+}
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class ExternalIdType {
+    private String id;   // REQUIRED
+    private String name; // REQUIRED
+}
+
+enum ExternalIdStatus {
+    VALID, INVALID
+}
+
+// ================================ SHARED AUDIT INFO ================================
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+@JsonInclude(JsonInclude.Include.NON_NULL)
+public class AuditInfo {
+    private Boolean isDeleted;  // nullable boolean
+    private String createdBy;   // REQUIRED
+    private String updatedBy;   // REQUIRED
+    @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'")
+    private LocalDateTime updatedDate;  // nullable date-time
+    @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'")
+    private LocalDateTime createdDate;  // nullable date-time
+}

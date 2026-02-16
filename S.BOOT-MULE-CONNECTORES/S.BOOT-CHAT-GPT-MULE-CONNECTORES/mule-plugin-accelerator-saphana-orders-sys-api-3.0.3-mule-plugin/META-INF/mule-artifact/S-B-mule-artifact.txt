@@ -1,0 +1,65 @@
+package com.example.orders;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.web.bind.annotation.*;
+
+import java.time.OffsetDateTime;
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * Spring Boot replacement for:
+ * Accelerator SAP S/4HANA Orders System API (Mule)
+ */
+@SpringBootApplication
+@RestController
+@RequestMapping("/api/orders")
+public class OrdersSystemApiApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(OrdersSystemApiApplication.class, args);
+    }
+
+    /**
+     * Health Endpoint (Replacement for Mule Ping)
+     */
+    @GetMapping("/ping")
+    public Map<String, Object> ping() {
+
+        Map<String, Object> response = new HashMap<>();
+        response.put("status", "OK");
+        response.put("apiName", "accelerator-saps4hana-orders-system-api");
+        response.put("apiVersion", "1.0.0");
+        response.put("timestamp", OffsetDateTime.now());
+
+        return response;
+    }
+
+    /**
+     * Example Get Order Endpoint
+     */
+    @GetMapping("/{orderId}")
+    public Map<String, Object> getOrder(@PathVariable String orderId) {
+
+        Map<String, Object> order = new HashMap<>();
+        order.put("orderId", orderId);
+        order.put("status", "CREATED");
+        order.put("message", "Sample response from Spring Boot API");
+
+        return order;
+    }
+
+    /**
+     * Example Create Order Endpoint
+     */
+    @PostMapping
+    public Map<String, Object> createOrder(@RequestBody Map<String, Object> request) {
+
+        Map<String, Object> response = new HashMap<>();
+        response.put("status", "SUCCESS");
+        response.put("orderId", "ORD-" + System.currentTimeMillis());
+
+        return response;
+    }
+}

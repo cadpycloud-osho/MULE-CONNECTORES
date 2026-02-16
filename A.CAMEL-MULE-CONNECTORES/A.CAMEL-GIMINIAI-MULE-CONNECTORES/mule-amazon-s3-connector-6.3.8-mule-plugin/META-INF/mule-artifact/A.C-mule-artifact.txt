@@ -1,0 +1,69 @@
+import org.apache.camel.CamelContext;
+import org.apache.camel.ProducerTemplate;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.impl.DefaultCamelContext;
+import org.apache.camel.component.aws2.s3.AWS2S3Constants;
+
+/**
+ * Pure Apache Camel implementation of Amazon S3 Mule Connector (v6.3.8)
+ * Using AWS SDK v2 based component: camel-aws2-s3
+ */
+public class AmazonS3CamelMigration {
+
+    public static void main(String[] args) throws Exception {
+        CamelContext context = new DefaultCamelContext();
+
+        context.addRoutes(new RouteBuilder() {
+            @Override
+            public void configure() throws Exception {
+                
+                // 1. Connection configuration (Equivalent to Mule S3 Connector Config)
+                String bucketName = "my-migration-bucket";
+                String accessKey = "YOUR_ACCESS_KEY";
+                String secretKey = "YOUR_SECRET_KEY";
+                String region = "us-east-1";
+
+                // URI format for AWS2-S3
+                String s3Endpoint = String.format(
+                    "aws2-s3://%s?accessKey=%s&secretKey=%s&region=%s",
+                    bucketName, accessKey, secretKey, region
+                );
+
+                // 2. Route for Uploading an Object (Equivalent to Mule 'Put Object')
+                from("direct:uploadFile")
+                    .routeId("mule-s3-upload-migration")
+                    .log("Uploading file to S3 bucket: " + bucketName)
+                    // Set metadata (Equivalent to Mule api.model/api.enums)
+                    .setHeader(AWS2S3Constants.KEY, constant("destination/path/myFile.txt"))
+                    .setHeader(AWS2S3Constants.CONTENT_TYPE, constant("text/plain"))
+                    // The payload
+                    .setBody(constant("Hello from migrated Apache Camel route!"))
+                    .to(s3Endpoint)
+                    .log("Upload successful.");
+
+                // 3. Route for Downloading an Object (Equivalent to Mule 'Get Object')
+                from("direct:downloadFile")
+                    .routeId("mule-s3-download-migration")
+                    .log("Downloading file from S3...")
+                    // Specify the key to download
+                    .setHeader(AWS2S3Constants.KEY, constant("destination/path/myFile.txt"))
+                    // Setting the operation to 'getObject' (Defaults to 'putObject' if not set)
+                    .to(s3Endpoint + "&operation=getObject")
+                    .log("Downloaded Content: ${body}");
+            }
+        });
+
+        // Start and Test
+        context.start();
+        ProducerTemplate template = context.createProducerTemplate();
+        
+        // Execute Upload
+        template.sendBody("direct:uploadFile", null);
+        
+        // Execute Download
+        template.sendBody("direct:downloadFile", null);
+
+        Thread.sleep(5000);
+        context.stop();
+    }
+}

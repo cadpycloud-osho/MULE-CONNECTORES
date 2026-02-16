@@ -1,0 +1,68 @@
+import org.apache.camel.CamelContext;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.impl.DefaultCamelContext;
+import org.apache.camel.model.rest.RestBindingMode;
+
+/**
+ * Converted from Mule HTTP Connector Descriptor (v1.9.2)
+ * Logic Mapping:
+ * 1. HttpConnector -> Camel Netty-HTTP (Listener) & Camel HTTP (Request)
+ * 2. intercepting.cors -> restConfiguration().enableCORS(true)
+ * 3. request.authentication -> .setHeader("Authorization", ...) or HttpConfiguration
+ * 4. streaming -> streaming=true URI parameter
+ * 5. request.proxy -> proxyHost/proxyPort URI parameters
+ */
+public class HttpConnectorRoute {
+
+    public static void main(String[] args) throws Exception {
+        CamelContext context = new DefaultCamelContext();
+
+        context.addRoutes(new RouteBuilder() {
+            @Override
+            public void configure() {
+                
+                // 1. HTTP LISTENER CONFIGURATION (Equivalent to Mule HTTP Listener Config)
+                // Maps to org.mule.extension.http.api.listener.intercepting.cors
+                restConfiguration()
+                    .component("netty-http")
+                    .host("0.0.0.0")
+                    .port(8081)
+                    .bindingMode(RestBindingMode.json)
+                    .enableCORS(true) // Replaces the CORS exported package logic
+                    .corsHeaderProperty("Access-Control-Allow-Origin", "*");
+
+                // 2. HTTP LISTENER (Equivalent to "HTTP: Listener" in Mule)
+                rest("/services")
+                    .get("/data")
+                        .to("direct:makeRequest");
+
+                // 3. HTTP REQUESTER (Equivalent to "HTTP: Request" in Mule)
+                // Maps to org.mule.extension.http.api.request and request.builder
+                from("direct:makeRequest")
+                    .routeId("http-client-route")
+                    .log("Sending outbound HTTP Request")
+                    
+                    // Setting headers (Request Builder logic)
+                    .setHeader("Content-Type", constant("application/json"))
+                    .setHeader("Accept", constant("application/json"))
+                    
+                    // Outbound call with Proxy and Authentication (api.request.proxy / authentication)
+                    // "http://" endpoint used for client-side calls
+                    .to("http://api.external-service.com/v1/query?" +
+                        "proxyHost=myproxy.com&" +
+                        "proxyPort=8080&" +
+                        "authMethod=Basic&" +
+                        "authUsername={{service.user}}&" +
+                        "authPassword={{service.pass}}&" +
+                        "bridgeEndpoint=true&" +
+                        "streaming=true") // Maps to org.mule.extension.http.api.streaming
+                    
+                    .log("Received Response: ${body}");
+            }
+        });
+
+        context.start();
+        // Keep the main thread alive to serve requests
+        Thread.sleep(Long.MAX_VALUE);
+    }
+}

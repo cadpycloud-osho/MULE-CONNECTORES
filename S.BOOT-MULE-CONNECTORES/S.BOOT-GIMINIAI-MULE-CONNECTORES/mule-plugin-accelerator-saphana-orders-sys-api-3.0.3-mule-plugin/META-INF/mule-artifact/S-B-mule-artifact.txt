@@ -1,0 +1,69 @@
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.context.annotation.Configuration;
+
+import java.util.Map;
+
+/**
+ * Spring Boot implementation of the Extension Model Descriptor schema.
+ * This can be used as a DTO for API interactions or as a ConfigurationProperties 
+ * bean to load these values from application.yml/properties.
+ */
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+@JsonInclude(JsonInclude.Include.NON_NULL)
+class ExtensionDescriptor {
+
+    private String name;
+    private String requiredProduct;
+    private String minMuleVersion;
+
+    private ModelLoaderDescriptor extensionModelLoaderDescriptor;
+    private ModelLoaderDescriptor classLoaderModelLoaderDescriptor;
+    private ModelLoaderDescriptor bundleDescriptorLoader;
+
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class ModelLoaderDescriptor {
+        private String id;
+        private Map<String, Object> attributes;
+    }
+}
+
+/**
+ * Example Configuration class to demonstrate how to bind these properties 
+ * in a Spring Boot environment.
+ */
+@Configuration
+@ConfigurationProperties(prefix = "extension.metadata")
+@Data
+class ExtensionMetadataConfig extends ExtensionDescriptor {
+    // This class will automatically bind properties prefixed with 'extension.metadata'
+    // from your application.properties or application.yml
+}
+
+/**
+ * Example REST Controller to showcase handling this data structure.
+ */
+@org.springframework.web.bind.annotation.RestController
+@org.springframework.web.bind.annotation.RequestMapping("/api/extension-descriptors")
+class ExtensionDescriptorController {
+
+    @org.springframework.web.bind.annotation.PostMapping("/validate")
+    public org.springframework.http.ResponseEntity<String> validateDescriptor(
+            @org.springframework.web.bind.annotation.RequestBody ExtensionDescriptor descriptor) {
+        
+        String apiName = descriptor.getName();
+        boolean isXmlBased = "xml-based".equals(descriptor.getExtensionModelLoaderDescriptor().getId());
+        
+        return org.springframework.http.ResponseEntity.ok(
+            String.format("Processed descriptor for: %s. XML-based: %b", apiName, isXmlBased)
+        );
+    }
+}

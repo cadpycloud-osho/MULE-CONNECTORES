@@ -1,0 +1,113 @@
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.dataformat.JsonLibrary;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import java.util.List;
+import java.util.Date;
+
+/**
+ * Single file containing the POJO definitions and the Camel Route 
+ * based on the PriceBookEntry JSON Schema.
+ */
+
+// --- POJO Definitions ---
+
+class PriceBookEntry {
+    private String id;
+    private Integer minRequiredQuantity;
+    private Integer unitListPrice;
+    private List<String> product;
+    private Integer minRequiredOrderValue;
+    private Boolean isActive;
+    private Integer maxRequiredOrderValue;
+    private Boolean useStandardPrice;
+    private Integer servicePeriodCount;
+    private AuditInfo auditInfo;
+
+    // Getters and Setters
+    public String getId() { return id; }
+    public void setId(String id) { this.id = id; }
+
+    public Integer getMinRequiredQuantity() { return minRequiredQuantity; }
+    public void setMinRequiredQuantity(Integer minRequiredQuantity) { this.minRequiredQuantity = minRequiredQuantity; }
+
+    public Integer getUnitListPrice() { return unitListPrice; }
+    public void setUnitListPrice(Integer unitListPrice) { this.unitListPrice = unitListPrice; }
+
+    public List<String> getProduct() { return product; }
+    public void setProduct(List<String> product) { this.product = product; }
+
+    public Integer getMinRequiredOrderValue() { return minRequiredOrderValue; }
+    public void setMinRequiredOrderValue(Integer minRequiredOrderValue) { this.minRequiredOrderValue = minRequiredOrderValue; }
+
+    public Boolean getIsActive() { return isActive; }
+    public void setIsActive(Boolean isActive) { this.isActive = isActive; }
+
+    public Integer getMaxRequiredOrderValue() { return maxRequiredOrderValue; }
+    public void setMaxRequiredOrderValue(Integer maxRequiredOrderValue) { this.maxRequiredOrderValue = maxRequiredOrderValue; }
+
+    public Boolean getUseStandardPrice() { return useStandardPrice; }
+    public void setUseStandardPrice(Boolean useStandardPrice) { this.useStandardPrice = useStandardPrice; }
+
+    public Integer getServicePeriodCount() { return servicePeriodCount; }
+    public void setServicePeriodCount(Integer servicePeriodCount) { this.servicePeriodCount = servicePeriodCount; }
+
+    public AuditInfo getAuditInfo() { return auditInfo; }
+    public void setAuditInfo(AuditInfo auditInfo) { this.auditInfo = auditInfo; }
+}
+
+class AuditInfo {
+    private Date createdDate;
+    private String createdBy;
+    private Date updatedDate;
+    private String updatedBy;
+    @JsonProperty("isDeleted")
+    private Boolean deleted;
+
+    // Getters and Setters
+    public Date getCreatedDate() { return createdDate; }
+    public void setCreatedDate(Date createdDate) { this.createdDate = createdDate; }
+
+    public String getCreatedBy() { return createdBy; }
+    public void setCreatedBy(String createdBy) { this.createdBy = createdBy; }
+
+    public Date getUpdatedDate() { return updatedDate; }
+    public void setUpdatedDate(Date updatedDate) { this.updatedDate = updatedDate; }
+
+    public String getUpdatedBy() { return updatedBy; }
+    public void setUpdatedBy(String updatedBy) { this.updatedBy = updatedBy; }
+
+    public Boolean getDeleted() { return deleted; }
+    public void setDeleted(Boolean deleted) { this.deleted = deleted; }
+}
+
+// --- Camel Route Configuration ---
+
+public class PriceBookRoute extends RouteBuilder {
+
+    @Override
+    public void configure() throws Exception {
+        
+        // Error handling for malformed JSON
+        onException(Exception.class)
+            .handled(true)
+            .log("Error processing PriceBookEntry: ${exception.message}");
+
+        from("direct:processPriceBook")
+            .routeId("priceBookEntryRoute")
+            // Unmarshal JSON to the PriceBookEntry POJO using Jackson
+            .unmarshal().json(JsonLibrary.Jackson, PriceBookEntry.class)
+            
+            .log("Successfully unmarshalled PriceBookEntry with ID: ${body.id}")
+            .choice()
+                .when(simple("${body.isActive} == true"))
+                    .log("Price Book Entry is active. Proceeding with business logic...")
+                    // Add further processing here
+                .otherwise()
+                    .log("Price Book Entry is inactive. Skipping.")
+            .end()
+            
+            // Example: Marshal back to JSON to verify the structure
+            .marshal().json(JsonLibrary.Jackson)
+            .to("mock:result");
+    }
+}

@@ -1,0 +1,116 @@
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.springframework.stereotype.Component;
+import lombok.Data;
+import java.util.List;
+
+/**
+ * Pure Apache Camel implementation of the Template API.
+ * This single file contains the Rest DSL configuration, the Routes, and the Data Models.
+ */
+@Component
+public class TemplateCamelRoute extends RouteBuilder {
+
+    @Override
+    public void configure() throws Exception {
+
+        // --- REST Configuration ---
+        restConfiguration()
+            .component("netty-http") // Uses Netty as the underlying HTTP server
+            .host("0.0.0.0")
+            .port(8080)
+            .bindingMode(RestBindingMode.json) // Auto-binds JSON to POJOs
+            .apiContextPath("/api-doc");
+
+        // --- REST Endpoints (Replacing Controller) ---
+        rest("/api/template")
+            .post()
+                .type(TemplateRequest.class)
+                .outType(TemplateRequest.class)
+                .to("direct:receiveTemplate")
+            
+            .get("/test")
+                .to("direct:testEndpoint");
+
+        // --- Route Logic ---
+        from("direct:receiveTemplate")
+            .routeId("ReceiveTemplateRoute")
+            .log("Received template request for name: ${body.name}")
+            // Perform logic here (body is already an instance of TemplateRequest)
+            .setBody(simple("${body}")); 
+
+        from("direct:testEndpoint")
+            .routeId("TestRoute")
+            .setBody(constant("Template Application Running via Camel"));
+    }
+
+    // ================= MODELS (POJOs) =================
+
+    @Data
+    public static class TemplateRequest {
+        private String name;
+        private Views views;
+        private DataSection data;
+    }
+
+    @Data
+    public static class Views {
+        private Html html;
+        private Text text;
+        private SubjectLine subjectline;
+        private PreHeader preheader;
+    }
+
+    @Data
+    public static class Html {
+        private String content;
+        private Slots slots;
+    }
+
+    @Data
+    public static class Slots {
+        private MySlot myslot;
+        private TemplateInfo template; // Renamed from 'Template' to avoid conflict with Camel Keywords
+    }
+
+    @Data
+    public static class MySlot {
+        private String content;
+        private String design;
+    }
+
+    @Data
+    public static class TemplateInfo {
+        private Integer id;
+    }
+
+    @Data
+    public static class Text {
+        private String content;
+    }
+
+    @Data
+    public static class SubjectLine {
+        private String content;
+    }
+
+    @Data
+    public static class PreHeader {
+        private String content;
+    }
+
+    @Data
+    public static class DataSection {
+        private Email email;
+    }
+
+    @Data
+    public static class Email {
+        private Options options;
+    }
+
+    @Data
+    public static class Options {
+        private String characterEncoding;
+    }
+}

@@ -1,0 +1,147 @@
+import org.apache.camel.Exchange;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.impl.DefaultCamelContext;
+import org.apache.camel.component.jackson.JacksonDataFormat;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import java.util.Map;
+
+@JsonIgnoreProperties(ignoreUnknown = true)
+public class SortOrderSchema {
+    @JsonProperty("_id")
+    private SortField id;
+    
+    @JsonProperty("uploadDate")
+    private SortField uploadDate;
+
+    public static class SortField {
+        @JsonProperty("$id") private String id;
+        @JsonProperty("type") private String type;
+        @JsonProperty("enum") private String[] enumValues;
+        
+        public String getId() { return id; }
+        public void setId(String id) { this.id = id; }
+        public String getType() { return type; }
+        public void setType(String type) { this.type = type; }
+        public String[] getEnumValues() { return enumValues; }
+        public void setEnumValues(String[] enumValues) { this.enumValues = enumValues; }
+        
+        public boolean isAscending() { return "ASC".equals(enumValues[0]); }
+        public boolean isDescending() { return "DESC".equals(enumValues[1]); }
+        
+        @Override
+        public String toString() {
+            return String.format("Field: %s, Type: %s, Order: %s/%s", 
+                id, type, enumValues[0], enumValues[1]);
+        }
+    }
+
+    // Getters
+    public SortField getId() { return id; }
+    public SortField getUploadDate() { return uploadDate; }
+    
+    public String getSortOrder(String fieldName) {
+        if ("_id".equals(fieldName) && id != null) return id.enumValues[0];
+        if ("uploadDate".equals(fieldName) && uploadDate != null) return uploadDate.enumValues[0];
+        return "ASC";
+    }
+    
+    @Override
+    public String toString() {
+        return String.format("_id: %s, uploadDate: %s", 
+            id != null ? id.enumValues[0] : "N/A", 
+            uploadDate != null ? uploadDate.enumValues[0] : "N/A");
+    }
+}
+
+class SortSchemaProcessor implements org.apache.camel.Processor {
+    @Override
+    public void process(Exchange exchange) throws Exception {
+        SortOrderSchema schema = exchange.getIn().getBody(SortOrderSchema.class);
+        
+        System.out.println("\n=== MongoDB Sort Schema Analysis ===");
+        System.out.println("📋 Schema Properties:");
+        System.out.println("  → _id: " + schema.getId());
+        System.out.println("  → uploadDate: " + schema.getUploadDate());
+        
+        // Extract default sort orders
+        Map<String, String> sortOrders = Map.of(
+            "_id", schema.getSortOrder("_id"),
+            "uploadDate", schema.getSortOrder("uploadDate")
+        );
+        
+        System.out.println("\n🎯 Default Sort Orders:");
+        sortOrders.forEach((field, order) -> 
+            System.out.println("  " + field + ": " + order));
+        
+        // MongoDB query example
+        String mongoQuery = "{ '_id': " + schema.getId().enumValues[0] + 
+                          ", 'uploadDate': " + schema.getUploadDate().enumValues[0] + " }";
+        System.out.println("\n📊 MongoDB Sort Example: " + mongoQuery);
+        
+        exchange.getIn().setHeader("sort._id", schema.getId().enumValues[0]);
+        exchange.getIn().setHeader("sort.uploadDate", schema.getUploadDate().enumValues[0]);
+        exchange.getIn().setBody(sortOrders);
+    }
+}
+
+class SortSchemaRoute extends RouteBuilder {
+    @Override
+    public void configure() {
+        JacksonDataFormat jacksonDataFormat = new JacksonDataFormat(SortOrderSchema.class);
+        
+        from("direct:processSortSchema")
+            .routeId("mongodb-sort-schema-route")
+            .unmarshal(jacksonDataFormat)
+            .process(new SortSchemaProcessor())
+            .marshal(jacksonDataFormat)
+            .to("log:output?showAll=true");
+    }
+}
+
+public class MongoSortSchemaCamelApp {
+    public static void main(String[] args) throws Exception {
+        var context = new DefaultCamelContext();
+        context.addRoutes(new SortSchemaRoute());
+        context.start();
+        
+        System.out.println("🚀 Processing MongoDB Sort Schema...");
+        
+        String jsonInput = """
+            {
+              "_id": {
+                "$id": "#/properties/_id",
+                "type": "string",
+                "enum": ["ASC", "DESC"]
+              },
+              "uploadDate": {
+                "$id": "#/properties/uploadDate",
+                "type": "string",
+                "enum": ["ASC", "DESC"]
+              }
+            }
+            """;
+
+        context.createProducerTemplate()
+               .sendBody("direct:processSortSchema", jsonInput);
+        
+        Thread.sleep(2000);
+        context.stop();
+    }
+}
+
+Maven Dependencies:
+
+<dependencies>
+    <dependency>
+        <groupId>org.apache.camel</groupId>
+        <artifactId>camel-core</artifactId>
+        <version>4.8.0</version>
+    </dependency>
+    <dependency>
+        <groupId>org.apache.camel</groupId>
+        <artifactId>camel-jackson</artifactId>
+        <version>4.8.0</version>
+    </dependency>
+</dependencies>
+

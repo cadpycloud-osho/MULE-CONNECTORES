@@ -1,0 +1,89 @@
+package com.example.recipientsend;
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import lombok.Data;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@SpringBootApplication
+public class RecipientSendResponseApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(RecipientSendResponseApplication.class, args);
+    }
+
+    // ================= CONTROLLER =================
+
+    @RestController
+    @RequestMapping("/api/recipient-send")
+    @Validated
+    public static class RecipientSendController {
+
+        @PostMapping
+        public ResponseEntity<RecipientSendRequest> handleRequest(
+                @Valid @RequestBody RecipientSendRequest request) {
+
+            // TODO: Add your connector / business logic here
+
+            return ResponseEntity.ok(request);
+        }
+
+        @GetMapping("/health")
+        public String health() {
+            return "Recipient Send Service is running";
+        }
+    }
+
+    // ================= ROOT OBJECT =================
+
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class RecipientSendRequest {
+
+        @NotBlank
+        private String requestId;
+
+        @NotNull
+        @Valid
+        private List<ResponseItem> responses;
+    }
+
+    // ================= RESPONSE =================
+
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class ResponseItem {
+
+        @NotBlank
+        private String recipientSendId;
+
+        @NotNull
+        private Boolean hasErrors;
+
+        private List<String> messages;
+
+        @Valid
+        private List<MessageError> messageErrors;
+    }
+
+    // ================= MESSAGE ERROR =================
+
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class MessageError {
+
+        @NotNull
+        private Double messageErrorCode;   // JSON type: number
+
+        @NotBlank
+        private String messageErrorStatus;
+    }
+}

@@ -1,0 +1,82 @@
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.dataformat.JsonLibrary;
+import org.apache.camel.Exchange;
+import org.apache.camel.Processor;
+
+/**
+ * Apache Camel implementation for a schema defining an Enum: 
+ * ["AUTO", "ALWAYS", "NEVER"]
+ */
+
+// --- Enum Definition ---
+
+enum SchemaEnum {
+    AUTO,
+    ALWAYS,
+    NEVER;
+
+    /**
+     * Utility to check if a string matches the enum values
+     */
+    public static boolean isValid(String value) {
+        for (SchemaEnum e : SchemaEnum.values()) {
+            if (e.name().equals(value)) {
+                return true;
+            }
+        }
+        return false;
+    }
+}
+
+// --- Camel Route Configuration ---
+
+public class SchemaEnumRoute extends RouteBuilder {
+
+    @Override
+    public void configure() throws Exception {
+        
+        // Error handling for invalid Enum values
+        onException(IllegalArgumentException.class)
+            .handled(true)
+            .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(400))
+            .setBody(constant("Invalid Schema value. Must be AUTO, ALWAYS, or NEVER."));
+
+        from("direct:processSchema")
+            .routeId("schemaEnumProcessor")
+            
+            // 1. Log the incoming value
+            .log("Incoming Schema value: ${body}")
+            
+            // 2. Validation Logic
+            .process(new Processor() {
+                @Override
+                public void process(Exchange exchange) throws Exception {
+                    String input = exchange.getIn().getBody(String.class);
+                    
+                    // Remove quotes if the input is raw JSON string
+                    if (input != null) {
+                        input = input.replace("\"", "");
+                    }
+
+                    if (input == null || !SchemaEnum.isValid(input)) {
+                        throw new IllegalArgumentException("Validation Failed");
+                    }
+                    
+                    // Convert to actual Enum type
+                    exchange.getIn().setBody(SchemaEnum.valueOf(input));
+                }
+            })
+            
+            // 3. Routing based on the Enum value
+            .choice()
+                .when(body().isEqualTo(SchemaEnum.AUTO))
+                    .log("Logic for AUTO mode triggered")
+                .when(body().isEqualTo(SchemaEnum.ALWAYS))
+                    .log("Logic for ALWAYS mode triggered")
+                .when(body().isEqualTo(SchemaEnum.NEVER))
+                    .log("Logic for NEVER mode triggered")
+            .end()
+            
+            .setBody(simple("Successfully processed schema mode: ${body}"));
+    }
+}

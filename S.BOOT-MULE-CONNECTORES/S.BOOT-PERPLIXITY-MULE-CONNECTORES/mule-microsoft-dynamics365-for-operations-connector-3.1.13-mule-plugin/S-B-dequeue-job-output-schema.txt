@@ -1,0 +1,52 @@
+import com.fasterxml.jackson.annotation.JsonProperty;
+import javax.validation.constraints.NotNull;
+import java.time.OffsetDateTime;
+
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
+@JsonInclude(JsonInclude.Include.NON_NULL)
+public class QueueMessageResponse {
+    
+    @JsonProperty("CorrelationId")
+    @NotNull
+    private String correlationId;
+    
+    @JsonProperty("PopReceipt")
+    private String popReceipt;
+    
+    @JsonProperty("DownloadLocation")
+    private String downloadLocation;
+    
+    @JsonProperty("IsDownLoadFileExist")
+    @JsonProperty("IsDownLoadFileExist")
+    private Boolean isDownloadFileExist;
+    
+    @JsonProperty("FileDownLoadErrorMessage")
+    private String fileDownloadErrorMessage;
+    
+    @JsonProperty("LastDequeueDateTime")
+    private OffsetDateTime lastDequeueDateTime;
+}
+
+
+
+
+pom.xml dependencies needed:
+
+<dependencies>
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-validation</artifactId>
+    </dependency>
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-web</artifactId>
+    </dependency>
+    <dependency>
+        <groupId>com.fasterxml.jackson.datatype</groupId>
+        <artifactId>jackson-datatype-jsr310</artifactId>
+    </dependency>
+</dependencies>
+

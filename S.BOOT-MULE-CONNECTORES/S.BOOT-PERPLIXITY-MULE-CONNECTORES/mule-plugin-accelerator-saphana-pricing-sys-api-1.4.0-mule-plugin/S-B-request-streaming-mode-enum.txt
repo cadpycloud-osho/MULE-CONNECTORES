@@ -1,0 +1,96 @@
+package com.example.schema;
+
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonValue;
+import com.fasterxml.jackson.databind.JsonNode;
+import jakarta.validation.Constraint;
+import jakarta.validation.Payload;
+import jakarta.validation.ConstraintValidator;
+import jakarta.validation.ConstraintValidatorContext;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Pattern;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RestController;
+
+import javax.validation.constraints.NotNull;
+import java.util.Arrays;
+import java.util.List;
+
+/**
+ * Complete Spring Boot application with JSON Schema enum validation equivalent
+ */
+@SpringBootApplication
+public class SchemaApplication {
+    public static void main(String[] args) {
+        SpringApplication.run(SchemaApplication.class, args);
+    }
+}
+
+/**
+ * Enum matching the JSON schema: ["AUTO", "ALWAYS", "NEVER"]
+ */
+enum SchemaType {
+    AUTO("AUTO"),
+    ALWAYS("ALWAYS"),
+    NEVER("NEVER");
+
+    private final String value;
+
+    SchemaType(String value) {
+        this.value = value;
+    }
+
+    @JsonValue
+    public String getValue() {
+        return value;
+    }
+
+    @JsonCreator
+    public static SchemaType fromValue(String value) {
+        return Arrays.stream(values())
+                .filter(e -> e.value.equalsIgnoreCase(value))
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException(
+                    "Invalid schema value: " + value + 
+                    ". Allowed values: " + Arrays.toString(values())));
+    }
+}
+
+/**
+ * Request DTO matching the JSON schema structure
+ */
+class SchemaRequest {
+    @NotNull(message = "Schema is required")
+    private SchemaType schema;
+
+    public SchemaType getSchema() {
+        return schema;
+    }
+
+    public void setSchema(SchemaType schema) {
+        this.schema = schema;
+    }
+
+    @Override
+    public String toString() {
+        return "SchemaRequest{schema=" + schema + '}';
+    }
+}
+
+/**
+ * REST Controller to test the schema validation
+ */
+@RestController
+@Validated
+class SchemaController {
+
+    @PostMapping("/validate-schema")
+    public ResponseEntity<String> validateSchema(@Valid @RequestBody SchemaRequest request) {
+        return ResponseEntity.ok("Valid schema: " + request.getSchema());
+    }
+}

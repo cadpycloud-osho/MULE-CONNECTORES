@@ -1,0 +1,184 @@
+package com.example.channel;
+
+import lombok.Data;
+import org.apache.camel.Exchange;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.apache.camel.main.SimpleMain;
+import org.apache.camel.validator.jsonschema.JsonSchemaValidator;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.io.InputStream;
+import java.util.Map;
+
+public class MarketingCloudTemplateCamelApp {
+    private static final Logger log = LoggerFactory.getLogger(MarketingCloudTemplateCamelApp.class);
+
+    public static void main(String[] args) throws Exception {
+        SimpleMain main = new SimpleMain();
+        main.configure().addRoutesBuilder(new MarketingCloudTemplateRouteBuilder());
+        main.run(args);
+    }
+
+    // ================= ROUTE BUILDER =================
+    public static class MarketingCloudTemplateRouteBuilder extends RouteBuilder {
+        @Override
+        public void configure() {
+            // Configure REST DSL
+            restConfiguration()
+                .component("servlet")
+                .host("0.0.0.0")
+                .port(8080)
+                .bindingMode(RestBindingMode.json);
+
+            // Load JSON Schema for validation
+            from("direct:loadSchema")
+                .routeId("load-schema")
+                .setBody(constant(getJsonSchemaResource()))
+                .log("Loaded JSON Schema for validation");
+
+            // Test endpoint
+            rest("/api")
+                .get("/test")
+                .route()
+                .transform(constant("Marketing Cloud Template API Running"))
+                .log("Test endpoint called");
+
+            // Schema validation endpoint
+            rest("/api/schema-validate")
+                .post()
+                .consumes("application/json")
+                .route()
+                .routeId("schema-validate-route")
+                .log("Validating payload against Marketing Cloud schema")
+                .to("direct:validateSchema")
+                .choice()
+                    .when(header(Exchange.VALIDATION_RESULT).isEqualTo(true))
+                        .setHeader("CamelHttpResponseCode", constant(200))
+                        .setBody(simple("${body}"))
+                        .log("Payload is VALID")
+                    .otherwise()
+                        .setHeader("CamelHttpResponseCode", constant(400))
+                        .setBody(simple("Validation failed: ${header.CamelValidationException}"))
+                        .log("Payload validation FAILED: ${header.CamelValidationException}");
+
+            // Main template endpoint with validation
+            rest("/api/marketing-cloud-template")
+                .post()
+                .type(TemplateDefinition.class)
+                .outType(TemplateDefinition.class)
+                .route()
+                .routeId("template-main-route")
+                .log("Processing Marketing Cloud template: ${body.definitionKey}")
+                .to("direct:validateSchema")
+                .choice()
+                    .when(header(Exchange.VALIDATION_RESULT).isEqualTo(true))
+                        .log("Template processing - DefinitionKey: ${body.definitionKey}, Name: ${body.name}")
+                        .setHeader("CamelHttpResponseCode", constant(200))
+                        .setBody(exchange -> exchange.getIn().getBody(TemplateDefinition.class))
+                    .otherwise()
+                        .setHeader("CamelHttpResponseCode", constant(400))
+                        .setBody(simple("Invalid template schema: ${header.CamelValidationException}"))
+                        .log("Template validation FAILED");
+
+            // Direct validation route
+            from("direct:validateSchema")
+                .routeId("validate-schema")
+                .to("direct:loadSchema")
+                .setHeader(JsonSchemaValidator.SCHEMA, simple("${body}"))
+                .to("validator:json-schema")
+                .log("Schema validation completed");
+        }
+
+        private String getJsonSchemaResource() {
+            // Embedded schema as string (your provided schema)
+            return """
+                {
+                  "$schema": "http://json-schema.org/draft-04/schema#",
+                  "$ref": "#/definitions/schema",
+                  "definitions": {
+                    "schema": {
+                      "additionalProperties": true,
+                      "type": "object",
+                      "required": ["definitionKey", "name"],
+                      "properties": {
+                        "definitionKey": {"type": "string"},
+                        "status": {"type": "string"},
+                        "name": {"type": "string"},
+                        "description": {"type": "string"},
+                        "classification": {"type": "string"},
+                        "content": {"$ref": "#/definitions/content"},
+                        "subscriptions": {"$ref": "#/definitions/subscriptions"},
+                        "options": {"$ref": "#/definitions/options"}
+                      }
+                    },
+                    "content": {
+                      "additionalProperties": true,
+                      "type": "object",
+                      "required": ["customerKey"],
+                      "properties": {
+                        "customerKey": {"type": "string"}
+                      }
+                    },
+                    "subscriptions": {
+                      "additionalProperties": true,
+                      "type": "object",
+                      "required": ["list"],
+                      "properties": {
+                        "list": {"type": "string"},
+                        "dataExtension": {"type": "string"},
+                        "autoAddSubscriber": {"type": "boolean"},
+                        "updateSubscriber": {"type": "boolean"}
+                      }
+                    },
+                    "options": {
+                      "additionalProperties": true,
+                      "type": "object",
+                      "properties": {
+                        "trackLinks": {"type": "boolean"},
+                        "cc": {"type": "array", "items": {"type": "string"}},
+                        "bcc": {"type": "array", "items": {"type": "string"}},
+                        "createJourney": {"type": "boolean"}
+                      }
+                    }
+                  }
+                }
+                """;
+        }
+    }
+
+    // ================= MODEL CLASSES =================
+    @Data
+    public static class TemplateDefinition {
+        private String definitionKey;
+        private String status;
+        private String name;
+        private String description;
+        private String classification;
+        private Content content;
+        private Subscriptions subscriptions;
+        private Options options;
+    }
+
+    @Data
+    public static class Content {
+        private String customerKey;
+    }
+
+    @Data
+    public static class Subscriptions {
+        private String list;
+        private String dataExtension;
+        private Boolean autoAddSubscriber;
+        private Boolean updateSubscriber;
+    }
+
+    @Data
+    public static class Options {
+        private Boolean trackLinks;
+        private String[] cc;
+        private String[] bcc;
+        private Boolean createJourney;
+    }
+}

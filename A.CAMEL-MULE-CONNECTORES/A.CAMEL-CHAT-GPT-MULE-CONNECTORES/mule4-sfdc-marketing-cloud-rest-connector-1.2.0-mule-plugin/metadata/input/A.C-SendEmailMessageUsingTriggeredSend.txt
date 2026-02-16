@@ -1,0 +1,123 @@
+package com.example.email;
+
+import lombok.Data;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.annotation.Bean;
+
+@SpringBootApplication
+public class EmailApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(EmailApplication.class, args);
+    }
+
+    // ================= CAMEL ROUTE =================
+
+    @Bean
+    public RouteBuilder emailRoute() {
+        return new RouteBuilder() {
+            @Override
+            public void configure() {
+
+                restConfiguration()
+                        .component("servlet")
+                        .bindingMode(RestBindingMode.json);
+
+                rest("/api/email")
+                        .post()
+                            .type(EmailRequest.class)
+                            .outType(EmailRequest.class)
+                            .to("direct:processEmail")
+
+                        .get("/test")
+                            .to("direct:testRoute");
+
+                from("direct:processEmail")
+                        .log("Received Email Request: ${body}")
+                        .setBody(simple("${body}"));
+
+                from("direct:testRoute")
+                        .setBody(constant("Email Camel Application Running"));
+            }
+        };
+    }
+
+    // ================= MODELS =================
+
+    @Data
+    public static class EmailRequest {
+
+        // Required
+        private To To;
+
+        // Optional
+        private From From;
+        private Options Options;
+    }
+
+    // -------- FROM --------
+
+    @Data
+    public static class From {
+        private String Address;
+        private String Name;
+    }
+
+    // -------- TO --------
+
+    @Data
+    public static class To {
+
+        // Required
+        private String Address;
+        private String SubscriberKey;
+
+        // Optional
+        private ContactAttributes ContactAttributes;
+    }
+
+    // -------- CONTACT ATTRIBUTES --------
+
+    @Data
+    public static class ContactAttributes {
+        private SubscriberAttributes SubscriberAttributes;
+    }
+
+    // -------- SUBSCRIBER ATTRIBUTES --------
+
+    @Data
+    public static class SubscriberAttributes {
+        private String Region;
+        private String City;
+        private String State;
+    }
+
+    // -------- OPTIONS --------
+
+    @Data
+    public static class Options {
+        private String RequestType;
+    }
+}
+
+
+
+Required Maven Dependencies:
+
+<dependency>
+    <groupId>org.apache.camel.springboot</groupId>
+    <artifactId>camel-spring-boot-starter</artifactId>
+</dependency>
+
+<dependency>
+    <groupId>org.apache.camel.springboot</groupId>
+    <artifactId>camel-servlet-starter</artifactId>
+</dependency>
+
+<dependency>
+    <groupId>org.apache.camel</groupId>
+    <artifactId>camel-jackson</artifactId>
+</dependency>

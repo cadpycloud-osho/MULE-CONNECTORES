@@ -1,0 +1,31 @@
+package com.example.common;
+
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonValue;
+
+/**
+ * Represents execution mode options.
+ * Generated from JSON Schema enum: ["AUTO", "ALWAYS", "NEVER"]
+ */
+public enum ExecutionMode {
+
+    AUTO,
+    ALWAYS,
+    NEVER;
+
+    /**
+     * Ensures case-insensitive JSON deserialization
+     */
+    @JsonCreator
+    public static ExecutionMode fromValue(String value) {
+        return ExecutionMode.valueOf(value.toUpperCase());
+    }
+
+    /**
+     * Ensures proper JSON serialization
+     */
+    @JsonValue
+    public String toValue() {
+        return this.name();
+    }
+}

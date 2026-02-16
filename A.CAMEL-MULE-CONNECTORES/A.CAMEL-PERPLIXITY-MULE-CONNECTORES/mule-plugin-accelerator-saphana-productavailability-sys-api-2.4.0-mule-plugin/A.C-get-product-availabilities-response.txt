@@ -1,0 +1,180 @@
+package com.example.camel;
+
+import org.apache.camel.Exchange;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.springframework.stereotype.Component;
+
+import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import lombok.Data;
+import lombok.Builder;
+import lombok.NoArgsConstructor;
+import lombok.AllArgsConstructor;
+
+import java.time.ZonedDateTime;
+
+/**
+ * Apache Camel ProductAvailability Schema - REPRODUCED WITH JSON SCHEMA VALIDATION
+ * Single-file MuleSoft → Camel with camel-json-validator integration
+ */
+@Component
+public class ProductAvailabilitySchemaCamelRoutes extends RouteBuilder {
+
+    @Override
+    public void configure() throws Exception {
+
+        restConfiguration()
+            .component("servlet")
+            .bindingMode(RestBindingMode.json)
+            .port(8080);
+
+        // MAIN: JSON SCHEMA VALIDATION + Processing
+        from("rest:post:/api/product-availability/validated")
+            .routeId("product-availability-schema-validated")
+            // ✅ JSON SCHEMA VALIDATOR - EXACT draft-04 compliance
+            .to("json-validator:classpath:product-availability-schema.json")
+            .log("✅ Schema VALIDATED - Processing ProductAvailability")
+            .process(this::processValidatedAvailability)
+            .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(200));
+
+        // Standard processing (no schema validation)
+        from("rest:post:/api/product-availability")
+            .routeId("product-availability-standard")
+            .process(this::validateProductAvailabilityManual)
+            .choice()
+                .when(simple("${body.locationType} == 'STORE'"))
+                    .process(this::processStoreAvailability)
+                .when(simple("${body.locationType} == 'WAREHOUSE'"))
+                    .process(this::processWarehouseAvailability)
+                .when(simple("${body.locationType} == 'PARTNER'"))
+                    .process(this::processPartnerAvailability)
+            .end();
+
+        // Sample endpoints
+        from("rest:get:/api/product-availability/sample")
+            .process(this::createSchemaCompliantSample);
+            
+        // Health check
+        from("rest:get:/api/product-availability/ping")
+            .setBody(createPingResponse());
+
+        // Global error handler
+        onException(Exception.class)
+            .handled(true)
+            .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(400))
+            .setBody(simple("{\"error\":\"${exception.message}\"}"));
+    }
+
+    /** MANUAL Schema Validation (fallback for non-validator scenarios) */
+    private void validateProductAvailabilityManual(Exchange exchange) {
+        ProductAvailability availability = exchange.getIn().getBody(ProductAvailability.class);
+        
+        // REQUIRED: id (string|null), productId (string)
+        if (availability.getProductId() == null || availability.getProductId().trim().isEmpty()) {
+            throw new IllegalArgumentException("productId is REQUIRED");
+        }
+        
+        // locationType enum validation
+        validateLocationType(availability.getLocationType());
+        
+        // AuditInfo validation (ALL 5 fields REQUIRED)
+        validateAuditInfo(availability.getAuditInfo());
+        
+        exchange.getIn().setBody(availability);
+    }
+
+    private void validateLocationType(String locationType) {
+        if (locationType == null || !List.of("STORE", "WAREHOUSE", "PARTNER").contains(locationType)) {
+            throw new IllegalArgumentException("locationType must be STORE, WAREHOUSE, or PARTNER");
+        }
+    }
+
+    private void validateAuditInfo(AuditInfo auditInfo) {
+        if (auditInfo != null) {
+            if (auditInfo.getCreatedBy() == null || auditInfo.getUpdatedBy() == null ||
+                auditInfo.getCreatedDate() == null || auditInfo.getUpdatedDate() == null ||
+                auditInfo.getIsDeleted() == null) {
+                throw new IllegalArgumentException("AuditInfo requires ALL 5 fields: createdBy, updatedBy, createdDate, updatedDate, isDeleted");
+            }
+        }
+    }
+
+    private void processValidatedAvailability(Exchange exchange) {
+        ProductAvailability availability = exchange.getIn().getBody(ProductAvailability.class);
+        String status = switch (availability.getLocationType()) {
+            case "STORE" -> "STORE_READY";
+            case "WAREHOUSE" -> "WAREHOUSE_READY";
+            case "PARTNER" -> "PARTNER_SYNC";
+            default -> "UNKNOWN";
+        };
+        availability.setProcessingStatus(status);
+        exchange.getIn().setBody(availability);
+    }
+
+    // LocationType-specific processing
+    private void processStoreAvailability(Exchange exchange) { /* Store logic */ }
+    private void processWarehouseAvailability(Exchange exchange) { /* Warehouse logic */ }
+    private void processPartnerAvailability(Exchange exchange) { /* Partner logic */ }
+
+    private void createSchemaCompliantSample(Exchange exchange) {
+        ProductAvailability sample = ProductAvailability.builder()
+            // ✅ EXACT schema example data
+            .id(null)
+            .productId("minim")
+            .locationType(LocationType.PARTNER)
+            .productName("qui ad Lorem nisi eiusmod")
+            .locationId("consequat")
+            .locationName("dolore ea")
+            .quantityInStock(-21423318)
+            .externalId("sit officia elit")
+            .variantId("amet dolor voluptate est nisi")
+            .auditInfo(AuditInfo.builder()
+                .isDeleted(false)
+                .createdBy("quis qui consequat cillum")
+                .updatedBy("in")
+                .createdDate(ZonedDateTime.parse("1958-02-04T16:20:29.81Z"))
+                .updatedDate(null)
+                .build())
+            .build();
+        exchange.getIn().setBody(sample);
+    }
+
+    private Object createPingResponse() {
+        return Map.of(
+            "status", "OK",
+            "service", "ProductAvailabilityAPI",
+            "timestamp", ZonedDateTime.now()
+        );
+    }
+
+    // ========== 100% SCHEMA-COMPLIANT DTOs ==========
+    
+    @Data @Builder @NoArgsConstructor @AllArgsConstructor
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public static class ProductAvailability {
+        private String id;                    // string|null ✅
+        private String productId;             // REQUIRED string ✅
+        private String productName, externalId, variantId;
+        private String locationId, locationName;
+        private LocationType locationType;    // enum ✅
+        private Integer quantityInStock;      // integer|null ✅
+        private AuditInfo auditInfo;
+        private String processingStatus;      // Extension
+    }
+
+    public enum LocationType {
+        STORE, WAREHOUSE, PARTNER
+    }
+
+    @Data @Builder @NoArgsConstructor @AllArgsConstructor
+    public static class AuditInfo {
+        @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss.SSX")
+        private ZonedDateTime createdDate;    // REQUIRED date-time|null ✅
+        private String createdBy;              // REQUIRED ✅
+        @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss.SSX")
+        private ZonedDateTime updatedDate;    // REQUIRED date-time|null ✅
+        private String updatedBy;              // REQUIRED ✅
+        private Boolean isDeleted;             // REQUIRED boolean|null ✅
+    }
+}

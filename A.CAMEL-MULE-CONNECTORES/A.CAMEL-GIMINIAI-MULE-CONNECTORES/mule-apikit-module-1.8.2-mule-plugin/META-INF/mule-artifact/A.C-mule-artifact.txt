@@ -1,0 +1,59 @@
+import org.apache.camel.CamelContext;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.impl.DefaultCamelContext;
+import org.apache.camel.model.rest.RestBindingMode;
+
+/**
+ * Converted from APIKit Mule Extension Descriptor.
+ * This Camel Route implements the APIKit functionality:
+ * 1. REST Interface (Exported Packages/API)
+ * 2. Validation & Deserialization logic
+ * 3. Resource Mapping (Exported Resources)
+ */
+public class ApiKitCamelRouter {
+
+    public static void main(String[] args) throws Exception {
+        CamelContext context = new DefaultCamelContext();
+
+        context.addRoutes(new RouteBuilder() {
+            @Override
+            public void configure() throws Exception {
+                
+                // REST DSL Configuration - Replaces the APIKit Extension Loading Delegate
+                restConfiguration()
+                    .component("netty-http") // Using Netty as the underlying engine
+                    .port(8081)
+                    .bindingMode(RestBindingMode.json)
+                    // Configures validation and deserialization (Equivalent to org.mule.module.apikit.api.validation)
+                    .clientRequestValidation(true)
+                    .apiContextPath("/api-console") // Replaces org.mule.module.apikit.api.console
+                    .apiProperty("api.title", "APIKit Converted Route")
+                    .apiProperty("api.version", "1.0.0");
+
+                // Route definition mimicking the APIKit resource exports
+                rest("/api")
+                    .get("/resource")
+                        .to("direct:processRequest")
+                    .post("/resource")
+                        .type(String.class) // Matches deserializing logic
+                        .to("direct:processRequest");
+
+                // Internal logic processing - mirrors the SPI and Service packages
+                from("direct:processRequest")
+                    .routeId("apikit-core-processor")
+                    .log("Processing request through APIKit-style Camel Route")
+                    .setBody(simple("Response from Camel APIKit equivalent at ${header.CamelHttpPath}"))
+                    .marshal().json();
+                
+                // Static Resource Mapping - Replaces exportedResources (XSDs and Properties)
+                from("netty-http:http://0.0.0.0:8081/META-INF/mule-apikit.xsd")
+                    .setBody(constant("<?xml version=\"1.0\" encoding=\"UTF-8\"?><schema>...</schema>"))
+                    .setHeader("Content-Type", constant("application/xml"));
+            }
+        });
+
+        context.start();
+        // Keep the application running
+        Thread.sleep(Long.MAX_VALUE);
+    }
+}

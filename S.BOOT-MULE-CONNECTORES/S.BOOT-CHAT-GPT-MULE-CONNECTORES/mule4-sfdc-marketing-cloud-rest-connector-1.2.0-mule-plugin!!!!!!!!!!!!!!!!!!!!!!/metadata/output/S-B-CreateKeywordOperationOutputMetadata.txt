@@ -1,0 +1,50 @@
+package com.example.keyword;
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import lombok.Data;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.Map;
+
+@SpringBootApplication
+public class KeywordApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(KeywordApplication.class, args);
+    }
+
+    // ================= CONTROLLER =================
+
+    @RestController
+    @RequestMapping("/api/keywords")
+    public static class KeywordController {
+
+        @PostMapping
+        public ResponseEntity<KeywordRequest> create(@Valid @RequestBody KeywordRequest request) {
+            return ResponseEntity.ok(request);
+        }
+
+        @GetMapping("/health")
+        public String health() {
+            return "Keyword Service Running";
+        }
+    }
+
+    // ================= MODEL =================
+
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class KeywordRequest {
+
+        @NotBlank
+        private String keywordId;
+
+        // supports additionalProperties: true
+        private Map<String, Object> additionalProperties;
+    }
+}

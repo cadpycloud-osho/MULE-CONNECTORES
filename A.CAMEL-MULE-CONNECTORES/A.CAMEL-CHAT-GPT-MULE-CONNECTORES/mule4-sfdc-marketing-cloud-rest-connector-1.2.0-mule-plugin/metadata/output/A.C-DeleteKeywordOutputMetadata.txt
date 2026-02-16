@@ -1,0 +1,67 @@
+package com.example.status;
+
+import lombok.Data;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.annotation.Bean;
+
+@SpringBootApplication
+public class StatusApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(StatusApplication.class, args);
+    }
+
+    // ================= CAMEL ROUTE =================
+
+    @Bean
+    public RouteBuilder statusRoute() {
+        return new RouteBuilder() {
+            @Override
+            public void configure() {
+
+                restConfiguration()
+                        .component("servlet")
+                        .bindingMode(RestBindingMode.json);
+
+                rest("/api/status")
+                        .post()
+                            .type(StatusRequest.class)
+                            .outType(StatusRequest.class)
+                            .to("direct:processStatus")
+
+                        .get("/health")
+                            .to("direct:healthCheck");
+
+                from("direct:processStatus")
+                        .log("Received status: ${body.status}")
+                        .process(exchange -> {
+
+                            StatusRequest request =
+                                    exchange.getIn().getBody(StatusRequest.class);
+
+                            if (request.getStatus() == null || request.getStatus().isEmpty()) {
+                                throw new IllegalArgumentException("Status is required");
+                            }
+
+                            // Echo back response
+                            exchange.getMessage().setBody(request);
+                        });
+
+                from("direct:healthCheck")
+                        .setBody(constant("Status API Running"));
+            }
+        };
+    }
+
+    // ================= MODEL =================
+
+    @Data
+    public static class StatusRequest {
+
+        // Required field
+        private String status;
+    }
+}

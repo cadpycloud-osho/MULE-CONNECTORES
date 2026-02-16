@@ -1,0 +1,155 @@
+package com.example.pricing.dto;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+
+import java.time.OffsetDateTime;
+import java.util.List;
+
+/**
+ * Root type: Array of PriceBookEntryExt
+ * Use as: List<PriceBookEntryExtDTO>
+ */
+public class PriceBookEntryExtDTO {
+
+    @NotBlank
+    private String id;
+
+    @NotBlank
+    private String productId;
+
+    @NotBlank
+    private String customerId;
+
+    @NotBlank
+    private String quoteId;
+
+    @NotNull
+    private Integer quantity;
+
+    private Integer minRequiredQuantity;
+    private Integer unitListPrice;
+    private List<String> product;
+    private Integer minRequiredOrderValue;
+    private Boolean isActive;
+    private Integer maxRequiredOrderValue;
+    private Boolean useStandardPrice;
+    private Integer servicePeriodCount;
+
+    private String productName;
+    private String quantityUOM;
+    private String netUnitPrice;          // Schema type = string
+    private String currency;
+    private String taxAmount;             // Schema type = string
+    private String additionalDiscount;    // Schema type = string
+    private String discountValidationResponse;
+
+    @Valid
+    private AuditInfo auditInfo;
+
+    public PriceBookEntryExtDTO() {}
+
+    // =======================
+    // Getters and Setters
+    // =======================
+
+    public String getId() { return id; }
+    public void setId(String id) { this.id = id; }
+
+    public String getProductId() { return productId; }
+    public void setProductId(String productId) { this.productId = productId; }
+
+    public String getCustomerId() { return customerId; }
+    public void setCustomerId(String customerId) { this.customerId = customerId; }
+
+    public String getQuoteId() { return quoteId; }
+    public void setQuoteId(String quoteId) { this.quoteId = quoteId; }
+
+    public Integer getQuantity() { return quantity; }
+    public void setQuantity(Integer quantity) { this.quantity = quantity; }
+
+    public Integer getMinRequiredQuantity() { return minRequiredQuantity; }
+    public void setMinRequiredQuantity(Integer minRequiredQuantity) { this.minRequiredQuantity = minRequiredQuantity; }
+
+    public Integer getUnitListPrice() { return unitListPrice; }
+    public void setUnitListPrice(Integer unitListPrice) { this.unitListPrice = unitListPrice; }
+
+    public List<String> getProduct() { return product; }
+    public void setProduct(List<String> product) { this.product = product; }
+
+    public Integer getMinRequiredOrderValue() { return minRequiredOrderValue; }
+    public void setMinRequiredOrderValue(Integer minRequiredOrderValue) { this.minRequiredOrderValue = minRequiredOrderValue; }
+
+    public Boolean getIsActive() { return isActive; }
+    public void setIsActive(Boolean active) { isActive = active; }
+
+    public Integer getMaxRequiredOrderValue() { return maxRequiredOrderValue; }
+    public void setMaxRequiredOrderValue(Integer maxRequiredOrderValue) { this.maxRequiredOrderValue = maxRequiredOrderValue; }
+
+    public Boolean getUseStandardPrice() { return useStandardPrice; }
+    public void setUseStandardPrice(Boolean useStandardPrice) { this.useStandardPrice = useStandardPrice; }
+
+    public Integer getServicePeriodCount() { return servicePeriodCount; }
+    public void setServicePeriodCount(Integer servicePeriodCount) { this.servicePeriodCount = servicePeriodCount; }
+
+    public String getProductName() { return productName; }
+    public void setProductName(String productName) { this.productName = productName; }
+
+    public String getQuantityUOM() { return quantityUOM; }
+    public void setQuantityUOM(String quantityUOM) { this.quantityUOM = quantityUOM; }
+
+    public String getNetUnitPrice() { return netUnitPrice; }
+    public void setNetUnitPrice(String netUnitPrice) { this.netUnitPrice = netUnitPrice; }
+
+    public String getCurrency() { return currency; }
+    public void setCurrency(String currency) { this.currency = currency; }
+
+    public String getTaxAmount() { return taxAmount; }
+    public void setTaxAmount(String taxAmount) { this.taxAmount = taxAmount; }
+
+    public String getAdditionalDiscount() { return additionalDiscount; }
+    public void setAdditionalDiscount(String additionalDiscount) { this.additionalDiscount = additionalDiscount; }
+
+    public String getDiscountValidationResponse() { return discountValidationResponse; }
+    public void setDiscountValidationResponse(String discountValidationResponse) { this.discountValidationResponse = discountValidationResponse; }
+
+    public AuditInfo getAuditInfo() { return auditInfo; }
+    public void setAuditInfo(AuditInfo auditInfo) { this.auditInfo = auditInfo; }
+
+    // ======================================================
+    // AuditInfo
+    // ======================================================
+    public static class AuditInfo {
+
+        private OffsetDateTime createdDate;
+
+        @NotBlank
+        private String createdBy;
+
+        private OffsetDateTime updatedDate;
+
+        @NotBlank
+        private String updatedBy;
+
+        @NotNull
+        private Boolean isDeleted;
+
+        public AuditInfo() {}
+
+        public OffsetDateTime getCreatedDate() { return createdDate; }
+        public void setCreatedDate(OffsetDateTime createdDate) { this.createdDate = createdDate; }
+
+        public String getCreatedBy() { return createdBy; }
+        public void setCreatedBy(String createdBy) { this.createdBy = createdBy; }
+
+        public OffsetDateTime getUpdatedDate() { return updatedDate; }
+        public void setUpdatedDate(OffsetDateTime updatedDate) { this.updatedDate = updatedDate; }
+
+        public String getUpdatedBy() { return updatedBy; }
+        public void setUpdatedBy(String updatedBy) { this.updatedBy = updatedBy; }
+
+        public Boolean getIsDeleted() { return isDeleted; }
+        public void setIsDeleted(Boolean deleted) { isDeleted = deleted; }
+    }
+}

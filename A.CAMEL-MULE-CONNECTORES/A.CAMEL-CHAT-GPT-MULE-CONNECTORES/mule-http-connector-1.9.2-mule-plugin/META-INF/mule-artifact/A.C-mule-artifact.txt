@@ -1,0 +1,110 @@
+package com.example.camel.http;
+
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.main.Main;
+import org.apache.camel.Exchange;
+
+public class CamelHttpConnectorApp {
+
+    public static void main(String[] args) throws Exception {
+
+        Main main = new Main();
+
+        main.configure().addRoutesBuilder(new RouteBuilder() {
+
+            @Override
+            public void configure() {
+
+                // ================= GLOBAL ERROR HANDLER =================
+                onException(Exception.class)
+                        .handled(true)
+                        .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(500))
+                        .setBody(simple("{\"error\": \"${exception.message}\"}"))
+                        .log("HTTP ERROR: ${exception.message}");
+
+                // ========================================================
+                // 1️⃣ HTTP LISTENER (Equivalent to Mule HTTP Listener)
+                // ========================================================
+                from("platform-http:/api/hello?httpMethodRestrict=GET")
+                        .routeId("http-listener-route")
+                        .setHeader("Access-Control-Allow-Origin", constant("*"))
+                        .setHeader("Access-Control-Allow-Methods", constant("GET,POST,PUT,DELETE"))
+                        .setHeader("Access-Control-Allow-Headers", constant("*"))
+                        .log("Incoming request: ${headers}")
+                        .setBody(constant("{\"message\": \"Hello from Apache Camel\"}"));
+
+                // ========================================================
+                // 2️⃣ HTTP POST Listener
+                // ========================================================
+                from("platform-http:/api/process?httpMethodRestrict=POST")
+                        .routeId("http-post-route")
+                        .log("Received body: ${body}")
+                        .setBody(simple("{\"received\": \"${body}\"}"));
+
+                // ========================================================
+                // 3️⃣ HTTP CLIENT (Equivalent to Mule HTTP Request)
+                // ========================================================
+                from("direct:callExternal")
+                        .routeId("http-client-route")
+                        .setHeader(Exchange.HTTP_METHOD, constant("GET"))
+                        .to("https://jsonplaceholder.typicode.com/posts/1")
+                        .log("External API Response: ${body}");
+
+                // ========================================================
+                // 4️⃣ HTTP with Basic Authentication
+                // ========================================================
+                from("direct:callWithAuth")
+                        .routeId("http-basic-auth-route")
+                        .to("https://api.example.com/secure"
+                                + "?authMethod=Basic"
+                                + "&authUsername=user"
+                                + "&authPassword=pass")
+                        .log("Authenticated call done");
+
+                // ========================================================
+                // 5️⃣ HTTP via Proxy
+                // ========================================================
+                from("direct:callViaProxy")
+                        .routeId("http-proxy-route")
+                        .to("http://example.com"
+                                + "?proxyHost=proxy.server.com"
+                                + "&proxyPort=8080")
+                        .log("Proxy call completed");
+
+            }
+        });
+
+        main.start();
+
+        // Trigger outbound HTTP call for demo
+        main.getCamelContext()
+                .createProducerTemplate()
+                .sendBody("direct:callExternal", null);
+
+        Thread.sleep(30000);
+        main.stop();
+    }
+}
+
+
+
+Required Maven Dependencies:
+
+<dependency>
+    <groupId>org.apache.camel</groupId>
+    <artifactId>camel-main</artifactId>
+    <version>4.4.0</version>
+</dependency>
+
+<dependency>
+    <groupId>org.apache.camel</groupId>
+    <artifactId>camel-platform-http</artifactId>
+    <version>4.4.0</version>
+</dependency>
+
+<dependency>
+    <groupId>org.apache.camel</groupId>
+    <artifactId>camel-http</artifactId>
+    <version>4.4.0</version>
+</dependency>
+

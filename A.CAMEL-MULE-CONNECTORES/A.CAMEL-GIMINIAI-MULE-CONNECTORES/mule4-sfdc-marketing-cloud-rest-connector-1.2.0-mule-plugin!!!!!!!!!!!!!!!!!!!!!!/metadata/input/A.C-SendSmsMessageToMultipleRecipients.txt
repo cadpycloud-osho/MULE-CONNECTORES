@@ -1,0 +1,82 @@
+package com.example.channel;
+
+import lombok.Data;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.stereotype.Component;
+
+import java.util.List;
+import java.util.Map;
+
+@SpringBootApplication
+public class ChannelCamelApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(ChannelCamelApplication.class, args);
+    }
+
+    @Component
+    public class ChannelRoute extends RouteBuilder {
+
+        @Override
+        public void configure() throws Exception {
+
+            // Configure Camel REST DSL
+            restConfiguration()
+                .component("servlet")
+                .bindingMode(RestBindingMode.json)
+                .apiContextPath("/api-doc");
+
+            // Define the REST API
+            rest("/api/batch-recipient")
+                .post()
+                    .type(BatchResponseSchema.class)
+                    .outType(BatchResponseSchema.class)
+                    .to("direct:processBatch")
+                
+                .get("/test")
+                    .outType(String.class)
+                    .to("direct:testEndpoint");
+
+            // Processing Route
+            from("direct:processBatch")
+                .log("Processing Request ID: ${body.requestId} | Error Code: ${body.errorcode}")
+                // Iterating through the recipients list using the Splitter EIP
+                .split(simple("${body.recipients}"))
+                    .log("Processing Recipient: ${body.contactKey} - To: ${body.to}")
+                    .choice()
+                        .when(simple("${body.attributes} != null"))
+                            .log("Recipient attributes found: ${body.attributes}")
+                    .end()
+                .end()
+                .setBody(body());
+
+            from("direct:testEndpoint")
+                .transform().constant("Batch Recipient Camel Service is Active");
+        }
+    }
+
+    // ================= MODELS (Mapped from JSON Schema) =================
+
+    @Data
+    public static class BatchResponseSchema {
+        // Required fields
+        private String requestId;
+        private String errorcode;
+        private List<Recipient> recipients; // Mapped from "responses" logic in schema
+        
+        // Optional fields
+        private String definitionKey;
+        private Map<String, Object> attributes;
+    }
+
+    @Data
+    public static class Recipient {
+        private String contactKey;
+        private String to;
+        private String messageKey;
+        private Map<String, Object> attributes;
+    }
+}

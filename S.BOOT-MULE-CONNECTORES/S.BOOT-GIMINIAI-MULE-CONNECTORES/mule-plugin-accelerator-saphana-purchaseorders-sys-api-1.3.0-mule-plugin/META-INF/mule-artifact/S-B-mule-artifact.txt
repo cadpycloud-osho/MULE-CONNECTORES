@@ -1,0 +1,35 @@
+import com.fasterxml.jackson.annotation.JsonInclude;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.util.Map;
+
+/**
+ * Represents the Mule Extension Descriptor.
+ */
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+@JsonInclude(JsonInclude.Include.NON_NULL)
+public class ExtensionDescriptor {
+
+    private String name;
+    private String requiredProduct;
+    private String minMuleVersion;
+    
+    private LoaderDescriptor extensionModelLoaderDescriptor;
+    private LoaderDescriptor classLoaderModelLoaderDescriptor;
+    private LoaderDescriptor bundleDescriptorLoader;
+
+    /**
+     * Reusable component for various Loader Descriptors.
+     */
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class LoaderDescriptor {
+        private String id;
+        private Map<String, Object> attributes;
+    }
+}

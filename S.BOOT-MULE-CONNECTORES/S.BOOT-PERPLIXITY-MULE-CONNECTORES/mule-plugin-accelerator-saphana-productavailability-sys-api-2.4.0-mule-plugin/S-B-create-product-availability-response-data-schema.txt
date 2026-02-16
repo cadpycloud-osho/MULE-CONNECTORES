@@ -1,0 +1,28 @@
+package com.example.dto.response;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.util.List;
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+@JsonInclude(JsonInclude.Include.NON_NULL)
+public class BasicResponse {
+    
+    @Builder.Default
+    private ResponseStatus responseStatus = ResponseStatus.SUCCESS;
+    
+    private List<ResultMessage> resultMessages;
+}
+
+enum ResponseStatus {
+    SUCCESS,
+    WARNING,
+    ERROR
+}

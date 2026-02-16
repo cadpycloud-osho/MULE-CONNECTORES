@@ -1,0 +1,74 @@
+package com.example.channel;
+
+import lombok.Data;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.stereotype.Component;
+
+import java.util.List;
+
+@SpringBootApplication
+public class TransactionalResponseApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(TransactionalResponseApplication.class, args);
+    }
+
+    @Component
+    public class TransactionalRoute extends RouteBuilder {
+
+        @Override
+        public void configure() throws Exception {
+
+            // Configure Camel REST DSL
+            restConfiguration()
+                .component("servlet")
+                .bindingMode(RestBindingMode.json)
+                .apiContextPath("/api-doc");
+
+            // Define REST endpoint for Send Responses
+            rest("/api/send-response")
+                .post()
+                    .type(SendResponseRoot.class)
+                    .outType(SendResponseRoot.class)
+                    .to("direct:processSendResponse");
+
+            // Processing Route
+            from("direct:processSendResponse")
+                .log("Processing Request: ${body.requestId}")
+                .split(simple("${body.responses}"))
+                    .choice()
+                        .when(simple("${body.hasErrors} == true"))
+                            .log("Error for Recipient ${body.recipientSendId}: ${body.messageErrors}")
+                        .otherwise()
+                            .log("Success for Recipient ${body.recipientSendId}")
+                    .end()
+                .end()
+                .setBody(body());
+        }
+    }
+
+    // ================= MODELS (Mapped from JSON Schema Definitions) =================
+
+    @Data
+    public static class SendResponseRoot {
+        private String requestId;
+        private List<RecipientResponse> responses;
+    }
+
+    @Data
+    public static class RecipientResponse {
+        private String recipientSendId;
+        private Boolean hasErrors;
+        private List<String> messages;
+        private List<MessageErrorDetail> messageErrors;
+    }
+
+    @Data
+    public static class MessageErrorDetail {
+        private Double messageErrorCode;
+        private String messageErrorStatus;
+    }
+}

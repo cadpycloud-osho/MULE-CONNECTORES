@@ -1,0 +1,86 @@
+import org.apache.camel.CamelContext;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.impl.DefaultCamelContext;
+import org.apache.camel.model.dataformat.JsonLibrary;
+import java.io.Serializable;
+import java.util.List;
+
+/**
+ * Single file implementation for the PingResponse JSON Schema.
+ * Includes Camel route logic for health monitoring and POJO definitions.
+ */
+public class PingResponseCamelApp {
+
+    public static void main(String[] args) throws Exception {
+        CamelContext context = new DefaultCamelContext();
+
+        context.addRoutes(new RouteBuilder() {
+            @Override
+            public void configure() throws Exception {
+                // Route to unmarshal and process the Ping Response
+                from("direct:checkApiHealth")
+                    .unmarshal().json(JsonLibrary.Jackson, PingResponse.class)
+                    .log("Checking API: ${body.apiName} (Version: ${body.apiVersion})")
+                    .log("Overall Status: ${body.status} at ${body.timestamp}")
+                    .split(simple("${body.dependencies}"))
+                        .log("   Dependency: ${body.name} is ${body.status}")
+                    .end()
+                    .to("mock:healthDashboard");
+            }
+        });
+
+        context.start();
+        // Give it a moment to initialize
+        Thread.sleep(1000);
+        context.stop();
+    }
+
+    // --- DATA MODELS ---
+
+    public static class PingResponse implements Serializable {
+        private Status status;
+        private String apiName;
+        private String apiVersion;
+        private String timestamp;
+        private List<PingStatus> dependencies;
+
+        // Default constructor for Jackson unmarshalling
+        public PingResponse() {}
+
+        public Status getStatus() { return status; }
+        public void setStatus(Status status) { this.status = status; }
+
+        public String getApiName() { return apiName; }
+        public void setApiName(String apiName) { this.apiName = apiName; }
+
+        public String getApiVersion() { return apiVersion; }
+        public void setApiVersion(String apiVersion) { this.apiVersion = apiVersion; }
+
+        public String getTimestamp() { return timestamp; }
+        public void setTimestamp(String timestamp) { this.timestamp = timestamp; }
+
+        public List<PingStatus> getDependencies() { return dependencies; }
+        public void setDependencies(List<PingStatus> dependencies) { this.dependencies = dependencies; }
+    }
+
+    public enum Status {
+        OK, DEGRADED, OFFLINE
+    }
+
+    public static class PingStatus implements Serializable {
+        private String name;
+        private DependencyStatus status;
+
+        public PingStatus() {}
+
+        public String getName() { return name; }
+        public void setName(String name) { this.name = name; }
+
+        public DependencyStatus getStatus() { return status; }
+        public void setStatus(DependencyStatus status) { this.status = status; }
+    }
+
+    public enum DependencyStatus {
+        UP, DOWN, ERROR
+    }
+}

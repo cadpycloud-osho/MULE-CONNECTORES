@@ -1,0 +1,222 @@
+import org.apache.camel.Exchange;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.impl.DefaultCamelContext;
+import org.apache.camel.component.jackson.JacksonDataFormat;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import java.math.BigDecimal;
+import java.util.List;
+
+@JsonIgnoreProperties(ignoreUnknown = true)
+public class BillingDocumentSchema {
+    
+    @JsonProperty("$schema") private String schemaVersion;
+    @JsonProperty("$ref") private String rootRef;
+    @JsonProperty("definitions") private Definitions definitions;
+
+    public static class Definitions {
+        @JsonProperty("BillingDocument") private BillingDocument billingDocument;
+        public BillingDocument getBillingDocument() { return billingDocument; }
+    }
+
+    public static class BillingDocument {
+        @JsonProperty("type") private String type = "object";
+        @JsonProperty("properties") private BillingProperties properties;
+        public BillingProperties getProperties() { return properties; }
+    }
+
+    public static class BillingProperties {
+        @JsonProperty("billingId") private Field billingId;
+        @JsonProperty("customerId") private Field customerId;
+        @JsonProperty("netValue") private MoneyField netValue;
+        @JsonProperty("taxValue") private MoneyField taxValue;
+        @JsonProperty("grossValue") private MoneyField grossValue;
+        @JsonProperty("billingDocumentItems") private ArrayField items;
+        
+        public MoneyField getNetValue() { return netValue; }
+        public MoneyField getGrossValue() { return grossValue; }
+    }
+
+    public static class Field {
+        @JsonProperty("type") private String type;
+        public String getType() { return type; }
+    }
+
+    public static class MoneyField extends Field {
+        @JsonProperty("minimum") private BigDecimal minimum;
+        @JsonProperty("multipleOf") private BigDecimal multipleOf;
+        public BigDecimal getMinimum() { return minimum; }
+        public BigDecimal getMultipleOf() { return multipleOf; }
+    }
+
+    public static class ArrayField {
+        @JsonProperty("type") private String type;
+        @JsonProperty("items") private Field items;
+    }
+
+    // Runtime Billing Document POJO
+    public static class BillingDocumentData {
+        @JsonProperty("billingId") private String billingId;
+        @JsonProperty("customerId") private String customerId;
+        @JsonProperty("netValue") private BigDecimal netValue;
+        @JsonProperty("taxValue") private BigDecimal taxValue;
+        @JsonProperty("grossValue") private BigDecimal grossValue;
+        @JsonProperty("billingDocumentItems") private List<String> billingDocumentItems;
+
+        // Validation methods
+        public boolean isValid() {
+            return billingId != null && customerId != null &&
+                   netValue != null && netValue.compareTo(BigDecimal.ZERO) >= 0 &&
+                   taxValue != null && taxValue.compareTo(BigDecimal.ZERO) >= 0 &&
+                   grossValue != null && grossValue.compareTo(BigDecimal.ZERO) >= 0 &&
+                   netValue.scale() <= 2 && grossValue.scale() <= 2;
+        }
+
+        public BigDecimal getTotalTaxRate() {
+            return netValue.compareTo(BigDecimal.ZERO) > 0 ?
+                taxValue.divide(netValue, 4, BigDecimal.ROUND_HALF_UP) : BigDecimal.ZERO;
+        }
+    }
+}
+
+class BillingValidatorProcessor implements org.apache.camel.Processor {
+    @Override
+    public void process(Exchange exchange) throws Exception {
+        BillingDocumentSchema schema = exchange.getIn().getBody(BillingDocumentSchema.class);
+        
+        System.out.println("\n=== 💰 BillingDocument Schema Validator ===");
+        System.out.println("📋 Schema: Single BillingDocument object");
+        System.out.println("✅ Monetary Rules:");
+        System.out.println("  → All values ≥ 0.00");
+        System.out.println("  → Precision: 2 decimal places (0.01 steps)");
+        System.out.println("📄 Required: billingId, customerId");
+        System.out.println("📦 Items: billingDocumentItems[] (strings)");
+        
+        exchange.getIn().setHeader("validation.rules", "min=0.0, precision=0.01");
+    }
+}
+
+class BillingDataProcessor implements org.apache.camel.Processor {
+    @Override
+    public void process(Exchange exchange) throws Exception {
+        BillingDocumentSchema.BillingDocumentData doc = 
+            exchange.getIn().getBody(BillingDocumentSchema.BillingDocumentData.class);
+        
+        System.out.println("\n🎯 Billing Document Validation:");
+        System.out.println(doc.isValid() ? "✅ VALID" : "❌ INVALID");
+        System.out.printf("Invoice: %s | Customer: %s%n", 
+                         doc.billingId, doc.customerId);
+        System.out.printf("💵 Net: %s | Tax: %s | Gross: %s%n", 
+                         doc.netValue, doc.taxValue, doc.grossValue);
+        System.out.printf("📊 Tax Rate: %.1f%%%n", 
+                         doc.getTotalTaxRate().multiply(new BigDecimal("100")));
+        
+        if (doc.billingDocumentItems != null) {
+            System.out.println("📋 Items (" + doc.billingDocumentItems.size() + "):");
+            doc.billingDocumentItems.forEach(item -> System.out.println("  → " + item));
+        }
+    }
+}
+
+class BillingSchemaRoute extends RouteBuilder {
+    @Override
+    public void configure() {
+        JacksonDataFormat schemaFormat = new JacksonDataFormat(BillingDocumentSchema.class);
+        JacksonDataFormat dataFormat = new JacksonDataFormat(BillingDocumentSchema.BillingDocumentData.class);
+        
+        from("direct:validateSchema")
+            .unmarshal(schemaFormat)
+            .process(new BillingValidatorProcessor())
+            .to("log:schema");
+            
+        from("direct:processBilling")
+            .unmarshal(dataFormat)
+            .process(new BillingDataProcessor())
+            .choice()
+                .when(simple("${body.isValid()}"))
+                    .setHeader("status").constant("APPROVED")
+                    .to("log:approved")
+                .otherwise()
+                    .setHeader("status").constant("REJECTED")
+                    .to("log:rejected")
+            .end();
+    }
+}
+
+public class BillingDocumentCamelApp {
+    public static void main(String[] args) throws Exception {
+        DefaultCamelContext context = new DefaultCamelContext();
+        context.addRoutes(new BillingSchemaRoute());
+        context.start();
+        
+        // Schema processing
+        String schemaJson = """
+        {
+          "$schema": "http://json-schema.org/draft-04/schema#",
+          "$ref": "#/definitions/BillingDocument",
+          "definitions": {
+            "BillingDocument": {
+              "type": "object",
+              "additionalProperties": true,
+              "properties": {
+                "billingId": {"type": "string"},
+                "customerId": {"type": "string"},
+                "netValue": {"type": "number", "minimum": 0.0, "multipleOf": 0.01},
+                "taxValue": {"type": "number", "multipleOf": 0.01, "minimum": 0.0},
+                "grossValue": {"type": "number", "minimum": 0.0, "multipleOf": 0.01},
+                "billingDocumentItems": {"type": "array", "items": {"type": "string"}}
+              }
+            }
+          }
+        }
+        """;
+
+        // Valid billing document
+        String validBilling = """
+        {
+          "billingId": "INV-2026-001",
+          "customerId": "CUST-12345",
+          "netValue": 1250.75,
+          "taxValue": 225.14,
+          "grossValue": 1475.89,
+          "billingDocumentItems": ["ITEM-SKU001", "ITEM-SKU002", "ITEM-SKU003"]
+        }
+        """;
+
+        // Invalid billing document (negative value)
+        String invalidBilling = """
+        {
+          "billingId": "INV-2026-002",
+          "customerId": "CUST-67890",
+          "netValue": -100.00,
+          "taxValue": 18.00,
+          "grossValue": -82.00,
+          "billingDocumentItems": ["ITEM-SKU004"]
+        }
+        """;
+
+        context.createProducerTemplate().sendBody("direct:validateSchema", schemaJson);
+        context.createProducerTemplate().sendBody("direct:processBilling", validBilling);
+        context.createProducerTemplate().sendBody("direct:processBilling", invalidBilling);
+        
+        Thread.sleep(3000);
+        context.stop();
+    }
+}
+
+
+
+Maven Dependencies:
+
+<dependencies>
+    <dependency>
+        <groupId>org.apache.camel</groupId>
+        <artifactId>camel-core</artifactId>
+        <version>4.8.0</version>
+    </dependency>
+    <dependency>
+        <groupId>org.apache.camel</groupId>
+        <artifactId>camel-jackson</artifactId>
+        <version>4.8.0</version>
+    </dependency>
+</dependencies>

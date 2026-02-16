@@ -1,0 +1,149 @@
+package com.example.sqs;
+
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.stereotype.Service;
+
+import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
+import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
+import software.amazon.awssdk.regions.Region;
+import software.amazon.awssdk.services.sqs.SqsClient;
+import software.amazon.awssdk.services.sqs.model.*;
+
+import java.util.List;
+
+/**
+ * Pure Spring Boot Amazon SQS Connector
+ * Converted from Mule SQS Extension JSON
+ */
+@Configuration
+@EnableConfigurationProperties(SQSConnector.SQSProperties.class)
+public class SQSConnector {
+
+    /**
+     * Configuration Properties (Equivalent to Mule JSON Descriptor)
+     */
+    @ConfigurationProperties(prefix = "cadpy.connector.sqs")
+    public static class SQSProperties {
+
+        private String name = "Amazon SQS";
+        private String version = "5.11.11";
+        private String minVersion = "4.1.1";
+        private boolean allowsEvaluation = true;
+
+        private String region;
+        private String accessKey;
+        private String secretKey;
+
+        public String getName() { return name; }
+        public void setName(String name) { this.name = name; }
+
+        public String getVersion() { return version; }
+        public void setVersion(String version) { this.version = version; }
+
+        public String getMinVersion() { return minVersion; }
+        public void setMinVersion(String minVersion) { this.minVersion = minVersion; }
+
+        public boolean isAllowsEvaluation() { return allowsEvaluation; }
+        public void setAllowsEvaluation(boolean allowsEvaluation) {
+            this.allowsEvaluation = allowsEvaluation;
+        }
+
+        public String getRegion() { return region; }
+        public void setRegion(String region) { this.region = region; }
+
+        public String getAccessKey() { return accessKey; }
+        public void setAccessKey(String accessKey) { this.accessKey = accessKey; }
+
+        public String getSecretKey() { return secretKey; }
+        public void setSecretKey(String secretKey) { this.secretKey = secretKey; }
+    }
+
+    /**
+     * SQS Client Bean
+     */
+    @Bean
+    public SqsClient sqsClient(SQSProperties properties) {
+
+        AwsBasicCredentials credentials = AwsBasicCredentials.create(
+                properties.getAccessKey(),
+                properties.getSecretKey()
+        );
+
+        return SqsClient.builder()
+                .region(Region.of(properties.getRegion()))
+                .credentialsProvider(StaticCredentialsProvider.create(credentials))
+                .build();
+    }
+
+    /**
+     * SQS Service Operations
+     */
+    @Service
+    public static class SQSService {
+
+        private final SqsClient sqsClient;
+
+        public SQSService(SqsClient sqsClient) {
+            this.sqsClient = sqsClient;
+        }
+
+        public String createQueue(String queueName) {
+            CreateQueueResponse response = sqsClient.createQueue(
+                    CreateQueueRequest.builder()
+                            .queueName(queueName)
+                            .build()
+            );
+            return response.queueUrl();
+        }
+
+        public String sendMessage(String queueUrl, String messageBody) {
+            SendMessageResponse response = sqsClient.sendMessage(
+                    SendMessageRequest.builder()
+                            .queueUrl(queueUrl)
+                            .messageBody(messageBody)
+                            .build()
+            );
+            return response.messageId();
+        }
+
+        public List<Message> receiveMessages(String queueUrl, int maxMessages) {
+            ReceiveMessageResponse response = sqsClient.receiveMessage(
+                    ReceiveMessageRequest.builder()
+                            .queueUrl(queueUrl)
+                            .maxNumberOfMessages(maxMessages)
+                            .build()
+            );
+            return response.messages();
+        }
+
+        public void deleteMessage(String queueUrl, String receiptHandle) {
+            sqsClient.deleteMessage(
+                    DeleteMessageRequest.builder()
+                            .queueUrl(queueUrl)
+                            .receiptHandle(receiptHandle)
+                            .build()
+            );
+        }
+
+        public void deleteQueue(String queueUrl) {
+            sqsClient.deleteQueue(
+                    DeleteQueueRequest.builder()
+                            .queueUrl(queueUrl)
+                            .build()
+            );
+        }
+    }
+}
+
+
+
+
+Required Maven Dependency
+
+<dependency>
+    <groupId>software.amazon.awssdk</groupId>
+    <artifactId>sqs</artifactId>
+</dependency>

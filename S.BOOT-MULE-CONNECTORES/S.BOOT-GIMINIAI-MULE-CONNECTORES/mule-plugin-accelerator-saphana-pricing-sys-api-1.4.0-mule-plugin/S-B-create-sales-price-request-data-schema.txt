@@ -1,0 +1,96 @@
+import com.fasterxml.jackson.annotation.JsonProperty;
+import java.time.OffsetDateTime;
+import java.util.List;
+
+/**
+ * Root Schema: An array of PriceBookEntryExt
+ */
+class PriceBookEntryList extends java.util.ArrayList<PriceBookEntryExt> {}
+
+class PriceBookEntryExt {
+
+    @JsonProperty("id")
+    private String id;
+
+    @JsonProperty("quoteId")
+    private String quoteId;
+
+    @JsonProperty("minRequiredQuantity")
+    private Integer minRequiredQuantity;
+
+    @JsonProperty("productId")
+    private String productId;
+
+    @JsonProperty("unitListPrice")
+    private Integer unitListPrice;
+
+    @JsonProperty("product")
+    private List<String> product;
+
+    @JsonProperty("customerId")
+    private String customerId;
+
+    @JsonProperty("minRequiredOrderValue")
+    private Integer minRequiredOrderValue;
+
+    @JsonProperty("productName")
+    private String productName;
+
+    @JsonProperty("isActive")
+    private Boolean isActive;
+
+    @JsonProperty("maxRequiredOrderValue")
+    private Integer maxRequiredOrderValue;
+
+    @JsonProperty("quantity")
+    private Integer quantity;
+
+    @JsonProperty("useStandardPrice")
+    private Boolean useStandardPrice;
+
+    @JsonProperty("quantityUOM")
+    private String quantityUOM;
+
+    @JsonProperty("servicePeriodCount")
+    private Integer servicePeriodCount;
+
+    @JsonProperty("netUnitPrice")
+    private String netUnitPrice;
+
+    @JsonProperty("auditInfo")
+    private AuditInfo auditInfo;
+
+    @JsonProperty("currency")
+    private String currency;
+
+    @JsonProperty("taxAmount")
+    private String taxAmount;
+
+    @JsonProperty("additionalDiscount")
+    private String additionalDiscount;
+
+    @JsonProperty("discountValidationResponse")
+    private String discountValidationResponse;
+
+    // Getters and Setters
+}
+
+class AuditInfo {
+
+    @JsonProperty("createdDate")
+    private OffsetDateTime createdDate;
+
+    @JsonProperty("createdBy")
+    private String createdBy;
+
+    @JsonProperty("updatedDate")
+    private OffsetDateTime updatedDate;
+
+    @JsonProperty("updatedBy")
+    private String updatedBy;
+
+    @JsonProperty("isDeleted")
+    private Boolean isDeleted;
+
+    // Getters and Setters
+}

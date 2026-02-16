@@ -1,0 +1,71 @@
+import org.apache.camel.CamelContext;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.impl.DefaultCamelContext;
+import org.apache.camel.model.dataformat.JsonLibrary;
+import java.io.Serializable;
+import java.util.List;
+
+/**
+ * Single-file implementation for Ping/Health Check logic.
+ * Unmarshals health responses and routes alerts if the system is DEGRADED or OFFLINE.
+ */
+public class HealthCheckCamelApp {
+
+    public static void main(String[] args) throws Exception {
+        CamelContext context = new DefaultCamelContext();
+
+        context.addRoutes(new RouteBuilder() {
+            @Override
+            public void configure() throws Exception {
+                // Route to process incoming Ping Responses from various APIs
+                from("direct:monitorHealth")
+                    .unmarshal().json(JsonLibrary.Jackson, PingResponse.class)
+                    .log("Health Check for: ${body.apiName} (v${body.apiVersion}) - Status: ${body.status}")
+                    .choice()
+                        .when(simple("${body.status} == 'OFFLINE'"))
+                            .log("CRITICAL: API ${body.apiName} is OFFLINE!")
+                            .to("direct:triggerCriticalAlert")
+                        .when(simple("${body.status} == 'DEGRADED'"))
+                            .log("WARNING: API ${body.apiName} is DEGRADED. Checking dependencies...")
+                            .split(simple("${body.dependencies}"))
+                                .filter(simple("${body.status} != 'UP'"))
+                                    .log("   Dependency Failed: ${body.name} is ${body.status}")
+                                .end()
+                        .otherwise()
+                            .log("All systems normal for ${body.apiName}.")
+                    .end();
+
+                from("direct:triggerCriticalAlert")
+                    // Logic for PagerDuty, Slack, or Email notifications
+                    .to("mock:alertSystem");
+            }
+        });
+
+        context.start();
+        Thread.sleep(1000);
+        context.stop();
+    }
+
+    // --- DATA MODELS ---
+
+    public static class PingResponse implements Serializable {
+        public HealthStatus status;
+        public String apiName;
+        public String apiVersion;
+        public String timestamp;
+        public List<PingStatus> dependencies;
+    }
+
+    public static class PingStatus implements Serializable {
+        public String name;
+        public DependencyStatus status;
+    }
+
+    public enum HealthStatus {
+        OK, DEGRADED, OFFLINE
+    }
+
+    public enum DependencyStatus {
+        UP, DOWN, ERROR
+    }
+}

@@ -1,0 +1,39 @@
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import lombok.AllArgsConstructor;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import java.util.Map;
+import java.util.HashMap;
+import com.fasterxml.jackson.annotation.JsonAnySetter;
+import com.fasterxml.jackson.annotation.JsonAnyGetter;
+
+/**
+ * Spring Boot Model for SMS/Shortcode Configuration Schema.
+ * Includes support for additional dynamic properties.
+ */
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+@JsonIgnoreProperties(ignoreUnknown = false)
+public class ShortCodeDefinitionDTO {
+
+    private String longCode;
+    private String shortCode;
+    private String keyword;
+    private String countryCode;
+
+    /**
+     * Map to capture any additional properties since 'additionalProperties' is true.
+     */
+    private Map<String, Object> additionalProperties = new HashMap<>();
+
+    @JsonAnySetter
+    public void addAdditionalProperty(String key, Object value) {
+        this.additionalProperties.put(key, value);
+    }
+
+    @JsonAnyGetter
+    public Map<String, Object> getAdditionalProperties() {
+        return this.additionalProperties;
+    }
+}

@@ -1,0 +1,135 @@
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.dataformat.JsonLibrary;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import java.util.List;
+
+/**
+ * Integrated Apache Camel Routes and Data Models
+ * Generated from Order Management JSON Schemas
+ */
+public class OrderServiceRoutes extends RouteBuilder {
+
+    @Override
+    public void configure() throws Exception {
+        
+        // --- Error Handling Strategy ---
+        onException(Exception.class)
+            .handled(true)
+            .log("Error occurred: ${exception.message}")
+            .setBody(simple("{\"status\": \"Error\", \"details\": \"${exception.message}\"}"));
+
+        // --- Route: Create Order ---
+        // Processes a single Order request and returns an array of Orders
+        from("direct:createOrder")
+            .routeId("create-order-process")
+            .unmarshal().json(JsonLibrary.Jackson, Order.class)
+            .process(exchange -> {
+                Order order = exchange.getIn().getBody(Order.class);
+                // Schema Validation: required fields per schema
+                if (order.getRequestedStartDate() == null || order.getId() == null || order.getOrderNumber() == null) {
+                    throw new IllegalArgumentException("Missing required fields: requestedStartDate, id, or orderNumber");
+                }
+            })
+            // Response schema requires an array of Order objects
+            .process(exchange -> {
+                Order order = exchange.getIn().getBody(Order.class);
+                exchange.getIn().setBody(new Order[] { order });
+            })
+            .marshal().json(JsonLibrary.Jackson)
+            .log("Order created successfully: ${body}");
+
+        // --- Route: Get All Orders ---
+        // Returns an array of Order objects
+        from("direct:getOrders")
+            .routeId("get-all-orders")
+            // Logic to fetch orders from a data source would go here
+            .marshal().json(JsonLibrary.Jackson);
+
+        // --- Route: Get Order By ID ---
+        // Returns a single Order object
+        from("direct:getOrderById")
+            .routeId("get-order-by-id")
+            // Logic to fetch specific order by ID would go here
+            .marshal().json(JsonLibrary.Jackson);
+    }
+
+    // --- DATA MODELS (POJOs) MAPPED TO SCHEMA DEFINITIONS ---
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class Order {
+        private String id; // Required
+        private String name;
+        private String description;
+        private String orderNumber; // Required
+        private String requestedStartDate; // Required
+        private String salesOrderType;
+        private String salesOrderStatus;
+        private String orderCurrency;
+        private List<SalesOrderProduct> orderLineItems;
+        private Address billToAddress;
+        private Address shipToAddress;
+        private AuditInfo auditInfo;
+
+        // Getters and Setters
+        public String getId() { return id; }
+        public void setId(String id) { this.id = id; }
+        public String getOrderNumber() { return orderNumber; }
+        public void setOrderNumber(String orderNumber) { this.orderNumber = orderNumber; }
+        public String getRequestedStartDate() { return requestedStartDate; }
+        public void setRequestedStartDate(String requestedStartDate) { this.requestedStartDate = requestedStartDate; }
+        public String getSalesOrderStatus() { return salesOrderStatus; }
+        public void setSalesOrderStatus(String salesOrderStatus) { this.salesOrderStatus = salesOrderStatus; }
+        public List<SalesOrderProduct> getOrderLineItems() { return orderLineItems; }
+        public void setOrderLineItems(List<SalesOrderProduct> orderLineItems) { this.orderLineItems = orderLineItems; }
+        public Address getBillToAddress() { return billToAddress; }
+        public void setBillToAddress(Address billToAddress) { this.billToAddress = billToAddress; }
+        public Address getShipToAddress() { return shipToAddress; }
+        public void setShipToAddress(Address shipToAddress) { this.shipToAddress = shipToAddress; }
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class SalesOrderProduct {
+        private String id;
+        private String description;
+        private Double orderedQuantity;
+        private Double unitPriceAmount;
+        private Double totalPriceAmount;
+        private String orderProductNumber;
+        private String orderedQuantityUnitOfMeasure;
+        private String quantityOrderedUOM;
+        private String allocatedQuantityUnitOfMeasure;
+        private Double totalPrice;
+
+        // Getters and Setters
+        public String getOrderProductNumber() { return orderProductNumber; }
+        public void setOrderProductNumber(String orderProductNumber) { this.orderProductNumber = orderProductNumber; }
+        public Double getTotalPrice() { return totalPrice; }
+        public void setTotalPrice(Double totalPrice) { this.totalPrice = totalPrice; }
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class Address {
+        private String name;
+        private String addressLine1; // Required
+        private String addressLine2;
+        private String cityName;
+        private String stateProvinceCode;
+        private String countryCode;
+        private String postalCodeText;
+
+        // Getters and Setters
+        public String getAddressLine1() { return addressLine1; }
+        public void setAddressLine1(String addressLine1) { this.addressLine1 = addressLine1; }
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class AuditInfo {
+        private String createdDate;
+        private String createdBy;
+        private String updatedDate;
+        private String updatedBy;
+        private Boolean isDeleted;
+
+        // Getters and Setters
+    }
+}

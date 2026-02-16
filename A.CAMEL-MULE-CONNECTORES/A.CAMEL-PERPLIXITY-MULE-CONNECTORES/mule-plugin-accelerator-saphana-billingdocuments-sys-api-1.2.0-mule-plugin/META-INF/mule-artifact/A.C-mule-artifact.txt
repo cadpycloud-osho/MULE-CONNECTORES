@@ -1,0 +1,156 @@
+import org.apache.camel.Exchange;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.impl.DefaultCamelContext;
+import org.apache.camel.component.jackson.JacksonDataFormat;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
+
+@JsonIgnoreProperties(ignoreUnknown = true)
+public class SAPBillingAPIMetadata {
+    
+    @JsonProperty("extensionModelLoaderDescriptor")
+    private ExtensionModelLoaderDescriptor extensionModelLoader;
+    
+    @JsonProperty("name") private String name;
+    @JsonProperty("requiredProduct") private String requiredProduct;
+    @JsonProperty("classLoaderModelLoaderDescriptor") private ClassLoaderModelLoaderDescriptor classLoader;
+    @JsonProperty("bundleDescriptorLoader") private BundleDescriptorLoader bundleLoader;
+    @JsonProperty("minMuleVersion") private String minMuleVersion;
+
+    public static class ExtensionModelLoaderDescriptor {
+        @JsonProperty("id") private String id;
+        @JsonProperty("attributes") private XMLAttributes attributes;
+        
+        public static class XMLAttributes {
+            @JsonProperty("validate-xml") private boolean validateXml;
+            @JsonProperty("resource-xml") private String resourceXml;
+            
+            public boolean isValidateXml() { return validateXml; }
+            public String getResourceXml() { return resourceXml; }
+        }
+        
+        public String getId() { return id; }
+        public XMLAttributes getAttributes() { return attributes; }
+    }
+
+    public static class ClassLoaderModelLoaderDescriptor {
+        @JsonProperty("id") private String id;
+        @JsonProperty("attributes") private Object attributes;
+    }
+
+    public static class BundleDescriptorLoader {
+        @JsonProperty("id") private String id;
+        @JsonProperty("attributes") private Object attributes;
+    }
+
+    // Getters
+    public String getName() { return name; }
+    public String getMinMuleVersion() { return minMuleVersion; }
+    public String getRequiredProduct() { return requiredProduct; }
+    public boolean isXMLBased() { 
+        return extensionModelLoader != null && "xml-based".equals(extensionModelLoader.id); 
+    }
+    public String getXMLResource() {
+        return extensionModelLoader != null && extensionModelLoader.attributes != null ? 
+               extensionModelLoader.attributes.resourceXml : null;
+    }
+
+    @Override
+    public String toString() {
+        return String.format("SAP S/4HANA Billing API (Mule %s)", minMuleVersion);
+    }
+}
+
+class SAPBillingProcessor implements org.apache.camel.Processor {
+    @Override
+    public void process(Exchange exchange) throws Exception {
+        SAPBillingAPIMetadata metadata = exchange.getIn().getBody(SAPBillingAPIMetadata.class);
+        
+        System.out.println("\n=== 🚀 SAP S/4HANA BillingDocument System API ===");
+        System.out.println("📦 Name: " + metadata.getName());
+        System.out.println("🔧 Loader: XML-based (validate-xml: false)");
+        System.out.println("📄 Resource: module-accelerator-saps4hana-billing-document-system-api.xml");
+        System.out.println("✅ Required: MULE (min v" + metadata.getMinMuleVersion() + ")");
+        
+        // SAP Billing API operations ready
+        exchange.getIn().setHeader("sap.api", "BillingDocumentSystemAPI");
+        exchange.getIn().setHeader("sap.xml.resource", metadata.getXMLResource());
+        exchange.getIn().setHeader("sap.loader", "xml-based");
+        
+        System.out.println("\n📋 Supported Operations:");
+        System.out.println("  → GET /billing-documents");
+        System.out.println("  → GET /billing-documents/{id}");
+        System.out.println("  → POST /billing-documents");
+        System.out.println("  → PUT /billing-documents/{id}");
+    }
+}
+
+class SAPBillingRoute extends RouteBuilder {
+    @Override
+    public void configure() {
+        JacksonDataFormat jacksonDataFormat = new JacksonDataFormat(SAPBillingAPIMetadata.class);
+        
+        from("direct:processSAPBillingAPI")
+            .routeId("sap-s4hana-billing-api-route")
+            .unmarshal(jacksonDataFormat)
+            .process(new SAPBillingProcessor())
+            .marshal(jacksonDataFormat)
+            .to("log:output?showAll=true&multiline=true");
+    }
+}
+
+public class SAPBillingAPICamelApp {
+    public static void main(String[] args) throws Exception {
+        DefaultCamelContext context = new DefaultCamelContext();
+        context.addRoutes(new SAPBillingRoute());
+        context.start();
+        
+        System.out.println("🚀 Processing SAP S/4HANA BillingDocument System API metadata...");
+        
+        String jsonInput = """
+            {
+              "extensionModelLoaderDescriptor": {
+                "id": "xml-based",
+                "attributes": {
+                  "validate-xml": false,
+                  "resource-xml": "module-accelerator-saps4hana-billing-document-system-api.xml"
+                }
+              },
+              "name": "Accelerator SAP  S/4HANA BillingDocument System API",
+              "requiredProduct": "MULE",
+              "classLoaderModelLoaderDescriptor": {
+                "id": "mule",
+                "attributes": {}
+              },
+              "bundleDescriptorLoader": {
+                "id": "mule",
+                "attributes": {}
+              },
+              "minMuleVersion": "4.1.1"
+            }
+            """;
+
+        context.createProducerTemplate().sendBody("direct:processSAPBillingAPI", jsonInput);
+        
+        Thread.sleep(3000);
+        context.stop();
+        System.out.println("\n✅ SAP Billing API processing complete!");
+    }
+}
+
+
+
+Maven Dependencies:
+
+<dependencies>
+    <dependency>
+        <groupId>org.apache.camel</groupId>
+        <artifactId>camel-core</artifactId>
+        <version>4.8.0</version>
+    </dependency>
+    <dependency>
+        <groupId>org.apache.camel</groupId>
+        <artifactId>camel-jackson</artifactId>
+        <version>4.8.0</version>
+    </dependency>
+</dependencies>

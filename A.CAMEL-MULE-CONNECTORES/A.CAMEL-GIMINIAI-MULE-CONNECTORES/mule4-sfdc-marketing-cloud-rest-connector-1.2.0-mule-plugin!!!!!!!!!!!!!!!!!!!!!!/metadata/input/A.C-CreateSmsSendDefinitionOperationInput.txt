@@ -1,0 +1,77 @@
+package com.example.channel;
+
+import lombok.Data;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.stereotype.Component;
+
+@SpringBootApplication
+public class ChannelCamelApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(ChannelCamelApplication.class, args);
+    }
+
+    @Component
+    public class ChannelRoute extends RouteBuilder {
+
+        @Override
+        public void configure() throws Exception {
+
+            // Global REST Configuration
+            restConfiguration()
+                .component("servlet")
+                .bindingMode(RestBindingMode.json)
+                .apiContextPath("/api-doc");
+
+            // REST Endpoint Definition
+            rest("/api/subscription-template")
+                .post()
+                    .type(SubscriptionSchema.class)
+                    .outType(SubscriptionSchema.class)
+                    .to("direct:processSubscription")
+                
+                .get("/test")
+                    .outType(String.class)
+                    .to("direct:testEndpoint");
+
+            // Processing Route
+            from("direct:processSubscription")
+                .log("Processing Definition: ${body.name} (${body.definitionKey})")
+                .log("Message Content: ${body.content.message}")
+                .log("ShortCode: ${body.subscriptions.shortCode} | Keyword: ${body.subscriptions.keyword}")
+                // Business logic goes here
+                .setBody(body());
+
+            from("direct:testEndpoint")
+                .transform().constant("Subscription Template Camel Service is Active");
+        }
+    }
+
+    // ================= MODELS (Hierarchical POJOs) =================
+
+    @Data
+    public static class SubscriptionSchema {
+        private String definitionKey;
+        private String name;
+        private String status;
+        private String description;
+        private Content content;
+        private Subscriptions subscriptions;
+    }
+
+    @Data
+    public static class Content {
+        private String message;
+    }
+
+    @Data
+    public static class Subscriptions {
+        private String shortCode;
+        private String countryCode;
+        private String keyword;
+        private Boolean autoAddSubscriber;
+    }
+}

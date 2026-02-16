@@ -1,0 +1,41 @@
+package com.example.enumschema;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+@SpringBootApplication
+public class EnumSchemaApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(EnumSchemaApplication.class, args);
+    }
+
+    // ================= ENUM (Converted from JSON Schema) =================
+
+    public enum Schema {
+        AUTO,
+        ALWAYS,
+        NEVER
+    }
+
+    // ================= CONTROLLER =================
+
+    @RestController
+    @RequestMapping("/api/schema")
+    public static class SchemaController {
+
+        // GET all enum values
+        @GetMapping("/values")
+        public ResponseEntity<Schema[]> getAllValues() {
+            return ResponseEntity.ok(Schema.values());
+        }
+
+        // POST - Accept enum value and return it
+        @PostMapping
+        public ResponseEntity<Schema> setSchema(@RequestBody Schema schema) {
+            return ResponseEntity.ok(schema);
+        }
+    }
+}

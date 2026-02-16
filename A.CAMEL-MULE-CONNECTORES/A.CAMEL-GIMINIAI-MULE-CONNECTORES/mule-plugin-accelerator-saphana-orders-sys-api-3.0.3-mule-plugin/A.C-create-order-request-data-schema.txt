@@ -1,0 +1,112 @@
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.dataformat.JsonLibrary;
+import java.util.List;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+
+/**
+ * Apache Camel Route and Data Models for Order Processing
+ * Based on: create-order-request-data-schema.json
+ */
+public class OrderProcessingRoute extends RouteBuilder {
+
+    @Override
+    public void configure() throws Exception {
+        
+        // Error Handling
+        onException(Exception.class)
+            .handled(true)
+            .log("Error processing order: ${exception.message}")
+            .setBody(constant("Failed to process order."));
+
+        // Main Route
+        from("direct:createOrder")
+            .routeId("order-schema-processor")
+            .unmarshal().json(JsonLibrary.Jackson, Order.class)
+            .log("Processing Order Number: ${body.orderNumber}")
+            .process(exchange -> {
+                Order order = exchange.getIn().getBody(Order.class);
+                // Perform business logic here
+                // Example: Validating required fields from schema
+                if (order.getRequestedStartDate() == null || order.getOrderNumber() == null) {
+                    throw new IllegalArgumentException("Missing required fields: requestedStartDate or orderNumber");
+                }
+            })
+            .marshal().json(JsonLibrary.Jackson)
+            .log("Order processed successfully: ${body}")
+            .to("mock:result");
+    }
+
+    // --- DATA MODELS (POJOs) ---
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class Order {
+        private String id;
+        private String name;
+        private String description;
+        private String orderNumber;
+        private String requestedStartDate;
+        private String salesOrderType;
+        private String salesOrderStatus;
+        private String orderCurrency;
+        private Address billToAddress;
+        private Address shipToAddress;
+        private List<SalesOrderProduct> orderLineItems;
+        private AuditInfo auditInfo;
+
+        // Getters and Setters
+        public String getId() { return id; }
+        public void setId(String id) { this.id = id; }
+        public String getName() { return name; }
+        public void setName(String name) { this.name = name; }
+        public String getOrderNumber() { return orderNumber; }
+        public void setOrderNumber(String orderNumber) { this.orderNumber = orderNumber; }
+        public String getRequestedStartDate() { return requestedStartDate; }
+        public void setRequestedStartDate(String requestedStartDate) { this.requestedStartDate = requestedStartDate; }
+        public List<SalesOrderProduct> getOrderLineItems() { return orderLineItems; }
+        public void setOrderLineItems(List<SalesOrderProduct> orderLineItems) { this.orderLineItems = orderLineItems; }
+        // Add other getters/setters as needed...
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class SalesOrderProduct {
+        private String id;
+        private String orderProductNumber;
+        private String description;
+        private Double orderedQuantity;
+        private String orderedQuantityUnitOfMeasure;
+        private Double unitPrice;
+        private Double totalPrice;
+        private String allocatedQuantityUnitOfMeasure;
+
+        // Getters and Setters
+        public String getOrderProductNumber() { return orderProductNumber; }
+        public void setOrderProductNumber(String orderProductNumber) { this.orderProductNumber = orderProductNumber; }
+        public Double getTotalPrice() { return totalPrice; }
+        public void setTotalPrice(Double totalPrice) { this.totalPrice = totalPrice; }
+        // Add other getters/setters as needed...
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class Address {
+        private String name;
+        private String addressLine1;
+        private String cityName;
+        private String stateProvinceCode;
+        private String countryCode;
+        private String postalCodeText;
+
+        // Getters and Setters
+        public String getAddressLine1() { return addressLine1; }
+        public void setAddressLine1(String addressLine1) { this.addressLine1 = addressLine1; }
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class AuditInfo {
+        private String createdDate;
+        private String createdBy;
+        private String updatedDate;
+        private Boolean isDeleted;
+
+        // Getters and Setters
+    }
+}

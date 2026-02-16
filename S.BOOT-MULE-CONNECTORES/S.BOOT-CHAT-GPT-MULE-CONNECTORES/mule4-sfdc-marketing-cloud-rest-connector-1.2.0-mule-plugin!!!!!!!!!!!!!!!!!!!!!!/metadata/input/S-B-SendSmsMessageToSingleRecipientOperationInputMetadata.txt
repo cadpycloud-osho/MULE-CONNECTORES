@@ -1,0 +1,83 @@
+package com.example.single;
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import lombok.Data;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.Map;
+
+@SpringBootApplication
+@Validated
+public class SingleSendApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(SingleSendApplication.class, args);
+    }
+
+    // ================= CONTROLLER =================
+
+    @RestController
+    @RequestMapping("/api/send")
+    public static class SendController {
+
+        @PostMapping
+        public ResponseEntity<SingleSendRequest> sendMessage(
+                @Valid @RequestBody SingleSendRequest request) {
+
+            // Add business logic here (API call, logging, DB, etc.)
+            return ResponseEntity.ok(request);
+        }
+
+        @GetMapping("/health")
+        public String health() {
+            return "Single Send Service Running";
+        }
+    }
+
+    // ================= ROOT MODEL =================
+
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class SingleSendRequest {
+
+        @NotBlank
+        private String definitionKey;
+
+        @NotNull
+        @Valid
+        private Recipient recipient;
+
+        @Valid
+        private Subscriptions subscriptions;
+    }
+
+    // ================= RECIPIENT =================
+
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class Recipient {
+
+        private String contactKey;
+
+        @NotBlank
+        private String to;
+
+        private Map<String, Object> attributes;
+    }
+
+    // ================= SUBSCRIPTIONS =================
+
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class Subscriptions {
+
+        private Boolean resubscribe;
+    }
+}

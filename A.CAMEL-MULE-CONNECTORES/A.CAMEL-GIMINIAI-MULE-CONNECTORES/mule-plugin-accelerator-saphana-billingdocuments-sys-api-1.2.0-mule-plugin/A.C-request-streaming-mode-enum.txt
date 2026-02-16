@@ -1,0 +1,55 @@
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.dataformat.JsonLibrary;
+
+/**
+ * 1. THE DATA MODEL
+ * Represents the restricted enumeration defined in the schema.
+ */
+enum SyncMode {
+    AUTO, ALWAYS, NEVER
+}
+
+/**
+ * 2. THE CAMEL ROUTE
+ */
+public class EnumLogicRoute extends RouteBuilder {
+
+    @Override
+    public void configure() throws Exception {
+        
+        // Error handling for invalid enum values
+        onException(com.fasterxml.jackson.databind.exc.InvalidFormatException.class)
+            .log("Invalid mode received. Expected AUTO, ALWAYS, or NEVER.")
+            .handled(true)
+            .setBody(constant("Error: Invalid Enum Value"));
+
+        from("direct:processMode")
+            .routeId("enum-logic-processor")
+            
+            // Unmarshal the incoming JSON string into the Enum
+            // Note: If the input is just a quoted string like "AUTO", Jackson handles it.
+            .unmarshal().json(JsonLibrary.Jackson, SyncMode.class)
+            
+            .log("Received Sync Mode: ${body}")
+
+            // Business Logic based on the Enum value
+            .choice()
+                .when(body().isEqualTo(SyncMode.AUTO))
+                    .log("Logic: Determining synchronization automatically...")
+                    .to("direct:autoSync")
+                
+                .when(body().isEqualTo(SyncMode.ALWAYS))
+                    .log("Logic: Forcing synchronization...")
+                    .to("direct:forceSync")
+                
+                .when(body().isEqualTo(SyncMode.NEVER))
+                    .log("Logic: Skipping synchronization as requested.")
+                    .to("direct:skipSync")
+            .end();
+
+        // Placeholder endpoints
+        from("direct:autoSync").setBody(constant("Auto mode active"));
+        from("direct:forceSync").setBody(constant("Always mode active"));
+        from("direct:skipSync").setBody(constant("Never mode active"));
+    }
+}

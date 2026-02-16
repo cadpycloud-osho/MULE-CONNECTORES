@@ -1,0 +1,190 @@
+import org.apache.camel.Exchange;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.impl.DefaultCamelContext;
+import org.apache.camel.component.jackson.JacksonDataFormat;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
+
+@JsonIgnoreProperties(ignoreUnknown = true)
+public class MuleConnectorMetadata {
+    @JsonProperty("extensionModelLoaderDescriptor")
+    private ExtensionModelLoaderDescriptor extensionModelLoaderDescriptor;
+    
+    @JsonProperty("license") private License license;
+    @JsonProperty("name") private String name;
+    @JsonProperty("requiredProduct") private String requiredProduct;
+    @JsonProperty("classLoaderModelLoaderDescriptor") private ClassLoaderModelLoaderDescriptor classLoaderModelLoaderDescriptor;
+    @JsonProperty("bundleDescriptorLoader") private BundleDescriptorLoader bundleDescriptorLoader;
+    @JsonProperty("minMuleVersion") private String minMuleVersion;
+
+    // Nested POJOs - MongoDB Connector specific
+    public static class ExtensionModelLoaderDescriptor {
+        @JsonProperty("id") private String id;
+        @JsonProperty("attributes") private Attributes attributes;
+        public String getId() { return id; }
+        public void setId(String id) { this.id = id; }
+        public Attributes getAttributes() { return attributes; }
+        public void setAttributes(Attributes attributes) { this.attributes = attributes; }
+    }
+
+    public static class Attributes {
+        @JsonProperty("type") private String type;
+        @JsonProperty("version") private String version;
+        public String getType() { return type; }
+        public void setType(String type) { this.type = type; }
+        public String getVersion() { return version; }
+        public void setVersion(String version) { this.version = version; }
+    }
+
+    public static class License {
+        @JsonProperty("allowsEvaluation") private boolean allowsEvaluation;
+        public boolean isAllowsEvaluation() { return allowsEvaluation; }
+        public void setAllowsEvaluation(boolean allowsEvaluation) { this.allowsEvaluation = allowsEvaluation; }
+    }
+
+    public static class ClassLoaderModelLoaderDescriptor {
+        @JsonProperty("id") private String id;
+        @JsonProperty("attributes") private ClassLoaderAttributes attributes;
+        public String getId() { return id; }
+        public void setId(String id) { this.id = id; }
+        public ClassLoaderAttributes getAttributes() { return attributes; }
+        public void setAttributes(ClassLoaderAttributes attributes) { this.attributes = attributes; }
+    }
+
+    public static class ClassLoaderAttributes {
+        @JsonProperty("privilegedExportedPackages") private String[] privilegedExportedPackages = {};
+        @JsonProperty("privilegedArtifactIds") private String[] privilegedArtifactIds = {};
+        @JsonProperty("exportedPackages") private String[] exportedPackages = {};
+        @JsonProperty("exportedResources") private String[] exportedResources = {};
+        
+        public String[] getExportedPackages() { return exportedPackages; }
+        public String[] getPrivilegedExportedPackages() { return privilegedExportedPackages; }
+    }
+
+    public static class BundleDescriptorLoader {
+        @JsonProperty("id") private String id;
+        @JsonProperty("attributes") private Object attributes;
+        public String getId() { return id; }
+        public void setId(String id) { this.id = id; }
+    }
+
+    // Standard getters
+    public ExtensionModelLoaderDescriptor getExtensionModelLoaderDescriptor() { return extensionModelLoaderDescriptor; }
+    public License getLicense() { return license; }
+    public String getName() { return name; }
+    public String getRequiredProduct() { return requiredProduct; }
+    public String getMinMuleVersion() { return minMuleVersion; }
+
+    public String getVersion() {
+        return extensionModelLoaderDescriptor != null && 
+               extensionModelLoaderDescriptor.attributes != null ? 
+               extensionModelLoaderDescriptor.attributes.version : "N/A";
+    }
+
+    @Override
+    public String toString() {
+        return String.format("MongoDB Connector v%s (Mule EE)", getVersion());
+    }
+}
+
+class MongoDBConnectorProcessor implements org.apache.camel.Processor {
+    @Override
+    public void process(Exchange exchange) throws Exception {
+        MuleConnectorMetadata metadata = exchange.getIn().getBody(MuleConnectorMetadata.class);
+        
+        System.out.println("\n=== MongoDB Connector v6.3.11 Analysis ===");
+        System.out.println("📦 Name: " + metadata.getName());
+        System.out.println("🆔 Version: " + metadata.getVersion());
+        System.out.println("🔗 Extension: com.mulesoft.connector.mongo.internal.extension.MongoConnector");
+        System.out.println("⚡ Exported API: com.mulesoft.connector.mongo.api");
+        System.out.println("🏢 Required: MULE_EE (min v" + metadata.getMinMuleVersion() + ")");
+        System.out.println("✅ Evaluation: " + metadata.getLicense().isAllowsEvaluation());
+        
+        // MongoDB operations example headers
+        exchange.getIn().setHeader("mongo.collection", "users");
+        exchange.getIn().setHeader("mongo.operation", "find");
+        exchange.getIn().setHeader("mongo.version", metadata.getVersion());
+        
+        System.out.println("\n🚀 Ready for MongoDB operations: insert, find, update, delete");
+    }
+}
+
+class MongoDBConnectorRoute extends RouteBuilder {
+    @Override
+    public void configure() {
+        JacksonDataFormat jacksonDataFormat = new JacksonDataFormat(MuleConnectorMetadata.class);
+        
+        from("direct:processMongoConnector")
+            .routeId("mongodb-connector-metadata-route")
+            .unmarshal(jacksonDataFormat)
+            .process(new MongoDBConnectorProcessor())
+            .marshal(jacksonDataFormat)
+            .to("log:output?showAll=true&multiline=true");
+    }
+}
+
+public class MongoDBConnectorCamelApp {
+    public static void main(String[] args) throws Exception {
+        var context = new DefaultCamelContext();
+        context.addRoutes(new MongoDBConnectorRoute());
+        context.start();
+        
+        System.out.println("🚀 Processing MongoDB Connector Metadata (v6.3.11)...");
+        
+        String jsonInput = """
+            {
+              "extensionModelLoaderDescriptor": {
+                "id": "java",
+                "attributes": {
+                  "type": "com.mulesoft.connector.mongo.internal.extension.MongoConnector",
+                  "version": "6.3.11"
+                }
+              },
+              "license": {
+                "allowsEvaluation": true
+              },
+              "name": "MongoDB",
+              "requiredProduct": "MULE_EE",
+              "classLoaderModelLoaderDescriptor": {
+                "id": "mule",
+                "attributes": {
+                  "privilegedExportedPackages": [],
+                  "privilegedArtifactIds": [],
+                  "exportedPackages": [
+                    "com.mulesoft.connector.mongo.api"
+                  ],
+                  "exportedResources": []
+                }
+              },
+              "bundleDescriptorLoader": {
+                "id": "mule",
+                "attributes": {}
+              },
+              "minMuleVersion": "4.1.1"
+            }
+            """;
+
+        context.createProducerTemplate()
+               .sendBody("direct:processMongoConnector", jsonInput);
+        
+        Thread.sleep(3000);
+        context.stop();
+        System.out.println("\n✅ MongoDB Connector processing complete!");
+    }
+}
+
+
+Maven Dependencies:
+
+<dependencies>
+    <dependency>
+        <groupId>org.apache.camel</groupId>
+        <artifactId>camel-core</artifactId>
+        <version>4.8.0</version>
+    </dependency>
+    <dependency>
+        <groupId>org.apache.camel</groupId>
+        <artifactId>camel-jackson</artifactId>
+        <version>4.8.0</version>
+    </dependency>
+</dependencies>

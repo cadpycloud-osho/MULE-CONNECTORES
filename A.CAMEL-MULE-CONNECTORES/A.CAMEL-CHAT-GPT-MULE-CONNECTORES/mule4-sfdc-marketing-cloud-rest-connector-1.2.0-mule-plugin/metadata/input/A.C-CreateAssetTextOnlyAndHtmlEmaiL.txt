@@ -1,0 +1,98 @@
+package com.example.channel;
+
+import lombok.Data;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.annotation.Bean;
+
+@SpringBootApplication
+public class ChannelTemplateApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(ChannelTemplateApplication.class, args);
+    }
+
+    // ================= CAMEL ROUTES =================
+
+    @Bean
+    public RouteBuilder channelTemplateRoute() {
+        return new RouteBuilder() {
+            @Override
+            public void configure() {
+
+                // Configure REST
+                restConfiguration()
+                        .component("servlet")
+                        .bindingMode(RestBindingMode.json);
+
+                // REST Endpoints
+                rest("/api/channel-template")
+                        .post()
+                            .type(ChannelTemplateRequest.class)
+                            .outType(ChannelTemplateRequest.class)
+                            .to("direct:receiveTemplate")
+
+                        .get("/test")
+                            .to("direct:testRoute");
+
+                // POST Route (Echo back request)
+                from("direct:receiveTemplate")
+                        .log("Received Channel Template Request: ${body}")
+                        .setBody(simple("${body}"));
+
+                // GET Test Route
+                from("direct:testRoute")
+                        .setBody(constant("Channel Template Application Running"));
+            }
+        };
+    }
+
+    // ================= MODELS =================
+
+    @Data
+    public static class ChannelTemplateRequest {
+        private String name;
+        private Channels channels;
+        private Views views;
+    }
+
+    // -------- CHANNELS --------
+
+    @Data
+    public static class Channels {
+        private Boolean email;
+        private Boolean web;
+    }
+
+    // -------- VIEWS --------
+
+    @Data
+    public static class Views {
+        private Html html;
+        private Text text;
+        private SubjectLine subjectline;
+        private PreHeader preheader;
+    }
+
+    @Data
+    public static class Html {
+        private String content;
+    }
+
+    @Data
+    public static class Text {
+        private String content;
+    }
+
+    @Data
+    public static class SubjectLine {
+        private String content;
+    }
+
+    @Data
+    public static class PreHeader {
+        private String content;
+    }
+}

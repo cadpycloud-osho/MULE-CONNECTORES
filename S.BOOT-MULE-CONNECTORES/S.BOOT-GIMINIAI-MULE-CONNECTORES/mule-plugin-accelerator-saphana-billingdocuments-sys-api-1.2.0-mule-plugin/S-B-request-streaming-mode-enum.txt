@@ -1,0 +1,46 @@
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.http.ResponseEntity;
+
+@SpringBootApplication
+public class SchemaEnumApplication {
+    public static void main(String[] args) {
+        SpringApplication.run(SchemaEnumApplication.class, args);
+    }
+}
+
+// --- CONTROLLER ---
+
+@RestController
+@RequestMapping("/api/config")
+class SchemaController {
+
+    /**
+     * Receives the SchemaEnum. 
+     * Example POST body: "AUTO"
+     */
+    @PostMapping("/setting")
+    public ResponseEntity<String> updateSetting(@RequestBody SchemaEnum mode) {
+        return ResponseEntity.ok("Schema mode set to: " + mode);
+    }
+
+    /**
+     * Example GET usage: /api/config/setting?mode=ALWAYS
+     */
+    @GetMapping("/setting")
+    public ResponseEntity<SchemaEnum> getSetting(@RequestParam SchemaEnum mode) {
+        return ResponseEntity.ok(mode);
+    }
+}
+
+// --- DATA MODEL ---
+
+/**
+ * Represents the "schema" definition from the JSON Schema.
+ */
+enum SchemaEnum {
+    AUTO, 
+    ALWAYS, 
+    NEVER
+}

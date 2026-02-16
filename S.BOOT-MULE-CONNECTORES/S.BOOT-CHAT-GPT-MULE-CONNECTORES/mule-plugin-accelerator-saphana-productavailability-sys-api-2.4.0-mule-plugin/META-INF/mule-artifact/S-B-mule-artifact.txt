@@ -1,0 +1,70 @@
+package com.example.demo.config;
+
+import jakarta.validation.constraints.NotBlank;
+import lombok.Data;
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.validation.annotation.Validated;
+
+/**
+ * Represents configuration equivalent of Mule Extension descriptor
+ * for Accelerator Product Availability System API.
+ */
+@Data
+@Validated
+@Configuration
+@ConfigurationProperties(prefix = "accelerator.product-availability")
+public class AcceleratorProductAvailabilityConfig {
+
+    /**
+     * Extension model loader configuration
+     */
+    private ExtensionModelLoaderDescriptor extensionModelLoaderDescriptor;
+
+    /**
+     * Name of the API
+     */
+    @NotBlank
+    private String name;
+
+    /**
+     * Required product (e.g., MULE)
+     */
+    @NotBlank
+    private String requiredProduct;
+
+    /**
+     * Class loader descriptor
+     */
+    private Descriptor classLoaderModelLoaderDescriptor;
+
+    /**
+     * Bundle descriptor loader
+     */
+    private Descriptor bundleDescriptorLoader;
+
+    /**
+     * Minimum Mule version
+     */
+    @NotBlank
+    private String minMuleVersion;
+
+
+    @Data
+    public static class ExtensionModelLoaderDescriptor {
+        private String id;
+        private Attributes attributes;
+    }
+
+    @Data
+    public static class Attributes {
+        private Boolean validateXml;
+        private String resourceXml;
+    }
+
+    @Data
+    public static class Descriptor {
+        private String id;
+        private Object attributes; // empty object in JSON
+    }
+}

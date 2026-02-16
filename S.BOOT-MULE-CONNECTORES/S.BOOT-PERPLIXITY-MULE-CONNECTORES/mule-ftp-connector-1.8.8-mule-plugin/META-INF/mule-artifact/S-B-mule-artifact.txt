@@ -1,0 +1,232 @@
+@SpringBootApplication
+public class FtpConnectorApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(FtpConnectorApplication.class, args);
+    }
+
+    @Bean
+    @ConfigurationProperties(prefix = "ftp")
+    public FtpProperties ftpProperties() {
+        return new FtpProperties();
+    }
+
+    @Bean
+    public FtpClient ftpClient(FtpProperties properties) {
+        return new FtpClient(properties);
+    }
+
+    @Bean
+    public ExtensionModelLoaderDescriptor extensionModelLoaderDescriptor() {
+        ExtensionModelLoaderDescriptor descriptor = new ExtensionModelLoaderDescriptor();
+        descriptor.setId("java");
+        Map<String, Object> attributes = new HashMap<>();
+        attributes.put("type", "org.mule.extension.ftp.internal.FtpConnector");
+        attributes.put("version", "1.8.8");
+        descriptor.setAttributes(attributes);
+        return descriptor;
+    }
+
+    @RestController
+    @RequestMapping("/ftp")
+    public static class FtpController {
+
+        private final FtpClient ftpClient;
+
+        public FtpController(FtpClient ftpClient) {
+            this.ftpClient = ftpClient;
+        }
+
+        @PostMapping("/connect")
+        public ResponseEntity<Map<String, Object>> connect() {
+            Map<String, Object> response = new HashMap<>();
+            try {
+                ftpClient.connect();
+                response.put("status", "success");
+                response.put("message", "FTP connection established");
+            } catch (Exception e) {
+                response.put("status", "error");
+                response.put("message", "Connection failed: " + e.getMessage());
+            }
+            return ResponseEntity.ok(response);
+        }
+
+        @PostMapping("/upload")
+        public ResponseEntity<Map<String, Object>> uploadFile(
+                @RequestParam("file") MultipartFile file,
+                @RequestParam(value = "remotePath", defaultValue = "/") String remotePath) {
+            
+            Map<String, Object> response = new HashMap<>();
+            try {
+                ftpClient.connect();
+                boolean success = ftpClient.upload(file.getBytes(), remotePath + "/" + file.getOriginalFilename());
+                ftpClient.disconnect();
+                
+                response.put("status", success ? "success" : "error");
+                response.put("filename", file.getOriginalFilename());
+                response.put("remotePath", remotePath);
+                response.put("message", success ? "File uploaded successfully" : "Upload failed");
+            } catch (Exception e) {
+                response.put("status", "error");
+                response.put("message", e.getMessage());
+            }
+            return ResponseEntity.ok(response);
+        }
+
+        @GetMapping("/list/{remotePath:.*}")
+        public ResponseEntity<Map<String, Object>> listFiles(@PathVariable String remotePath) {
+            Map<String, Object> response = new HashMap<>();
+            try {
+                ftpClient.connect();
+                List<String> files = ftpClient.listFiles(remotePath.isEmpty() ? "/" : "/" + remotePath);
+                ftpClient.disconnect();
+                
+                response.put("status", "success");
+                response.put("path", remotePath);
+                response.put("files", files);
+            } catch (Exception e) {
+                response.put("status", "error");
+                response.put("message", e.getMessage());
+            }
+            return ResponseEntity.ok(response);
+        }
+
+        @DeleteMapping("/delete/{remotePath:.*}")
+        public ResponseEntity<Map<String, Object>> deleteFile(@PathVariable String remotePath) {
+            Map<String, Object> response = new HashMap<>();
+            try {
+                ftpClient.connect();
+                boolean success = ftpClient.deleteFile("/" + remotePath);
+                ftpClient.disconnect();
+                
+                response.put("status", success ? "success" : "error");
+                response.put("path", remotePath);
+                response.put("message", success ? "File deleted" : "Delete failed");
+            } catch (Exception e) {
+                response.put("status", "error");
+                response.put("message", e.getMessage());
+            }
+            return ResponseEntity.ok(response);
+        }
+
+        @GetMapping("/info")
+        public ResponseEntity<Map<String, Object>> connectorInfo() {
+            Map<String, Object> response = new HashMap<>();
+            response.put("name", "FTP");
+            response.put("version", "1.8.8");
+            response.put("minMuleVersion", "4.1.2");
+            response.put("requiredProduct", "MULE");
+            return ResponseEntity.ok(response);
+        }
+    }
+
+    @Service
+    public static class FtpClient {
+
+        private final FtpProperties properties;
+        private org.apache.commons.net.ftp.FTPClient ftpClient;
+
+        public FtpClient(FtpProperties properties) {
+            this.properties = properties;
+        }
+
+        public void connect() throws IOException {
+            ftpClient = new org.apache.commons.net.ftp.FTPClient();
+            ftpClient.connect(properties.getHost(), properties.getPort());
+            ftpClient.login(properties.getUsername(), properties.getPassword());
+            ftpClient.enterLocalPassiveMode();
+            ftpClient.setFileType(org.apache.commons.net.ftp.FTP.BINARY_FILE_TYPE);
+        }
+
+        public boolean upload(byte[] content, String remotePath) throws IOException {
+            return ftpClient.storeFile(remotePath, new ByteArrayInputStream(content));
+        }
+
+        public List<String> listFiles(String remotePath) throws IOException {
+            String[] files = ftpClient.listNames(remotePath);
+            return files != null ? Arrays.asList(files) : Collections.emptyList();
+        }
+
+        public boolean deleteFile(String remotePath) throws IOException {
+            return ftpClient.deleteFile(remotePath);
+        }
+
+        public void disconnect() throws IOException {
+            if (ftpClient.isConnected()) {
+                ftpClient.logout();
+                ftpClient.disconnect();
+            }
+        }
+    }
+
+    @Component
+    public static class FtpInfo {
+        
+        public String getName() {
+            return "FTP";
+        }
+        
+        public String getMinMuleVersion() {
+            return "4.1.2";
+        }
+        
+        public String getRequiredProduct() {
+            return "MULE";
+        }
+        
+        public List<String> getPrivilegedExportedPackages() {
+            return Arrays.asList(
+                "org.mule.extension.ftp.internal.source",
+                "org.apache.commons.net",
+                "org.apache.commons.net.ftp",
+                "org.mule.extension.ftp.internal",
+                "org.mule.extension.ftp.internal.connection"
+            );
+        }
+        
+        public List<String> getExportedPackages() {
+            return Arrays.asList(
+                "org.mule.extension.file.common.api.matcher",
+                "org.mule.extension.file.common.api",
+                "org.mule.extension.ftp.api.ftp",
+                "org.mule.extension.ftp.api",
+                "org.mule.extension.ftp.api.proxy"
+            );
+        }
+    }
+}
+
+@Data
+@ConfigurationProperties(prefix = "ftp")
+class FtpProperties {
+    private String host = "localhost";
+    private int port = 21;
+    private String username = "anonymous";
+    private String password = "";
+}
+
+
+
+pom.xml dependencies:
+
+<dependencies>
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-web</artifactId>
+    </dependency>
+    <dependency>
+        <groupId>commons-net</groupId>
+        <artifactId>commons-net</artifactId>
+        <version>3.9.0</version>
+    </dependency>
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-actuator</artifactId>
+    </dependency>
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-configuration-processor</artifactId>
+        <optional>true</optional>
+    </dependency>
+</dependencies>
+

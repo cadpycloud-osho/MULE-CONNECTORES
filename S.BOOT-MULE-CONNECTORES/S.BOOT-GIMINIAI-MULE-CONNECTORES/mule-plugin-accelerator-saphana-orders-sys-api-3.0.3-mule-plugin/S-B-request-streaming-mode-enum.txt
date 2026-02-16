@@ -1,0 +1,32 @@
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonValue;
+import lombok.AllArgsConstructor;
+import lombok.Getter;
+
+/**
+ * Spring Boot implementation of the provided enumeration schema.
+ */
+@Getter
+@AllArgsConstructor
+public enum ExecutionMode {
+    AUTO("AUTO"),
+    ALWAYS("ALWAYS"),
+    NEVER("NEVER");
+
+    private final String value;
+
+    @JsonValue
+    public String getValue() {
+        return value;
+    }
+
+    @JsonCreator
+    public static ExecutionMode fromValue(String value) {
+        for (ExecutionMode mode : ExecutionMode.values()) {
+            if (mode.value.equalsIgnoreCase(value)) {
+                return mode;
+            }
+        }
+        throw new IllegalArgumentException("Unknown execution mode: " + value);
+    }
+}

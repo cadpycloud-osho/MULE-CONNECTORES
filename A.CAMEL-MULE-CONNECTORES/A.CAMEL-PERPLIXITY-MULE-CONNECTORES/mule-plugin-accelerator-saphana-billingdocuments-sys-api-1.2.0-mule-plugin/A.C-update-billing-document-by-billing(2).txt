@@ -1,0 +1,222 @@
+import org.apache.camel.Exchange;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.impl.DefaultCamelContext;
+import org.apache.camel.component.jackson.JacksonDataFormat;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import java.util.List;
+
+@JsonIgnoreProperties(ignoreUnknown = true)
+public class ResultMessageSchema {
+    
+    @JsonProperty("$schema") private String schemaVersion;
+    @JsonProperty("$ref") private String rootRef;
+    @JsonProperty("definitions") private Definitions definitions;
+
+    public static class Definitions {
+        @JsonProperty("ResultMessage") private ResultMessage resultMessage;
+        @JsonProperty("ResultParameter") private ResultParameter resultParameter;
+        
+        public ResultMessage getResultMessage() { return resultMessage; }
+    }
+
+    public static class ResultMessage {
+        @JsonProperty("required") private List<String> required = List.of("severity", "code");
+        @JsonProperty("properties") private Object properties;
+        
+        @JsonProperty("severity") private SeverityField severity;
+        public SeverityField getSeverity() { return severity; }
+        public List<String> getRequired() { return required; }
+    }
+
+    public static class SeverityField {
+        @JsonProperty("enum") private List<String> enumValues = List.of("INFO", "WARNING", "ERROR");
+        public List<String> getEnumValues() { return enumValues; }
+    }
+
+    public static class ResultParameter {
+        @JsonProperty("required") private List<String> required = List.of("paramName", "paramValue");
+    }
+
+    // Runtime ResultMessage data class
+    public static class ResultMessageData {
+        @JsonProperty("severity") private String severity;
+        @JsonProperty("code") private String code;
+        @JsonProperty("message") private String message;
+        @JsonProperty("parameters") private List<ResultParameterData> parameters;
+        
+        public static class ResultParameterData {
+            @JsonProperty("paramName") private String paramName;
+            @JsonProperty("paramValue") private String paramValue;
+        }
+        
+        public boolean isValid() {
+            return severity != null && code != null &&
+                   List.of("INFO", "WARNING", "ERROR").contains(severity);
+        }
+        
+        public String getSeverityIcon() {
+            return switch (severity) {
+                case "INFO" -> "ℹ️";
+                case "WARNING" -> "⚠️";
+                case "ERROR" -> "❌";
+                default -> "📄";
+            };
+        }
+    }
+}
+
+class ResultMessageProcessor implements org.apache.camel.Processor {
+    @Override
+    public void process(Exchange exchange) throws Exception {
+        ResultMessageSchema schema = exchange.getIn().getBody(ResultMessageSchema.class);
+        
+        System.out.println("\n=== 📋 ResultMessage Schema Analysis ===");
+        System.out.println("✅ REQUIRED: severity ∈ {INFO, WARNING, ERROR}, code");
+        System.out.println("📝 OPTIONAL: message, parameters[]");
+        System.out.println("🔗 parameters → paramName + paramValue");
+        System.out.println("🎯 Error reporting & diagnostics");
+    }
+}
+
+class ResultMessageValidationProcessor implements org.apache.camel.Processor {
+    @Override
+    public void process(Exchange exchange) throws Exception {
+        ResultMessageSchema.ResultMessageData msg = 
+            exchange.getIn().getBody(ResultMessageSchema.ResultMessageData.class);
+        
+        System.out.println("\n🎯 ResultMessage Processing:");
+        System.out.printf("%s [%s] %s%n", 
+            msg.getSeverityIcon(), msg.code, msg.message);
+        
+        if (msg.parameters != null && !msg.parameters.isEmpty()) {
+            System.out.println("📊 Parameters:");
+            for (var param : msg.parameters) {
+                System.out.printf("  → %s=%s%n", param.paramName, param.paramValue);
+            }
+        }
+        
+        boolean valid = msg.isValid();
+        System.out.println(valid ? "✅ VALID" : "❌ INVALID");
+        
+        exchange.getIn().setHeader("msg.valid", valid);
+        exchange.getIn().setHeader("msg.severity", msg.severity);
+    }
+}
+
+class ResultMessageRoute extends RouteBuilder {
+    @Override
+    public void configure() {
+        JacksonDataFormat schemaFormat = new JacksonDataFormat(ResultMessageSchema.class);
+        JacksonDataFormat dataFormat = new JacksonDataFormat(ResultMessageSchema.ResultMessageData.class);
+        
+        from("direct:analyzeResultSchema")
+            .unmarshal(schemaFormat)
+            .process(new ResultMessageProcessor())
+            .to("log:schema");
+            
+        from("direct:processResultMessage")
+            .unmarshal(dataFormat)
+            .process(new ResultMessageValidationProcessor())
+            .choice()
+                .when(header("msg.severity").isEqualTo("ERROR"))
+                    .to("log:errors")
+                .when(header("msg.severity").isEqualTo("WARNING"))
+                    .to("log:warnings")
+                .otherwise()
+                    .to("log:info");
+    }
+}
+
+public class ResultMessageCamelApp {
+    public static void main(String[] args) throws Exception {
+        DefaultCamelContext context = new DefaultCamelContext();
+        context.addRoutes(new ResultMessageRoute());
+        context.start();
+        
+        // Schema processing
+        String schemaJson = """
+        {
+          "$schema": "http://json-schema.org/draft-04/schema#",
+          "$ref": "#/definitions/ResultMessage",
+          "definitions": {
+            "ResultMessage": {
+              "type": "object",
+              "additionalProperties": true,
+              "required": ["severity", "code"],
+              "properties": {
+                "severity": {"enum": ["INFO","WARNING","ERROR"], "type": "string"},
+                "code": {"type": "string"},
+                "message": {"type": "string"},
+                "parameters": {"items": {"$ref": "#/definitions/ResultParameter"}, "type": "array"}
+              }
+            },
+            "ResultParameter": {
+              "type": "object",
+              "additionalProperties": true,
+              "required": ["paramName","paramValue"],
+              "properties": {
+                "paramName": {"type": "string"},
+                "paramValue": {"type": "string"}
+              }
+            }
+          }
+        }
+        """;
+
+        // Sample messages
+        String infoMsg = """
+        {
+          "severity": "INFO",
+          "code": "API_1001",
+          "message": "Batch processing completed",
+          "parameters": [
+            {"paramName": "recordsProcessed", "paramValue": "1500"},
+            {"paramName": "duration", "paramValue": "2.3s"}
+          ]
+        }
+        """;
+
+        String errorMsg = """
+        {
+          "severity": "ERROR",
+          "code": "DB_5001",
+          "message": "Database connection failed",
+          "parameters": [{"paramName": "endpoint", "paramValue": "jdbc:oracle://prod"}]
+        }
+        """;
+
+        String warningMsg = """
+        {
+          "severity": "WARNING",
+          "code": "SEC_2001",
+          "message": "Suspicious login attempt detected"
+        }
+        """;
+
+        context.createProducerTemplate().sendBody("direct:analyzeResultSchema", schemaJson);
+        context.createProducerTemplate().sendBody("direct:processResultMessage", infoMsg);
+        context.createProducerTemplate().sendBody("direct:processResultMessage", errorMsg);
+        context.createProducerTemplate().sendBody("direct:processResultMessage", warningMsg);
+        
+        Thread.sleep(2000);
+        context.stop();
+    }
+}
+
+
+Maven Dependencies:
+
+<dependencies>
+    <dependency>
+        <groupId>org.apache.camel</groupId>
+        <artifactId>camel-core</artifactId>
+        <version>4.8.0</version>
+    </dependency>
+    <dependency>
+        <groupId>org.apache.camel</groupId>
+        <artifactId>camel-jackson</artifactId>
+        <version>4.8.0</version>
+    </dependency>
+</dependencies>
+

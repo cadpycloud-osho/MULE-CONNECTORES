@@ -1,0 +1,163 @@
+package com.example.jms;
+
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.annotation.*;
+import org.springframework.jms.annotation.EnableJms;
+import org.springframework.jms.annotation.JmsListener;
+import org.springframework.jms.core.JmsTemplate;
+import org.springframework.jms.config.DefaultJmsListenerContainerFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.web.bind.annotation.*;
+
+import javax.jms.ConnectionFactory;
+import javax.jms.Session;
+
+import org.apache.activemq.ActiveMQConnectionFactory;
+
+/**
+ * Pure Spring Boot JMS Connector
+ * Converted from Mule JMS Connector (v1.9.0)
+ */
+
+@Configuration
+@EnableJms
+@EnableConfigurationProperties(JmsConnector.JmsProperties.class)
+public class JmsConnector {
+
+    /**
+     * Configuration Properties
+     */
+    @ConfigurationProperties(prefix = "cadpy.connector.jms")
+    public static class JmsProperties {
+
+        private String brokerUrl;
+        private String username;
+        private String password;
+        private boolean pubSubDomain = false; // false = Queue, true = Topic
+
+        public String getBrokerUrl() { return brokerUrl; }
+        public void setBrokerUrl(String brokerUrl) { this.brokerUrl = brokerUrl; }
+
+        public String getUsername() { return username; }
+        public void setUsername(String username) { this.username = username; }
+
+        public String getPassword() { return password; }
+        public void setPassword(String password) { this.password = password; }
+
+        public boolean isPubSubDomain() { return pubSubDomain; }
+        public void setPubSubDomain(boolean pubSubDomain) { this.pubSubDomain = pubSubDomain; }
+    }
+
+    /**
+     * ActiveMQ Connection Factory
+     */
+    @Bean
+    public ConnectionFactory connectionFactory(JmsProperties properties) {
+        ActiveMQConnectionFactory factory =
+                new ActiveMQConnectionFactory(
+                        properties.getUsername(),
+                        properties.getPassword(),
+                        properties.getBrokerUrl()
+                );
+        return factory;
+    }
+
+    /**
+     * JMS Template (Producer)
+     */
+    @Bean
+    public JmsTemplate jmsTemplate(ConnectionFactory connectionFactory, JmsProperties properties) {
+        JmsTemplate template = new JmsTemplate(connectionFactory);
+        template.setPubSubDomain(properties.isPubSubDomain());
+        return template;
+    }
+
+    /**
+     * Listener Factory (Consumer)
+     */
+    @Bean
+    public DefaultJmsListenerContainerFactory jmsListenerContainerFactory(
+            ConnectionFactory connectionFactory,
+            JmsProperties properties
+    ) {
+        DefaultJmsListenerContainerFactory factory =
+                new DefaultJmsListenerContainerFactory();
+        factory.setConnectionFactory(connectionFactory);
+        factory.setPubSubDomain(properties.isPubSubDomain());
+        factory.setSessionAcknowledgeMode(Session.AUTO_ACKNOWLEDGE);
+        return factory;
+    }
+
+    /**
+     * JMS Service (Send / Receive)
+     */
+    @Service
+    public static class JmsService {
+
+        private final JmsTemplate jmsTemplate;
+
+        public JmsService(JmsTemplate jmsTemplate) {
+            this.jmsTemplate = jmsTemplate;
+        }
+
+        // Send Message
+        public void send(String destination, String message) {
+            jmsTemplate.convertAndSend(destination, message);
+        }
+
+        // Receive Message (Synchronous)
+        public String receive(String destination) {
+            return (String) jmsTemplate.receiveAndConvert(destination);
+        }
+    }
+
+    /**
+     * REST Controller to Trigger JMS
+     */
+    @RestController
+    @RequestMapping("/api/jms")
+    public static class JmsController {
+
+        private final JmsService jmsService;
+
+        public JmsController(JmsService jmsService) {
+            this.jmsService = jmsService;
+        }
+
+        @PostMapping("/send/{destination}")
+        public String sendMessage(@PathVariable String destination,
+                                  @RequestBody String message) {
+            jmsService.send(destination, message);
+            return "Message sent to " + destination;
+        }
+    }
+
+    /**
+     * JMS Listener (Consumer)
+     */
+    @Component
+    public static class JmsConsumer {
+
+        @JmsListener(destination = "test.queue")
+        public void receive(String message) {
+            System.out.println("Received JMS Message: " + message);
+        }
+    }
+}
+
+
+Required Maven Dependencies:
+
+
+<dependencies>
+
+    <!-- Spring JMS -->
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-activemq</artifactId>
+    </dependency>
+
+    <!-- If using other brokers, replace activemq with proper client -->
+
+</dependencies>

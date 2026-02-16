@@ -1,0 +1,148 @@
+package com.enterprise.camel;
+
+import org.apache.camel.*;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.impl.DefaultCamelContext;
+import org.apache.camel.model.rest.RestBindingMode;
+
+import java.time.OffsetDateTime;
+import java.util.*;
+
+public class S4HanaOrdersSystemApiApp {
+
+    public static void main(String[] args) throws Exception {
+
+        CamelContext context = new DefaultCamelContext();
+
+        context.addRoutes(new RouteBuilder() {
+
+            @Override
+            public void configure() {
+
+                // =====================================================
+                // GLOBAL ERROR HANDLING
+                // =====================================================
+
+                errorHandler(deadLetterChannel("direct:dlq")
+                        .maximumRedeliveries(3)
+                        .redeliveryDelay(1000));
+
+                onException(Exception.class)
+                        .handled(true)
+                        .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(500))
+                        .setBody(simple("{\"status\":\"ERROR\",\"message\":\"Internal Server Error\"}"));
+
+                // =====================================================
+                // REST CONFIGURATION
+                // =====================================================
+
+                restConfiguration()
+                        .component("netty-http")
+                        .host("0.0.0.0")
+                        .port(8080)
+                        .bindingMode(RestBindingMode.json);
+
+                // =====================================================
+                // ORDERS API
+                // =====================================================
+
+                rest("/s4hana/orders")
+                        .post()
+                            .produces("application/json")
+                            .consumes("application/json")
+                            .to("direct:create-order")
+
+                        .get("/{orderId}")
+                            .produces("application/json")
+                            .to("direct:get-order")
+
+                        .put("/{orderId}")
+                            .produces("application/json")
+                            .consumes("application/json")
+                            .to("direct:update-order");
+
+                // =====================================================
+                // CREATE ORDER
+                // =====================================================
+
+                from("direct:create-order")
+                        .routeId("create-order-route")
+                        .process(exchange -> {
+
+                            Map<String, Object> body =
+                                    exchange.getIn().getBody(Map.class);
+
+                            String orderId = UUID.randomUUID().toString();
+
+                            body.put("id", orderId);
+                            body.put("status", "CREATED");
+                            body.put("createdDate", OffsetDateTime.now().toString());
+
+                            exchange.getIn().setBody(body);
+                        });
+
+                // =====================================================
+                // GET ORDER
+                // =====================================================
+
+                from("direct:get-order")
+                        .routeId("get-order-route")
+                        .process(exchange -> {
+
+                            String orderId =
+                                    exchange.getIn().getHeader("orderId", String.class);
+
+                            Map<String, Object> response =
+                                    new LinkedHashMap<>();
+
+                            response.put("id", orderId);
+                            response.put("orderNumber", "SO-10001");
+                            response.put("status", "CONFIRMED");
+                            response.put("requestedStartDate",
+                                    OffsetDateTime.now().toString());
+
+                            exchange.getIn().setBody(response);
+                        });
+
+                // =====================================================
+                // UPDATE ORDER
+                // =====================================================
+
+                from("direct:update-order")
+                        .routeId("update-order-route")
+                        .process(exchange -> {
+
+                            String orderId =
+                                    exchange.getIn().getHeader("orderId", String.class);
+
+                            Map<String, Object> body =
+                                    exchange.getIn().getBody(Map.class);
+
+                            body.put("id", orderId);
+                            body.put("status", "UPDATED");
+                            body.put("updatedDate",
+                                    OffsetDateTime.now().toString());
+
+                            exchange.getIn().setBody(body);
+                        });
+
+                // =====================================================
+                // DEAD LETTER QUEUE
+                // =====================================================
+
+                from("direct:dlq")
+                        .routeId("dlq-route")
+                        .log("Message moved to DLQ: ${body}");
+            }
+        });
+
+        context.start();
+
+        System.out.println("==============================================");
+        System.out.println(" SAP S/4HANA Orders System API Running");
+        System.out.println(" http://localhost:8080/s4hana/orders");
+        System.out.println("==============================================");
+
+        Thread.sleep(Long.MAX_VALUE);
+    }
+}

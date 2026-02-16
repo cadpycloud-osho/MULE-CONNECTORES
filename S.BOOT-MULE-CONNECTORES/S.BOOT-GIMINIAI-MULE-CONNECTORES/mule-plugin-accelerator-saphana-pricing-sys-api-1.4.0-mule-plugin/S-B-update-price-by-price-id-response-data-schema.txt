@@ -1,0 +1,70 @@
+import com.fasterxml.jackson.annotation.JsonProperty;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.ArrayList;
+import java.util.List;
+
+// --- ENUMS ---
+
+enum Severity {
+    INFO, WARNING, ERROR
+}
+
+// --- DTO MODELS ---
+
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+class ResultParameter {
+    @JsonProperty("paramName")
+    private String paramName;
+
+    @JsonProperty("paramValue")
+    private String paramValue;
+}
+
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+class ResultMessage {
+    @JsonProperty("severity")
+    private Severity severity;
+
+    @JsonProperty("code")
+    private String code;
+
+    @JsonProperty("message")
+    private String message;
+
+    @JsonProperty("parameters")
+    private List<ResultParameter> parameters = new ArrayList<>();
+}
+
+// --- CONTROLLER ---
+
+@RestController
+@RequestMapping("/api/results")
+class ResultMessageController {
+
+    @PostMapping("/process")
+    public ResponseEntity<ResultMessage> processRequest() {
+        // Example implementation of a result message
+        List<ResultParameter> params = List.of(
+            new ResultParameter("userId", "12345"),
+            new ResultParameter("attempt", "3")
+        );
+        
+        ResultMessage response = new ResultMessage(
+            Severity.ERROR,
+            "AUTH_001",
+            "Invalid login credentials provided.",
+            params
+        );
+
+        return ResponseEntity.badRequest().body(response);
+    }
+}

@@ -1,0 +1,106 @@
+package com.example.smsdefinition;
+
+import lombok.Data;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.annotation.Bean;
+
+@SpringBootApplication
+public class SmsDefinitionApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(SmsDefinitionApplication.class, args);
+    }
+
+    // ================= CAMEL ROUTE =================
+
+    @Bean
+    public RouteBuilder smsDefinitionRoute() {
+        return new RouteBuilder() {
+            @Override
+            public void configure() {
+
+                restConfiguration()
+                        .component("servlet")
+                        .bindingMode(RestBindingMode.json);
+
+                rest("/api/sms-definition")
+                        .post()
+                            .type(SmsDefinitionRequest.class)
+                            .outType(SmsDefinitionRequest.class)
+                            .to("direct:processSmsDefinition")
+
+                        .get("/test")
+                            .to("direct:testRoute");
+
+                from("direct:processSmsDefinition")
+                        .log("Received SMS Definition: ${body}")
+                        .setBody(simple("${body}"));
+
+                from("direct:testRoute")
+                        .setBody(constant("SMS Definition Camel Application Running"));
+            }
+        };
+    }
+
+    // ================= MODELS =================
+
+    @Data
+    public static class SmsDefinitionRequest {
+
+        // Required
+        private String definitionKey;
+        private String name;
+        private Content content;
+        private Subscriptions subscriptions;
+
+        // Optional
+        private String status;
+        private String description;
+    }
+
+    // -------- CONTENT --------
+
+    @Data
+    public static class Content {
+        private String message; // required
+    }
+
+    // -------- SUBSCRIPTIONS --------
+
+    @Data
+    public static class Subscriptions {
+
+        // Required
+        private String shortCode;
+        private String keyword;
+
+        // Optional
+        private String countryCode;
+        private Boolean autoAddSubscriber;
+    }
+}
+
+
+
+
+
+Required Maven Dependencies:
+
+<dependency>
+    <groupId>org.apache.camel.springboot</groupId>
+    <artifactId>camel-spring-boot-starter</artifactId>
+</dependency>
+
+<dependency>
+    <groupId>org.apache.camel.springboot</groupId>
+    <artifactId>camel-servlet-starter</artifactId>
+</dependency>
+
+<dependency>
+    <groupId>org.apache.camel</groupId>
+    <artifactId>camel-jackson</artifactId>
+</dependency>
+

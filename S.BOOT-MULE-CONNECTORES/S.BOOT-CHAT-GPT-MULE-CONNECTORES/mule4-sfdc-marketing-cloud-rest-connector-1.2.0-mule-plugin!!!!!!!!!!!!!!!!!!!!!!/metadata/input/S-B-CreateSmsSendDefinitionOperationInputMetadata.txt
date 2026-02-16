@@ -1,0 +1,86 @@
+package com.example.sms;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import lombok.Data;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.*;
+
+@SpringBootApplication
+@Validated
+public class SmsDefinitionApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(SmsDefinitionApplication.class, args);
+    }
+
+    // ================= CONTROLLER =================
+
+    @RestController
+    @RequestMapping("/api/sms-definition")
+    public static class SmsDefinitionController {
+
+        @PostMapping
+        public ResponseEntity<SmsDefinitionRequest> createDefinition(
+                @Valid @RequestBody SmsDefinitionRequest request) {
+            return ResponseEntity.ok(request);
+        }
+
+        @GetMapping("/test")
+        public String test() {
+            return "SMS Definition Application Running";
+        }
+    }
+
+    // ================= ROOT MODEL =================
+
+    @Data
+    public static class SmsDefinitionRequest {
+
+        @NotBlank
+        private String definitionKey;
+
+        @NotBlank
+        private String name;
+
+        private String status;
+        private String description;
+
+        @NotNull
+        @Valid
+        private Content content;
+
+        @NotNull
+        @Valid
+        private Subscriptions subscriptions;
+    }
+
+    // ================= CONTENT =================
+
+    @Data
+    public static class Content {
+
+        @NotBlank
+        private String message;
+    }
+
+    // ================= SUBSCRIPTIONS =================
+
+    @Data
+    public static class Subscriptions {
+
+        @NotBlank
+        private String shortCode;
+
+        private String countryCode;
+
+        @NotBlank
+        private String keyword;
+
+        private Boolean autoAddSubscriber;
+    }
+}

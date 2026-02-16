@@ -1,0 +1,190 @@
+@SpringBootApplication
+public class FileConnectorApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(FileConnectorApplication.class, args);
+    }
+
+    @Bean
+    @ConfigurationProperties(prefix = "file")
+    public FileProperties fileProperties() {
+        return new FileProperties();
+    }
+
+    @Bean
+    public FileConnectorService fileConnectorService(FileProperties properties) {
+        return new FileConnectorService(properties);
+    }
+
+    @Bean
+    public ExtensionModelLoaderDescriptor extensionModelLoaderDescriptor() {
+        ExtensionModelLoaderDescriptor descriptor = new ExtensionModelLoaderDescriptor();
+        descriptor.setId("java");
+        Map<String, Object> attributes = new HashMap<>();
+        attributes.put("type", "org.mule.extension.file.internal.FileConnector");
+        attributes.put("version", "1.5.0");
+        descriptor.setAttributes(attributes);
+        return descriptor;
+    }
+
+    @RestController
+    @RequestMapping("/file")
+    public static class FileController {
+
+        private final FileConnectorService fileService;
+
+        public FileController(FileConnectorService fileService) {
+            this.fileService = fileService;
+        }
+
+        @PostMapping("/write")
+        public ResponseEntity<Map<String, Object>> writeFile(@RequestBody FileRequest request) {
+            Map<String, Object> response = new HashMap<>();
+            try {
+                boolean success = fileService.writeFile(request.getPath(), request.getContent());
+                response.put("status", success ? "success" : "error");
+                response.put("message", success ? "File written successfully" : "Failed to write file");
+                response.put("path", request.getPath());
+            } catch (Exception e) {
+                response.put("status", "error");
+                response.put("message", e.getMessage());
+            }
+            return ResponseEntity.ok(response);
+        }
+
+        @GetMapping("/list/{path:.*}")
+        public ResponseEntity<Map<String, Object>> listFiles(@PathVariable String path) {
+            Map<String, Object> response = new HashMap<>();
+            try {
+                List<String> files = fileService.listFiles(path.isEmpty() ? "." : path);
+                response.put("status", "success");
+                response.put("path", path);
+                response.put("files", files);
+            } catch (Exception e) {
+                response.put("status", "error");
+                response.put("message", e.getMessage());
+            }
+            return ResponseEntity.ok(response);
+        }
+
+        @DeleteMapping("/delete/{path:.*}")
+        public ResponseEntity<Map<String, Object>> deleteFile(@PathVariable String path) {
+            Map<String, Object> response = new HashMap<>();
+            try {
+                boolean success = fileService.deleteFile(path);
+                response.put("status", success ? "success" : "error");
+                response.put("message", success ? "File deleted successfully" : "Failed to delete file");
+                response.put("path", path);
+            } catch (Exception e) {
+                response.put("status", "error");
+                response.put("message", e.getMessage());
+            }
+            return ResponseEntity.ok(response);
+        }
+
+        @GetMapping("/info")
+        public ResponseEntity<Map<String, Object>> connectorInfo() {
+            Map<String, Object> response = new HashMap<>();
+            response.put("name", "File");
+            response.put("version", "1.5.0");
+            response.put("minMuleVersion", "4.1.1");
+            response.put("requiredProduct", "MULE");
+            return ResponseEntity.ok(response);
+        }
+    }
+
+    @Service
+    public static class FileConnectorService {
+
+        private final FileProperties properties;
+
+        public FileConnectorService(FileProperties properties) {
+            this.properties = properties;
+        }
+
+        public boolean writeFile(String path, String content) throws IOException {
+            Path fullPath = Paths.get(properties.getWorkingDirectory(), path);
+            Files.createDirectories(fullPath.getParent());
+            Files.write(fullPath, content.getBytes());
+            return true;
+        }
+
+        public List<String> listFiles(String path) throws IOException {
+            Path fullPath = Paths.get(properties.getWorkingDirectory(), path);
+            if (!Files.exists(fullPath)) {
+                return Collections.emptyList();
+            }
+            return Files.walk(fullPath)
+                    .filter(Files::isRegularFile)
+                    .map(p -> properties.getWorkingDirectory().relativize(p.toString()))
+                    .map(Path::toString)
+                    .collect(Collectors.toList());
+        }
+
+        public boolean deleteFile(String path) {
+            try {
+                Path fullPath = Paths.get(properties.getWorkingDirectory(), path);
+                return Files.deleteIfExists(fullPath);
+            } catch (IOException e) {
+                return false;
+            }
+        }
+    }
+
+    @Component
+    public static class FileInfo {
+        
+        public String getName() {
+            return "File";
+        }
+        
+        public String getMinMuleVersion() {
+            return "4.1.1";
+        }
+        
+        public String getRequiredProduct() {
+            return "MULE";
+        }
+        
+        public List<String> getExportedPackages() {
+            return Arrays.asList(
+                "org.mule.extension.file.api.subset",
+                "org.mule.extension.file.common.api.matcher",
+                "org.mule.extension.file.common.api",
+                "org.mule.extension.file.api"
+            );
+        }
+    }
+}
+
+@Data
+public class FileRequest {
+    private String path;
+    private String content;
+}
+
+@Data
+@ConfigurationProperties(prefix = "file")
+class FileProperties {
+    private String workingDirectory = "./data";
+}
+
+
+pom.xml dependencies:
+
+<dependencies>
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-web</artifactId>
+    </dependency>
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-actuator</artifactId>
+    </dependency>
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-configuration-processor</artifactId>
+        <optional>true</optional>
+    </dependency>
+</dependencies>
+

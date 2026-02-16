@@ -1,0 +1,114 @@
+package com.example.camel.s3;
+
+import org.apache.camel.CamelContext;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.component.aws2.s3.AWS2S3Component;
+import org.apache.camel.component.aws2.s3.AWS2S3Constants;
+import org.apache.camel.main.Main;
+
+import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
+import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
+import software.amazon.awssdk.regions.Region;
+import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.model.*;
+
+import java.nio.charset.StandardCharsets;
+
+public class CamelS3App {
+
+    public static void main(String[] args) throws Exception {
+
+        // ================= AWS CONFIG =================
+        AwsBasicCredentials credentials = AwsBasicCredentials.create(
+                "YOUR_ACCESS_KEY",
+                "YOUR_SECRET_KEY"
+        );
+
+        S3Client s3Client = S3Client.builder()
+                .region(Region.AP_SOUTH_1) // Change region if needed
+                .credentialsProvider(StaticCredentialsProvider.create(credentials))
+                .build();
+
+        // ================= CAMEL MAIN =================
+        Main main = new Main();
+
+        main.configure().addRoutesBuilder(new RouteBuilder() {
+            @Override
+            public void configure() {
+
+                // Register S3 component
+                AWS2S3Component s3Component = new AWS2S3Component();
+                s3Component.getConfiguration().setAmazonS3Client(s3Client);
+                getContext().addComponent("aws2-s3", s3Component);
+
+                // ================= CREATE BUCKET =================
+                from("direct:createBucket")
+                        .setHeader(AWS2S3Constants.BUCKET_NAME, constant("my-camel-bucket-demo"))
+                        .setHeader(AWS2S3Constants.OPERATION, constant("createBucket"))
+                        .to("aws2-s3://dummy");
+
+                // ================= UPLOAD FILE =================
+                from("direct:uploadFile")
+                        .setHeader(AWS2S3Constants.BUCKET_NAME, constant("my-camel-bucket-demo"))
+                        .setHeader(AWS2S3Constants.KEY, constant("sample.txt"))
+                        .setHeader(AWS2S3Constants.OPERATION, constant("putObject"))
+                        .setBody(constant("Hello from Apache Camel S3!".getBytes(StandardCharsets.UTF_8)))
+                        .to("aws2-s3://dummy");
+
+                // ================= DOWNLOAD FILE =================
+                from("direct:downloadFile")
+                        .setHeader(AWS2S3Constants.BUCKET_NAME, constant("my-camel-bucket-demo"))
+                        .setHeader(AWS2S3Constants.KEY, constant("sample.txt"))
+                        .setHeader(AWS2S3Constants.OPERATION, constant("getObject"))
+                        .to("aws2-s3://dummy")
+                        .process(exchange -> {
+                            byte[] content = exchange.getMessage().getBody(byte[].class);
+                            System.out.println("Downloaded Content: " + new String(content));
+                        });
+
+                // ================= DELETE FILE =================
+                from("direct:deleteFile")
+                        .setHeader(AWS2S3Constants.BUCKET_NAME, constant("my-camel-bucket-demo"))
+                        .setHeader(AWS2S3Constants.KEY, constant("sample.txt"))
+                        .setHeader(AWS2S3Constants.OPERATION, constant("deleteObject"))
+                        .to("aws2-s3://dummy");
+            }
+        });
+
+        // Start Camel
+        main.start();
+
+        CamelContext context = main.getCamelContext();
+
+        // Trigger operations
+        context.createProducerTemplate().sendBody("direct:createBucket", null);
+        Thread.sleep(2000);
+
+        context.createProducerTemplate().sendBody("direct:uploadFile", null);
+        context.createProducerTemplate().sendBody("direct:downloadFile", null);
+        context.createProducerTemplate().sendBody("direct:deleteFile", null);
+
+        Thread.sleep(5000);
+        main.stop();
+    }
+}
+
+
+
+
+
+
+Required Maven Dependencies:
+
+<dependency>
+    <groupId>org.apache.camel</groupId>
+    <artifactId>camel-main</artifactId>
+    <version>4.4.0</version>
+</dependency>
+
+<dependency>
+    <groupId>org.apache.camel</groupId>
+    <artifactId>camel-aws2-s3</artifactId>
+    <version>4.4.0</version>
+</dependency>
+

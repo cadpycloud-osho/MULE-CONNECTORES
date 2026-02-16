@@ -1,0 +1,255 @@
+package com.example.camelmessage;
+
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.apache.camel.component.jackson.JacksonDataFormat;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.stereotype.Component;
+
+import java.util.List;
+
+/**
+ * Pure Apache Camel Single File Application
+ * Converts provided JSON Schema into Camel REST service with full POJO model.
+ */
+@SpringBootApplication
+public class CamelMessageApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(CamelMessageApplication.class, args);
+    }
+
+    // ============================================================
+    // CAMEL ROUTE
+    // ============================================================
+
+    @Component
+    public static class MessageRoute extends RouteBuilder {
+
+        @Override
+        public void configure() {
+
+            restConfiguration()
+                    .component("servlet")
+                    .bindingMode(RestBindingMode.json);
+
+            rest("/messages")
+                    .post()
+                    .type(Message.class)
+                    .outType(Message.class)
+                    .to("direct:processMessage");
+
+            from("direct:processMessage")
+                    .routeId("message-processing-route")
+                    .log("Received Message: ${body.subject}")
+                    .process(exchange -> {
+                        Message message = exchange.getIn().getBody(Message.class);
+                        // Example processing logic
+                        if (message.getSummary() == null) {
+                            message.setSummary("Auto-generated summary");
+                        }
+                        exchange.getMessage().setBody(message);
+                    })
+                    .log("Processed Message Successfully");
+        }
+    }
+
+    // ============================================================
+    // ROOT MESSAGE CLASS
+    // ============================================================
+
+    public static class Message {
+
+        private String id;
+        private String replyToId;
+        private From from;
+        private String etag;
+        private String messageType;
+        private String createdDateTime;
+        private String lastModifiedDateTime;
+        private String lastEditedDateTime;
+        private String deletedDateTime;
+        private String subject;
+        private Body body;
+        private String summary;
+        private List<Attachment> attachments;
+        private List<Mention> mentions;
+        private String importance;
+        private PolicyViolation policyViolation;
+        private String locale;
+
+        // Getters and Setters
+        public String getId() { return id; }
+        public void setId(String id) { this.id = id; }
+
+        public String getReplyToId() { return replyToId; }
+        public void setReplyToId(String replyToId) { this.replyToId = replyToId; }
+
+        public From getFrom() { return from; }
+        public void setFrom(From from) { this.from = from; }
+
+        public String getEtag() { return etag; }
+        public void setEtag(String etag) { this.etag = etag; }
+
+        public String getMessageType() { return messageType; }
+        public void setMessageType(String messageType) { this.messageType = messageType; }
+
+        public String getCreatedDateTime() { return createdDateTime; }
+        public void setCreatedDateTime(String createdDateTime) { this.createdDateTime = createdDateTime; }
+
+        public String getLastModifiedDateTime() { return lastModifiedDateTime; }
+        public void setLastModifiedDateTime(String lastModifiedDateTime) { this.lastModifiedDateTime = lastModifiedDateTime; }
+
+        public String getLastEditedDateTime() { return lastEditedDateTime; }
+        public void setLastEditedDateTime(String lastEditedDateTime) { this.lastEditedDateTime = lastEditedDateTime; }
+
+        public String getDeletedDateTime() { return deletedDateTime; }
+        public void setDeletedDateTime(String deletedDateTime) { this.deletedDateTime = deletedDateTime; }
+
+        public String getSubject() { return subject; }
+        public void setSubject(String subject) { this.subject = subject; }
+
+        public Body getBody() { return body; }
+        public void setBody(Body body) { this.body = body; }
+
+        public String getSummary() { return summary; }
+        public void setSummary(String summary) { this.summary = summary; }
+
+        public List<Attachment> getAttachments() { return attachments; }
+        public void setAttachments(List<Attachment> attachments) { this.attachments = attachments; }
+
+        public List<Mention> getMentions() { return mentions; }
+        public void setMentions(List<Mention> mentions) { this.mentions = mentions; }
+
+        public String getImportance() { return importance; }
+        public void setImportance(String importance) { this.importance = importance; }
+
+        public PolicyViolation getPolicyViolation() { return policyViolation; }
+        public void setPolicyViolation(PolicyViolation policyViolation) { this.policyViolation = policyViolation; }
+
+        public String getLocale() { return locale; }
+        public void setLocale(String locale) { this.locale = locale; }
+    }
+
+    // ============================================================
+    // NESTED CLASSES
+    // ============================================================
+
+    public static class From {
+        private Identity application;
+        private Identity device;
+        private Identity user;
+
+        public Identity getApplication() { return application; }
+        public void setApplication(Identity application) { this.application = application; }
+
+        public Identity getDevice() { return device; }
+        public void setDevice(Identity device) { this.device = device; }
+
+        public Identity getUser() { return user; }
+        public void setUser(Identity user) { this.user = user; }
+    }
+
+    public static class Identity {
+        private String id;
+        private String displayName;
+
+        public String getId() { return id; }
+        public void setId(String id) { this.id = id; }
+
+        public String getDisplayName() { return displayName; }
+        public void setDisplayName(String displayName) { this.displayName = displayName; }
+    }
+
+    public static class Body {
+        private String content;
+        private String contentType;
+
+        public String getContent() { return content; }
+        public void setContent(String content) { this.content = content; }
+
+        public String getContentType() { return contentType; }
+        public void setContentType(String contentType) { this.contentType = contentType; }
+    }
+
+    public static class Attachment {
+        private String id;
+        private String contentType;
+        private String contentUrl;
+        private String content;
+        private String name;
+        private String thumbnailUrl;
+
+        public String getId() { return id; }
+        public void setId(String id) { this.id = id; }
+
+        public String getContentType() { return contentType; }
+        public void setContentType(String contentType) { this.contentType = contentType; }
+
+        public String getContentUrl() { return contentUrl; }
+        public void setContentUrl(String contentUrl) { this.contentUrl = contentUrl; }
+
+        public String getContent() { return content; }
+        public void setContent(String content) { this.content = content; }
+
+        public String getName() { return name; }
+        public void setName(String name) { this.name = name; }
+
+        public String getThumbnailUrl() { return thumbnailUrl; }
+        public void setThumbnailUrl(String thumbnailUrl) { this.thumbnailUrl = thumbnailUrl; }
+    }
+
+    public static class Mention {
+        private int id;
+        private String mentionText;
+        private From mentioned;
+
+        public int getId() { return id; }
+        public void setId(int id) { this.id = id; }
+
+        public String getMentionText() { return mentionText; }
+        public void setMentionText(String mentionText) { this.mentionText = mentionText; }
+
+        public From getMentioned() { return mentioned; }
+        public void setMentioned(From mentioned) { this.mentioned = mentioned; }
+    }
+
+    public static class PolicyViolation {
+        private String dlpAction;
+        private String justificationText;
+        private PolicyTip policyTip;
+        private String userAction;
+        private String verdictDetails;
+
+        public String getDlpAction() { return dlpAction; }
+        public void setDlpAction(String dlpAction) { this.dlpAction = dlpAction; }
+
+        public String getJustificationText() { return justificationText; }
+        public void setJustificationText(String justificationText) { this.justificationText = justificationText; }
+
+        public PolicyTip getPolicyTip() { return policyTip; }
+        public void setPolicyTip(PolicyTip policyTip) { this.policyTip = policyTip; }
+
+        public String getUserAction() { return userAction; }
+        public void setUserAction(String userAction) { this.userAction = userAction; }
+
+        public String getVerdictDetails() { return verdictDetails; }
+        public void setVerdictDetails(String verdictDetails) { this.verdictDetails = verdictDetails; }
+    }
+
+    public static class PolicyTip {
+        private String complianceUrl;
+        private String generalText;
+        private List<String> matchedConditionDescriptions;
+
+        public String getComplianceUrl() { return complianceUrl; }
+        public void setComplianceUrl(String complianceUrl) { this.complianceUrl = complianceUrl; }
+
+        public String getGeneralText() { return generalText; }
+        public void setGeneralText(String generalText) { this.generalText = generalText; }
+
+        public List<String> getMatchedConditionDescriptions() { return matchedConditionDescriptions; }
+        public void setMatchedConditionDescriptions(List<String> matchedConditionDescriptions) { this.matchedConditionDescriptions = matchedConditionDescriptions; }
+    }
+}

@@ -1,0 +1,107 @@
+package com.example.recipientsend;
+
+import lombok.Data;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.annotation.Bean;
+
+import java.util.List;
+
+@SpringBootApplication
+public class RecipientSendResponseApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(RecipientSendResponseApplication.class, args);
+    }
+
+    // ================= CAMEL ROUTES =================
+
+    @Bean
+    public RouteBuilder recipientSendRoute() {
+        return new RouteBuilder() {
+            @Override
+            public void configure() {
+
+                restConfiguration()
+                        .component("servlet")
+                        .bindingMode(RestBindingMode.json);
+
+                rest("/api/recipient-send")
+                        .post("/process")
+                            .type(RecipientSendResponse.class)
+                            .outType(RecipientSendResponse.class)
+                            .to("direct:processRecipientSend")
+
+                        .get("/health")
+                            .to("direct:healthCheck");
+
+                from("direct:processRecipientSend")
+                        .log("Processing requestId: ${body.requestId}")
+                        .process(exchange -> {
+
+                            RecipientSendResponse body =
+                                    exchange.getIn().getBody(RecipientSendResponse.class);
+
+                            // Validate required root fields
+                            if (body.getRequestId() == null ||
+                                body.getResponses() == null ||
+                                body.getResponses().isEmpty()) {
+
+                                throw new IllegalArgumentException(
+                                        "requestId and responses are required");
+                            }
+
+                            for (ResponseItem response : body.getResponses()) {
+
+                                if (response.getRecipientSendId() == null ||
+                                    response.getHasErrors() == null) {
+
+                                    throw new IllegalArgumentException(
+                                            "recipientSendId and hasErrors are required");
+                                }
+
+                                if (response.getMessageErrors() != null) {
+                                    for (MessageError error : response.getMessageErrors()) {
+                                        if (error.getMessageErrorCode() == null ||
+                                            error.getMessageErrorStatus() == null) {
+
+                                            throw new IllegalArgumentException(
+                                                    "messageErrorCode and messageErrorStatus are required");
+                                        }
+                                    }
+                                }
+                            }
+
+                            exchange.getMessage().setBody(body);
+                        });
+
+                from("direct:healthCheck")
+                        .setBody(constant("Recipient Send API Running"));
+            }
+        };
+    }
+
+    // ================= MODEL =================
+
+    @Data
+    public static class RecipientSendResponse {
+        private String requestId;
+        private List<ResponseItem> responses;
+    }
+
+    @Data
+    public static class ResponseItem {
+        private String recipientSendId;
+        private Boolean hasErrors;
+        private List<String> messages;
+        private List<MessageError> messageErrors;
+    }
+
+    @Data
+    public static class MessageError {
+        private Double messageErrorCode;  // JSON type: number
+        private String messageErrorStatus;
+    }
+}

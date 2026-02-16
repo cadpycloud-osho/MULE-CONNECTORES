@@ -1,0 +1,219 @@
+package com.example;
+
+import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import jakarta.persistence.*;
+import jakarta.validation.constraints.NotNull;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+// ================================ ENTITIES ================================
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+@Entity
+@Table(name = "product_availability")
+public class ProductAvailability {
+    
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "id", nullable = false, updatable = false)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    private String id;
+
+    @NotNull(message = "Product ID is required")
+    @Column(name = "product_id", nullable = false)
+    private String productId;
+
+    @Column(name = "product_name", length = 255)
+    private String productName;
+
+    @Column(name = "external_id", length = 255)
+    private String externalId;
+
+    @Column(name = "variant_id", length = 255)
+    private String variantId;
+
+    @Column(name = "location_id", length = 100)
+    private String locationId;
+
+    @Column(name = "location_name", length = 255)
+    private String locationName;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "location_type", length = 20)
+    private LocationType locationType;
+
+    @Column(name = "quantity_in_stock")
+    private Integer quantityInStock;
+
+    @Embedded
+    private AuditInfo auditInfo;
+}
+
+enum LocationType {
+    STORE, WAREHOUSE, PARTNER
+}
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+@Embeddable
+class AuditInfo {
+    @NotNull(message = "isDeleted is required")
+    @Column(name = "is_deleted", nullable = false)
+    @JdbcTypeCode(SqlTypes.BOOLEAN)
+    private Boolean isDeleted;
+
+    @NotNull(message = "createdBy is required")
+    @Column(name = "created_by", nullable = false, length = 100)
+    private String createdBy;
+
+    @NotNull(message = "updatedBy is required")
+    @Column(name = "updated_by", nullable = false, length = 100)
+    private String updatedBy;
+
+    @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'")
+    @Column(name = "updated_date")
+    @JdbcTypeCode(SqlTypes.TIMESTAMP)
+    private LocalDateTime updatedDate;
+
+    @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'")
+    @Column(name = "created_date", nullable = false)
+    @JdbcTypeCode(SqlTypes.TIMESTAMP)
+    private LocalDateTime createdDate;
+}
+
+// ================================ RESPONSE DTOS ================================
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+@JsonInclude(JsonInclude.Include.NON_NULL)
+class BasicResponse {
+    @Builder.Default
+    private ResponseStatus responseStatus = ResponseStatus.SUCCESS;
+    private List<ResultMessage> resultMessages;
+}
+
+enum ResponseStatus {
+    SUCCESS, WARNING, ERROR
+}
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+@JsonInclude(JsonInclude.Include.NON_NULL)
+class ResultMessage {
+    private Severity severity;
+    private String code;
+    private String message;
+    private List<ResultParameter> parameters;
+}
+
+enum Severity {
+    INFO, WARNING, ERROR
+}
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+@JsonInclude(JsonInclude.Include.NON_NULL)
+class ResultParameter {
+    private String paramName;
+    private String paramValue;
+}
+
+// ================================ REPOSITORY ================================
+
+interface ProductAvailabilityRepository extends JpaRepository<ProductAvailability, String> {
+}
+
+// ================================ SERVICE ================================
+
+@Service
+class ProductAvailabilityService {
+    
+    private final ProductAvailabilityRepository repository;
+
+    public ProductAvailabilityService(ProductAvailabilityRepository repository) {
+        this.repository = repository;
+    }
+
+    public BasicResponse getProductAvailability(String productId) {
+        try {
+            return BasicResponse.builder()
+                .responseStatus(ResponseStatus.SUCCESS)
+                .build();
+        } catch (Exception e) {
+            return BasicResponse.builder()
+                .responseStatus(ResponseStatus.ERROR)
+                .resultMessages(List.of(
+                    ResultMessage.builder()
+                        .severity(Severity.ERROR)
+                        .code("PROD001")
+                        .message("Product availability not found")
+                        .parameters(List.of(
+                            ResultParameter.builder()
+                                .paramName("ProductId")
+                                .paramValue(productId)
+                                .build()
+                        ))
+                        .build()
+                ))
+                .build();
+        }
+    }
+}
+
+// ================================ CONTROLLER ================================
+
+@RestController
+@RequestMapping("/api/products")
+class ProductAvailabilityController {
+
+    private final ProductAvailabilityService service;
+
+    public ProductAvailabilityController(ProductAvailabilityService service) {
+        this.service = service;
+    }
+
+    @GetMapping("/{productId}/availability")
+    public ResponseEntity<BasicResponse> getAvailability(@PathVariable String productId) {
+        BasicResponse response = service.getProductAvailability(productId);
+        return ResponseEntity.ok(response);
+    }
+}
+
+// ================================ MAIN APPLICATION ================================
+
+@SpringBootApplication
+public class Application {
+    public static void main(String[] args) {
+        SpringApplication.run(Application.class, args);
+    }
+}
+
+Add to pom.xml:
+
+<dependencies>
+    <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-data-jpa</artifactId></dependency>
+    <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-web</artifactId></dependency>
+    <dependency><groupId>org.projectlombok</groupId><artifactId>lombok</artifactId><optional>true</optional></dependency>
+    <dependency><groupId>com.h2database</groupId><artifactId>h2</artifactId><scope>runtime</scope></dependency>
+</dependencies>

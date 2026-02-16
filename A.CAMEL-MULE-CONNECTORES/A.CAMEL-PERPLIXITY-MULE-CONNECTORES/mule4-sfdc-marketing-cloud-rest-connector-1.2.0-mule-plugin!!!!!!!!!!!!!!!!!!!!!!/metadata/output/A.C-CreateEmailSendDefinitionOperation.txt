@@ -1,0 +1,200 @@
+package com.example.channel;
+
+import lombok.Data;
+import org.apache.camel.Exchange;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.apache.camel.main.SimpleMain;
+import org.apache.camel.validator.jsonschema.JsonSchemaValidator;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.util.List;
+import java.util.Map;
+
+public class McTemplateJourneyCamelApp {
+    private static final Logger log = LoggerFactory.getLogger(McTemplateJourneyCamelApp.class);
+
+    public static void main(String[] args) throws Exception {
+        SimpleMain main = new SimpleMain();
+        main.configure().addRoutesBuilder(new McTemplateJourneyRouteBuilder());
+        main.run(args);
+    }
+
+    // ================= ROUTE BUILDER =================
+    public static class McTemplateJourneyRouteBuilder extends RouteBuilder {
+        @Override
+        public void configure() {
+            // Configure REST DSL
+            restConfiguration()
+                .component("servlet")
+                .host("0.0.0.0")
+                .port(8080)
+                .bindingMode(RestBindingMode.json);
+
+            // Test endpoint
+            rest("/api")
+                .get("/test")
+                .route()
+                .transform(constant("MC Template with Journey API Running"))
+                .log("Test endpoint called");
+
+            // Template validation endpoint
+            rest("/api/mc-template-journey/validate")
+                .post()
+                .consumes("application/json")
+                .route()
+                .routeId("mc-template-journey-validate")
+                .log("Validating MC Template with Journey")
+                .to("direct:validateMcTemplateJourney")
+                .choice()
+                    .when(header(Exchange.VALIDATION_RESULT).isEqualTo(true))
+                        .setHeader("CamelHttpResponseCode", constant(200))
+                        .setBody(simple("VALID Template - ${body.name} (${body.definitionKey})"))
+                        .log("MC Template VALID: ${body.name}")
+                    .otherwise()
+                        .setHeader("CamelHttpResponseCode", constant(400))
+                        .setBody(simple("Template validation failed: ${header.CamelValidationException}"))
+                        .log("MC Template validation FAILED");
+
+            // Main Template endpoint
+            rest("/api/mc-template-journey")
+                .post()
+                .type(TemplateDefinition.class)
+                .outType(TemplateDefinition.class)
+                .route()
+                .routeId("mc-template-journey-main")
+                .log("Processing Template: ${body.name} (${body.definitionKey})")
+                .log("  Status: ${body.status}, Classification: ${body.classification}")
+                .log("  Subscriptions: List=${body.subscriptions.list}, AutoAdd=${body.subscriptions.autoAddSubscriber}")
+                .log("  Journey: ${body.journey.interactionKey}")
+                .to("direct:validateMcTemplateJourney")
+                .choice()
+                    .when(header(Exchange.VALIDATION_RESULT).isEqualTo(true))
+                        .log("✓ Template processed successfully")
+                        .setHeader("CamelHttpResponseCode", constant(200))
+                        .setBody(exchange -> exchange.getIn().getBody(TemplateDefinition.class))
+                    .otherwise()
+                        .setHeader("CamelHttpResponseCode", constant(400))
+                        .setBody(simple("Invalid Template: ${header.CamelValidationException}"))
+                        .log("✗ Template validation FAILED");
+
+            // Validation route
+            from("direct:validateMcTemplateJourney")
+                .routeId("validate-mc-template-journey")
+                .to("direct:loadMcTemplateJourneySchema")
+                .setHeader(JsonSchemaValidator.SCHEMA, simple("${body}"))
+                .to("validator:json-schema")
+                .log("Template Journey schema validation completed");
+        }
+
+        private String getMcTemplateJourneySchema() {
+            return """
+                {
+                  "$schema": "http://json-schema.org/draft-04/schema#",
+                  "$ref": "#/definitions/schema",
+                  "definitions": {
+                    "schema": {
+                      "additionalProperties": true,
+                      "type": "object",
+                      "required": ["requestId","name","definitionKey","description","classification","status","createdDate","modifiedDate","content","subscriptions","options","journey"],
+                      "properties": {
+                        "requestId": {"type": "string"},
+                        "name": {"type": "string"},
+                        "definitionKey": {"type": "string"},
+                        "definitionId": {"type": "string"},
+                        "description": {"type": "string"},
+                        "classification": {"type": "string"},
+                        "status": {"type": "string"},
+                        "createdDate": {"type": "string"},
+                        "modifiedDate": {"type": "string"},
+                        "content": {"$ref": "#/definitions/content"},
+                        "subscriptions": {"$ref": "#/definitions/subscriptions"},
+                        "options": {"$ref": "#/definitions/options"},
+                        "journey": {"$ref": "#/definitions/journey"}
+                      }
+                    },
+                    "content": {
+                      "additionalProperties": true,
+                      "type": "object",
+                      "required": ["customerKey"],
+                      "properties": {"customerKey": {"type": "string"}}
+                    },
+                    "subscriptions": {
+                      "additionalProperties": true,
+                      "type": "object",
+                      "required": ["list","autoAddSubscriber","updateSubscriber"],
+                      "properties": {
+                        "dataExtension": {"type": "string"},
+                        "list": {"type": "string"},
+                        "autoAddSubscriber": {"type": "boolean"},
+                        "updateSubscriber": {"type": "boolean"}
+                      }
+                    },
+                    "options": {
+                      "additionalProperties": true,
+                      "type": "object",
+                      "required": ["trackLinks"],
+                      "properties": {
+                        "trackLinks": {"type": "boolean"},
+                        "bcc": {"type": "array", "items": {"type": "string"}},
+                        "cc": {"type": "array", "items": {"type": "string"}}
+                      }
+                    },
+                    "journey": {
+                      "additionalProperties": true,
+                      "type": "object",
+                      "properties": {"interactionKey": {"type": "string"}}
+                    }
+                  }
+                }
+                """;
+        }
+
+        from("direct:loadMcTemplateJourneySchema")
+            .setBody(constant(getMcTemplateJourneySchema()));
+    }
+
+    // ================= MODEL CLASSES =================
+    @Data
+    public static class TemplateDefinition {
+        private String requestId;
+        private String name;
+        private String definitionKey;
+        private String definitionId;
+        private String description;
+        private String classification;
+        private String status;
+        private String createdDate;
+        private String modifiedDate;
+        private Content content;
+        private Subscriptions subscriptions;
+        private Options options;
+        private Journey journey;
+    }
+
+    @Data
+    public static class Content {
+        private String customerKey;
+    }
+
+    @Data
+    public static class Subscriptions {
+        private String dataExtension;
+        private String list;
+        private Boolean autoAddSubscriber;
+        private Boolean updateSubscriber;
+    }
+
+    @Data
+    public static class Options {
+        private Boolean trackLinks;
+        private List<String> bcc;
+        private List<String> cc;
+    }
+
+    @Data
+    public static class Journey {
+        private String interactionKey;
+    }
+}

@@ -1,0 +1,151 @@
+package com.example.channel;
+
+import lombok.Data;
+import org.apache.camel.Exchange;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.apache.camel.main.SimpleMain;
+import org.apache.camel.validator.jsonschema.JsonSchemaValidator;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.util.Map;
+
+public class SmsSendWithSubscriptionCamelApp {
+    private static final Logger log = LoggerFactory.getLogger(SmsSendWithSubscriptionCamelApp.class);
+
+    public static void main(String[] args) throws Exception {
+        SimpleMain main = new SimpleMain();
+        main.configure().addRoutesBuilder(new SmsSendSubscriptionRouteBuilder());
+        main.run(args);
+    }
+
+    // ================= ROUTE BUILDER =================
+    public static class SmsSendSubscriptionRouteBuilder extends RouteBuilder {
+        @Override
+        public void configure() {
+            // Configure REST DSL
+            restConfiguration()
+                .component("servlet")
+                .host("0.0.0.0")
+                .port(8080)
+                .bindingMode(RestBindingMode.json);
+
+            // Test endpoint
+            rest("/api")
+                .get("/test")
+                .route()
+                .transform(constant("SMS Send with Subscription API Running"))
+                .log("Test endpoint called");
+
+            // Send request validation endpoint
+            rest("/api/sms-send-sub/validate")
+                .post()
+                .consumes("application/json")
+                .route()
+                .routeId("sms-send-sub-validate")
+                .log("Validating SMS Send with Subscription payload")
+                .to("direct:validateSmsSendSub")
+                .choice()
+                    .when(header(Exchange.VALIDATION_RESULT).isEqualTo(true))
+                        .setHeader("CamelHttpResponseCode", constant(200))
+                        .setBody(simple("VALID SMS Send - Definition: ${body.definitionKey}, To: ${body.recipient.to}"))
+                        .log("SMS Send+Sub VALID: ${body.definitionKey}")
+                    .otherwise()
+                        .setHeader("CamelHttpResponseCode", constant(400))
+                        .setBody(simple("SMS Send validation failed: ${header.CamelValidationException}"))
+                        .log("SMS Send+Sub validation FAILED");
+
+            // Main SMS Send with Subscription endpoint
+            rest("/api/sms-send-sub")
+                .post()
+                .type(SmsSendSubscriptionRequest.class)
+                .outType(SmsSendSubscriptionRequest.class)
+                .route()
+                .routeId("sms-send-sub-main")
+                .log("Processing SMS Send+Sub: ${body.definitionKey}")
+                .log("  Recipient: ${body.recipient.to} (ContactKey: ${body.recipient.contactKey})")
+                .log("  Resubscribe: ${body.subscriptions.resubscribe}")
+                .to("direct:validateSmsSendSub")
+                .choice()
+                    .when(header(Exchange.VALIDATION_RESULT).isEqualTo(true))
+                        .log("✓ SMS Send+Sub processed - To: ${body.recipient.to}, Resubscribe: ${body.subscriptions.resubscribe}")
+                        .setHeader("CamelHttpResponseCode", constant(200))
+                        .setBody(exchange -> exchange.getIn().getBody(SmsSendSubscriptionRequest.class))
+                    .otherwise()
+                        .setHeader("CamelHttpResponseCode", constant(400))
+                        .setBody(simple("Invalid SMS Send+Sub: ${header.CamelValidationException}"))
+                        .log("✗ SMS Send+Sub validation FAILED");
+
+            // Send request validation route
+            from("direct:validateSmsSendSub")
+                .routeId("validate-sms-send-sub")
+                .to("direct:loadSmsSendSubSchema")
+                .setHeader(JsonSchemaValidator.SCHEMA, simple("${body}"))
+                .to("validator:json-schema")
+                .log("SMS Send+Sub schema validation completed");
+        }
+
+        private String getSmsSendSubSchema() {
+            // Your SMS Send with Subscription JSON Schema embedded
+            return """
+                {
+                  "$schema": "http://json-schema.org/draft-04/schema#",
+                  "$ref": "#/definitions/schema",
+                  "definitions": {
+                    "schema": {
+                      "additionalProperties": true,
+                      "type": "object",
+                      "required": ["definitionKey","recipient"],
+                      "properties": {
+                        "definitionKey": {"type": "string"},
+                        "recipient": {"$ref": "#/definitions/recipient"},
+                        "subscriptions": {"$ref": "#/definitions/subscriptions"}
+                      }
+                    },
+                    "recipient": {
+                      "additionalProperties": true,
+                      "type": "object",
+                      "required": ["to"],
+                      "properties": {
+                        "contactKey": {"type": "string"},
+                        "to": {"type": "string"},
+                        "attributes": {"type": "object"}
+                      }
+                    },
+                    "subscriptions": {
+                      "additionalProperties": true,
+                      "type": "object",
+                      "properties": {
+                        "resubscribe": {"type": "boolean"}
+                      }
+                    }
+                  }
+                }
+                """;
+        }
+
+        from("direct:loadSmsSendSubSchema")
+            .setBody(constant(getSmsSendSubSchema()));
+    }
+
+    // ================= MODEL CLASSES =================
+    @Data
+    public static class SmsSendSubscriptionRequest {
+        private String definitionKey;
+        private Recipient recipient;
+        private Subscriptions subscriptions;
+    }
+
+    @Data
+    public static class Recipient {
+        private String contactKey;
+        private String to;
+        private Map<String, Object> attributes;
+    }
+
+    @Data
+    public static class Subscriptions {
+        private Boolean resubscribe;
+    }
+}

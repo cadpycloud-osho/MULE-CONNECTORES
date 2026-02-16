@@ -1,0 +1,114 @@
+package com.example.channel;
+
+import lombok.Data;
+import org.apache.camel.Exchange;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.apache.camel.main.SimpleMain;
+import org.apache.camel.validator.jsonschema.JsonSchemaValidator;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+public class SmsKeywordIdCamelApp {
+    private static final Logger log = LoggerFactory.getLogger(SmsKeywordIdCamelApp.class);
+
+    public static void main(String[] args) throws Exception {
+        SimpleMain main = new SimpleMain();
+        main.configure().addRoutesBuilder(new SmsKeywordIdRouteBuilder());
+        main.run(args);
+    }
+
+    // ================= ROUTE BUILDER =================
+    public static class SmsKeywordIdRouteBuilder extends RouteBuilder {
+        @Override
+        public void configure() {
+            // Configure REST DSL
+            restConfiguration()
+                .component("servlet")
+                .host("0.0.0.0")
+                .port(8080)
+                .bindingMode(RestBindingMode.json);
+
+            // Test endpoint
+            rest("/api")
+                .get("/test")
+                .route()
+                .transform(constant("SMS Keyword ID API Running"))
+                .log("Test endpoint called");
+
+            // Keyword ID validation endpoint
+            rest("/api/sms-keyword-id/validate")
+                .post()
+                .consumes("application/json")
+                .route()
+                .routeId("sms-keyword-id-validate")
+                .log("Validating SMS Keyword ID response")
+                .to("direct:validateKeywordId")
+                .choice()
+                    .when(header(Exchange.VALIDATION_RESULT).isEqualTo(true))
+                        .setHeader("CamelHttpResponseCode", constant(200))
+                        .setBody(simple("VALID Keyword ID: ${body.keywordId}"))
+                        .log("SMS Keyword ID VALID: ${body.keywordId}")
+                    .otherwise()
+                        .setHeader("CamelHttpResponseCode", constant(400))
+                        .setBody(simple("Keyword ID validation failed: ${header.CamelValidationException}"))
+                        .log("SMS Keyword ID validation FAILED");
+
+            // Main Keyword ID endpoint
+            rest("/api/sms-keyword-id")
+                .post()
+                .type(SmsKeywordIdResponse.class)
+                .outType(SmsKeywordIdResponse.class)
+                .route()
+                .routeId("sms-keyword-id-main")
+                .log("Processing SMS Keyword ID: ${body.keywordId}")
+                .to("direct:validateKeywordId")
+                .choice()
+                    .when(header(Exchange.VALIDATION_RESULT).isEqualTo(true))
+                        .log("✓ SMS Keyword ID processed successfully")
+                        .setHeader("CamelHttpResponseCode", constant(200))
+                        .setBody(exchange -> exchange.getIn().getBody(SmsKeywordIdResponse.class))
+                    .otherwise()
+                        .setHeader("CamelHttpResponseCode", constant(400))
+                        .setBody(simple("Invalid Keyword ID response: ${header.CamelValidationException}"))
+                        .log("✗ SMS Keyword ID validation FAILED");
+
+            // Keyword ID validation route
+            from("direct:validateKeywordId")
+                .routeId("validate-sms-keyword-id")
+                .to("direct:loadKeywordIdSchema")
+                .setHeader(JsonSchemaValidator.SCHEMA, simple("${body}"))
+                .to("validator:json-schema")
+                .log("SMS Keyword ID schema validation completed");
+        }
+
+        private String getKeywordIdSchema() {
+            // Your SMS Keyword ID JSON Schema embedded
+            return """
+                {
+                  "$schema": "http://json-schema.org/draft-04/schema#",
+                  "$ref": "#/definitions/schema",
+                  "definitions": {
+                    "schema": {
+                      "additionalProperties": true,
+                      "type": "object",
+                      "required": ["keywordId"],
+                      "properties": {
+                        "keywordId": {"type": "string"}
+                      }
+                    }
+                  }
+                }
+                """;
+        }
+
+        from("direct:loadKeywordIdSchema")
+            .setBody(constant(getKeywordIdSchema()));
+    }
+
+    // ================= MODEL CLASS =================
+    @Data
+    public static class SmsKeywordIdResponse {
+        private String keywordId;
+    }
+}

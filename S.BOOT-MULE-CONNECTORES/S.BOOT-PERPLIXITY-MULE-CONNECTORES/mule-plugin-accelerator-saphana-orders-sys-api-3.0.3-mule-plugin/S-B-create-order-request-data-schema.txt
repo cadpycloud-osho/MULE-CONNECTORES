@@ -1,0 +1,209 @@
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RestController;
+
+import javax.validation.Valid;
+import javax.validation.constraints.NotNull;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
+
+@SpringBootApplication
+public class OrderApplication {
+    public static void main(String[] args) {
+        SpringApplication.run(OrderApplication.class, args);
+    }
+}
+
+@Validated
+@RestController
+class OrderController {
+
+    @PostMapping("/orders")
+    public ResponseEntity<Order> createOrder(@Valid @RequestBody Order order) {
+        return ResponseEntity.ok(order);
+    }
+}
+
+class Address {
+    @NotNull
+    private String addressLine1;
+    private String name;
+    private String addressLine2;
+    private String addressLine3;
+    private String cityName;
+    private String stateProvinceName;
+    private String stateProvinceCode;
+    private String countryName;
+    private String countryCode;
+    private String postalCodeText;
+    private String geoAccuracyCode;
+    private Double geoLatitude;
+    private Double geoLongitude;
+
+    public Address() {}
+
+    // Getters and setters
+    public String getAddressLine1() { return addressLine1; }
+    public void setAddressLine1(String addressLine1) { this.addressLine1 = addressLine1; }
+    public String getName() { return name; }
+    public void setName(String name) { this.name = name; }
+    public String getAddressLine2() { return addressLine2; }
+    public void setAddressLine2(String addressLine2) { this.addressLine2 = addressLine2; }
+    public String getAddressLine3() { return addressLine3; }
+    public void setAddressLine3(String addressLine3) { this.addressLine3 = addressLine3; }
+    public String getCityName() { return cityName; }
+    public void setCityName(String cityName) { this.cityName = cityName; }
+    public String getStateProvinceName() { return stateProvinceName; }
+    public void setStateProvinceName(String stateProvinceName) { this.stateProvinceName = stateProvinceName; }
+    public String getStateProvinceCode() { return stateProvinceCode; }
+    public void setStateProvinceCode(String stateProvinceCode) { this.stateProvinceCode = stateProvinceCode; }
+    public String getCountryName() { return countryName; }
+    public void setCountryName(String countryName) { this.countryName = countryName; }
+    public String getCountryCode() { return countryCode; }
+    public void setCountryCode(String countryCode) { this.countryCode = countryCode; }
+    public String getPostalCodeText() { return postalCodeText; }
+    public void setPostalCodeText(String postalCodeText) { this.postalCodeText = postalCodeText; }
+    public String getGeoAccuracyCode() { return geoAccuracyCode; }
+    public void setGeoAccuracyCode(String geoAccuracyCode) { this.geoAccuracyCode = geoAccuracyCode; }
+    public Double getGeoLatitude() { return geoLatitude; }
+    public void setGeoLatitude(Double geoLatitude) { this.geoLatitude = geoLatitude; }
+    public Double getGeoLongitude() { return geoLongitude; }
+    public void setGeoLongitude(Double geoLongitude) { this.geoLongitude = geoLongitude; }
+}
+
+class AuditInfo {
+    @NotNull
+    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+    private LocalDateTime createdDate;
+    @NotNull
+    private String createdBy;
+    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+    private LocalDateTime updatedDate;
+    @NotNull
+    private String updatedBy;
+    private Boolean isDeleted;
+
+    public AuditInfo() {}
+
+    // Getters and setters
+    public LocalDateTime getCreatedDate() { return createdDate; }
+    public void setCreatedDate(LocalDateTime createdDate) { this.createdDate = createdDate; }
+    public String getCreatedBy() { return createdBy; }
+    public void setCreatedBy(String createdBy) { this.createdBy = createdBy; }
+    public LocalDateTime getUpdatedDate() { return updatedDate; }
+    public void setUpdatedDate(LocalDateTime updatedDate) { this.updatedDate = updatedDate; }
+    public String getUpdatedBy() { return updatedBy; }
+    public void setUpdatedBy(String updatedBy) { this.updatedBy = updatedBy; }
+    public Boolean getIsDeleted() { return isDeleted; }
+    public void setIsDeleted(Boolean isDeleted) { this.isDeleted = isDeleted; }
+}
+
+class SalesOrderProduct {
+    private String id;
+    private String name;
+    private String description;
+    @NotNull
+    private String orderProductNumber;
+    @NotNull
+    private Double orderedQuantity;
+    @NotNull
+    private String orderedQuantityUnitOfMeasure;
+    @NotNull
+    private String allocatedQuantityUnitOfMeasure;
+    @NotNull
+    private Double totalPrice;
+    private Double unitPriceAmount;
+    private Double totalPriceAmount;
+    private String quantityOrderedUOM;
+    private String orderProductNumber;
+    private Double availableQuantity;
+    private Double fulfilledQuantity;
+    private Double cancelledQuantity;
+    private Double returnedQuantity;
+    private Double allocatedQuantity;
+    private AuditInfo auditInfo;
+
+    public SalesOrderProduct() {}
+
+    // Getters and setters (abbreviated for brevity)
+    public String getId() { return id; }
+    public void setId(String id) { this.id = id; }
+    public String getName() { return name; }
+    public void setName(String name) { this.name = name; }
+    public String getDescription() { return description; }
+    public void setDescription(String description) { this.description = description; }
+    public String getOrderProductNumber() { return orderProductNumber; }
+    public void setOrderProductNumber(String orderProductNumber) { this.orderProductNumber = orderProductNumber; }
+    public Double getOrderedQuantity() { return orderedQuantity; }
+    public void setOrderedQuantity(Double orderedQuantity) { this.orderedQuantity = orderedQuantity; }
+    public String getOrderedQuantityUnitOfMeasure() { return orderedQuantityUnitOfMeasure; }
+    public void setOrderedQuantityUnitOfMeasure(String orderedQuantityUnitOfMeasure) { this.orderedQuantityUnitOfMeasure = orderedQuantityUnitOfMeasure; }
+    public String getAllocatedQuantityUnitOfMeasure() { return allocatedQuantityUnitOfMeasure; }
+    public void setAllocatedQuantityUnitOfMeasure(String allocatedQuantityUnitOfMeasure) { this.allocatedQuantityUnitOfMeasure = allocatedQuantityUnitOfMeasure; }
+    public Double getTotalPrice() { return totalPrice; }
+    public void setTotalPrice(Double totalPrice) { this.totalPrice = totalPrice; }
+    public Double getUnitPriceAmount() { return unitPriceAmount; }
+    public void setUnitPriceAmount(Double unitPriceAmount) { this.unitPriceAmount = unitPriceAmount; }
+    public Double getTotalPriceAmount() { return totalPriceAmount; }
+    public void setTotalPriceAmount(Double totalPriceAmount) { this.totalPriceAmount = totalPriceAmount; }
+    public AuditInfo getAuditInfo() { return auditInfo; }
+    public void setAuditInfo(AuditInfo auditInfo) { this.auditInfo = auditInfo; }
+}
+
+class Order {
+    @NotNull
+    private String id;
+    private String name;
+    private String description;
+    @NotNull
+    private String orderNumber;
+    @NotNull
+    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+    private LocalDate requestedStartDate;
+    private String salesOrderType;
+    private String salesOrderStatus;
+    private String orderCurrency;
+    private List<SalesOrderProduct> orderLineItems;
+    private List<String> salesOrderProducts;
+    private Address billToAddress;
+    private Address shipToAddress;
+    private AuditInfo auditInfo;
+
+    public Order() {}
+
+    // Getters and setters
+    public String getId() { return id; }
+    public void setId(String id) { this.id = id; }
+    public String getName() { return name; }
+    public void setName(String name) { this.name = name; }
+    public String getDescription() { return description; }
+    public void setDescription(String description) { this.description = description; }
+    public String getOrderNumber() { return orderNumber; }
+    public void setOrderNumber(String orderNumber) { this.orderNumber = orderNumber; }
+    public LocalDate getRequestedStartDate() { return requestedStartDate; }
+    public void setRequestedStartDate(LocalDate requestedStartDate) { this.requestedStartDate = requestedStartDate; }
+    public String getSalesOrderType() { return salesOrderType; }
+    public void setSalesOrderType(String salesOrderType) { this.salesOrderType = salesOrderType; }
+    public String getSalesOrderStatus() { return salesOrderStatus; }
+    public void setSalesOrderStatus(String salesOrderStatus) { this.salesOrderStatus = salesOrderStatus; }
+    public String getOrderCurrency() { return orderCurrency; }
+    public void setOrderCurrency(String orderCurrency) { this.orderCurrency = orderCurrency; }
+    public List<SalesOrderProduct> getOrderLineItems() { return orderLineItems; }
+    public void setOrderLineItems(List<SalesOrderProduct> orderLineItems) { this.orderLineItems = orderLineItems; }
+    public List<String> getSalesOrderProducts() { return salesOrderProducts; }
+    public void setSalesOrderProducts(List<String> salesOrderProducts) { this.salesOrderProducts = salesOrderProducts; }
+    public Address getBillToAddress() { return billToAddress; }
+    public void setBillToAddress(Address billToAddress) { this.billToAddress = billToAddress; }
+    public Address getShipToAddress() { return shipToAddress; }
+    public void setShipToAddress(Address shipToAddress) { this.shipToAddress = shipToAddress; }
+    public AuditInfo getAuditInfo() { return auditInfo; }
+    public void setAuditInfo(AuditInfo auditInfo) { this.auditInfo = auditInfo; }
+}

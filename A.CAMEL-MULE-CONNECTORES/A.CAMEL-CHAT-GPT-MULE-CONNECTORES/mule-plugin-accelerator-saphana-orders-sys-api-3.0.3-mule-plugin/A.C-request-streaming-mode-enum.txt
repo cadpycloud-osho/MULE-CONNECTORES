@@ -1,0 +1,132 @@
+package com.enterprise.camel;
+
+import org.apache.camel.*;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.impl.DefaultCamelContext;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.apache.camel.component.jackson.JacksonDataFormat;
+
+import java.util.*;
+
+public class EnterpriseStreamingModeApp {
+
+    public static void main(String[] args) throws Exception {
+
+        CamelContext context = new DefaultCamelContext();
+
+        context.addRoutes(new RouteBuilder() {
+            @Override
+            public void configure() {
+
+                JacksonDataFormat jackson = new JacksonDataFormat(Map.class);
+
+                // ======================================================
+                // GLOBAL ERROR HANDLER
+                // ======================================================
+
+                errorHandler(deadLetterChannel("direct:dlq")
+                        .maximumRedeliveries(2)
+                        .redeliveryDelay(1000)
+                        .retryAttemptedLogLevel(LoggingLevel.WARN));
+
+                onException(IllegalArgumentException.class)
+                        .handled(true)
+                        .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(400))
+                        .setBody(simple("{\"status\":\"ERROR\",\"message\":\"Invalid requestStreamingMode\"}"));
+
+                onException(Exception.class)
+                        .handled(true)
+                        .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(500))
+                        .setBody(simple("{\"status\":\"ERROR\",\"message\":\"Internal Server Error\"}"));
+
+                // ======================================================
+                // REST CONFIG
+                // ======================================================
+
+                restConfiguration()
+                        .component("netty-http")
+                        .host("0.0.0.0")
+                        .port(8080)
+                        .bindingMode(RestBindingMode.off);
+
+                rest("/enterprise/orders")
+                        .post()
+                        .consumes("application/json")
+                        .produces("application/json")
+                        .to("direct:process-order");
+
+                // ======================================================
+                // MAIN ROUTE
+                // ======================================================
+
+                from("direct:process-order")
+                        .routeId("enterprise-streaming-mode")
+
+                        // Correlation ID
+                        .process(e ->
+                                e.getIn().setHeader("X-Correlation-ID",
+                                        UUID.randomUUID().toString()))
+
+                        // Extract header
+                        .process(exchange -> {
+
+                            String mode = exchange.getIn()
+                                    .getHeader("requestStreamingMode", String.class);
+
+                            if (mode == null) {
+                                mode = "AUTO"; // default
+                            }
+
+                            // Validate against enum
+                            if (!Arrays.asList("AUTO", "ALWAYS", "NEVER")
+                                    .contains(mode)) {
+                                throw new IllegalArgumentException();
+                            }
+
+                            exchange.setProperty("STREAM_MODE", mode);
+                        })
+
+                        // Behavior based on enum
+                        .choice()
+                            .when(simple("${exchangeProperty.STREAM_MODE} == 'ALWAYS'"))
+                                .log("Streaming mode ALWAYS - forcing stream processing")
+                            .when(simple("${exchangeProperty.STREAM_MODE} == 'NEVER'"))
+                                .log("Streaming mode NEVER - full buffering")
+                            .otherwise()
+                                .log("Streaming mode AUTO - adaptive streaming")
+                        .end()
+
+                        // Example business processing
+                        .unmarshal(jackson)
+                        .process(exchange -> {
+                            Map<String, Object> body =
+                                    exchange.getIn().getBody(Map.class);
+
+                            Map<String, Object> response =
+                                    new LinkedHashMap<>();
+                            response.put("status", "SUCCESS");
+                            response.put("streamingMode",
+                                    exchange.getProperty("STREAM_MODE"));
+                            response.put("message",
+                                    "Order processed successfully");
+
+                            exchange.getIn().setBody(response);
+                        })
+                        .marshal(jackson);
+
+                // ======================================================
+                // DLQ
+                // ======================================================
+
+                from("direct:dlq")
+                        .routeId("streaming-dlq")
+                        .log(LoggingLevel.ERROR,
+                                "Message moved to DLQ | CorrelationId=${header.X-Correlation-ID}");
+            }
+        });
+
+        context.start();
+        System.out.println("Enterprise Streaming Mode API running on port 8080");
+        Thread.sleep(Long.MAX_VALUE);
+    }
+}

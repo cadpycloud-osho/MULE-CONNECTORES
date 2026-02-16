@@ -1,0 +1,50 @@
+import org.apache.camel.CamelContext;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.impl.DefaultCamelContext;
+
+/**
+ * Single-file Apache Camel implementation for Dynamics CRM (Dataverse).
+ * This replaces the MuleSoft Dynamics CRM Extension 3.2.15.
+ */
+public class DynamicsCRMCamelRoute {
+
+    public static void main(String[] args) throws Exception {
+        CamelContext context = new DefaultCamelContext();
+
+        context.addRoutes(new RouteBuilder() {
+            @Override
+            public void configure() throws Exception {
+                
+                // Connection configuration (Usually set in application.properties)
+                // Replaces the Mule Extension attributes
+                String resourceUrl = "https://your-org.crm.dynamics.com";
+                String clientId = "your-azure-client-id";
+                String clientSecret = "your-client-secret";
+                String tenantId = "your-tenant-id";
+
+                // 1. ROUTE: Create a new Record in CRM (e.g., an Account)
+                from("direct:createContact")
+                    .log("Creating Contact in Dynamics CRM...")
+                    .setHeader("CamelMicrosoftDynamics365EntityName", constant("contacts"))
+                    .toF("olingo4://create?serviceUri=%s/api/data/v9.2&clientId=%s&clientSecret=%s&tenantId=%s", 
+                        resourceUrl, clientId, clientSecret, tenantId)
+                    .log("Contact created with ID: ${header.CamelMicrosoftDynamics365EntityId}");
+
+                // 2. ROUTE: Query Contacts from CRM
+                from("timer:queryCrm?period=10000")
+                    .setHeader("CamelMicrosoftDynamics365Query", constant("$filter=contains(firstname,'John')&$top=5"))
+                    .toF("olingo4://read?serviceUri=%s/api/data/v9.2&entityName=contacts", resourceUrl)
+                    .split(body())
+                        .log("Retrieved Contact: ${body.get('firstname')} ${body.get('lastname')}");
+            }
+        });
+
+        context.start();
+        
+        // Example: Trigger the creation route with a Map/JSON body
+        // context.createProducerTemplate().sendBody("direct:createContact", someDataMap);
+
+        Thread.sleep(5000);
+        context.stop();
+    }
+}

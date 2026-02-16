@@ -1,0 +1,106 @@
+package com.example.channel;
+
+import lombok.Data;
+import org.apache.camel.Exchange;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.apache.camel.main.SimpleMain;
+import org.apache.camel.validator.jsonschema.JsonSchemaValidator;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+public class EventInstanceIdCamelApp {
+    private static final Logger log = LoggerFactory.getLogger(EventInstanceIdCamelApp.class);
+
+    public static void main(String[] args) throws Exception {
+        SimpleMain main = new SimpleMain();
+        main.configure().addRoutesBuilder(new EventInstanceIdRouteBuilder());
+        main.run(args);
+    }
+
+    // ================= ROUTE BUILDER =================
+    public static class EventInstanceIdRouteBuilder extends RouteBuilder {
+        @Override
+        public void configure() {
+            restConfiguration()
+                .component("servlet")
+                .host("0.0.0.0")
+                .port(8080)
+                .bindingMode(RestBindingMode.json);
+
+            // Test endpoint
+            rest("/api")
+                .get("/test")
+                .route()
+                .transform(constant("Event Instance ID API Running"))
+                .log("Test endpoint called");
+
+            // Event instance validation endpoint
+            rest("/api/event-instance-id/validate")
+                .post()
+                .consumes("application/json")
+                .route()
+                .routeId("event-instance-id-validate")
+                .log("Validating Event Instance ID")
+                .to("direct:validateEventInstanceId")
+                .choice()
+                    .when(header(Exchange.VALIDATION_RESULT).isEqualTo(true))
+                        .setHeader("CamelHttpResponseCode", constant(200))
+                        .setBody(simple("VALID Event Instance ID: ${body.eventInstanceId}"))
+                        .log("Event Instance ID VALID: ${body.eventInstanceId}")
+                    .otherwise()
+                        .setHeader("CamelHttpResponseCode", constant(400))
+                        .setBody(simple("Event Instance ID validation failed"))
+                        .log("Event Instance ID validation FAILED");
+
+            // Main Event Instance endpoint
+            rest("/api/event-instance-id")
+                .post()
+                .type(EventInstanceIdResponse.class)
+                .outType(EventInstanceIdResponse.class)
+                .route()
+                .routeId("event-instance-id-main")
+                .log("Processing Event Instance ID: ${body.eventInstanceId}")
+                .to("direct:validateEventInstanceId")
+                .choice()
+                    .when(header(Exchange.VALIDATION_RESULT).isEqualTo(true))
+                        .log("✓ Event Instance ID processed successfully")
+                        .setHeader("CamelHttpResponseCode", constant(200))
+                        .setBody(exchange -> exchange.getIn().getBody(EventInstanceIdResponse.class))
+                    .otherwise()
+                        .setHeader("CamelHttpResponseCode", constant(400))
+                        .setBody(simple("Invalid Event Instance ID"))
+                        .log("✗ Event Instance ID validation FAILED");
+
+            from("direct:validateEventInstanceId")
+                .routeId("validate-event-instance-id")
+                .to("direct:loadEventInstanceSchema")
+                .setHeader(JsonSchemaValidator.SCHEMA, simple("${body}"))
+                .to("validator:json-schema")
+                .log("Event Instance ID schema validation completed");
+        }
+
+        private String getEventInstanceIdSchema() {
+            return """
+                {
+                  "$schema": "http://json-schema.org/draft-04/schema#",
+                  "type": "object",
+                  "properties": {
+                    "eventInstanceId": {
+                      "type": "string"
+                    }
+                  }
+                }
+                """;
+        }
+
+        from("direct:loadEventInstanceSchema")
+            .setBody(constant(getEventInstanceIdSchema()));
+    }
+
+    // ================= MODEL CLASS =================
+    @Data
+    public static class EventInstanceIdResponse {
+        private String eventInstanceId;
+    }
+}

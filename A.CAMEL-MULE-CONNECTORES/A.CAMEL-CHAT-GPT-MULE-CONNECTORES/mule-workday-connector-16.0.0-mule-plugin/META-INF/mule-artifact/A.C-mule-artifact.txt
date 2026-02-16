@@ -1,0 +1,99 @@
+package com.example.camel;
+
+import org.apache.camel.CamelContext;
+import org.apache.camel.Exchange;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.impl.DefaultCamelContext;
+import org.apache.camel.component.cxf.CxfEndpoint;
+
+import javax.xml.namespace.QName;
+
+public class CamelWorkdayIntegration {
+
+    public static void main(String[] args) throws Exception {
+
+        CamelContext context = new DefaultCamelContext();
+
+        // ==============================
+        // CXF Endpoint Configuration
+        // ==============================
+        CxfEndpoint workdayEndpoint = new CxfEndpoint();
+        workdayEndpoint.setAddress("https://your-workday-tenant/services/Human_Resources/v40.0");
+        workdayEndpoint.setServiceClass(Object.class); // Replace with generated WSDL class if available
+        workdayEndpoint.setWsdlURL("https://your-workday-tenant/services/Human_Resources/v40.0?wsdl");
+        workdayEndpoint.setServiceName(new QName("urn:com.workday/bsvc", "Human_Resources"));
+        workdayEndpoint.setEndpointName(new QName("urn:com.workday/bsvc", "Human_ResourcesPort"));
+        workdayEndpoint.setDataFormat(org.apache.camel.component.cxf.common.DataFormat.PAYLOAD);
+
+        context.getRegistry().bind("workdayEndpoint", workdayEndpoint);
+
+        context.addRoutes(new RouteBuilder() {
+
+            @Override
+            public void configure() {
+
+                // ==============================
+                // Global Error Handling
+                // ==============================
+                onException(Exception.class)
+                        .handled(true)
+                        .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(500))
+                        .setBody(simple("{\"status\":\"ERROR\",\"message\":\"${exception.message}\"}"));
+
+                // ==============================
+                // Workday SOAP Route
+                // ==============================
+                from("timer:workdayTimer?repeatCount=1")
+                        .routeId("workday-get-workers")
+
+                        // Set SOAP Operation
+                        .setHeader("operationName", constant("Get_Workers"))
+
+                        // Basic Auth (if required)
+                        .setHeader("Authorization", constant(
+                                "Basic " + java.util.Base64.getEncoder()
+                                        .encodeToString("username:password".getBytes())
+                        ))
+
+                        // SOAP Body
+                        .setBody(constant(
+                                "<wd:Get_Workers_Request xmlns:wd=\"urn:com.workday/bsvc\">" +
+                                "   <wd:Request_References/>" +
+                                "</wd:Get_Workers_Request>"
+                        ))
+
+                        // Call Workday
+                        .to("cxf:bean:workdayEndpoint")
+
+                        // Process Response
+                        .log("Workday Response: ${body}")
+                        .end();
+            }
+        });
+
+        context.start();
+        System.out.println("Workday Integration Route Started...");
+        Thread.sleep(10000);
+        context.stop();
+    }
+}
+
+
+Required Maven Dependencies (If Using Maven):
+
+<dependency>
+  <groupId>org.apache.camel</groupId>
+  <artifactId>camel-core</artifactId>
+</dependency>
+
+<dependency>
+  <groupId>org.apache.camel</artifactId>
+  <artifactId>camel-cxf</artifactId>
+</dependency>
+
+<dependency>
+  <groupId>org.apache.camel</groupId>
+  <artifactId>camel-jetty</artifactId>
+</dependency>
+
+

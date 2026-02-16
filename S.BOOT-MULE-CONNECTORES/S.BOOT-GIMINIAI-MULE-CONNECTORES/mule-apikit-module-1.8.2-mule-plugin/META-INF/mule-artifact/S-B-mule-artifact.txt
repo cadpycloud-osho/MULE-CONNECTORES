@@ -1,0 +1,75 @@
+package org.mule.module.apikit;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
+import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+import org.springframework.stereotype.Component;
+import java.util.List;
+
+/**
+ * Metadata Conversion:
+ * Name: APIKit
+ * Target: Spring Boot (Equivalent to Mule 4.1.1+)
+ */
+@SpringBootApplication
+public class ApiKitSpringBootApplication {
+    public static void main(String[] args) {
+        SpringApplication.run(ApiKitSpringBootApplication.class, args);
+    }
+}
+
+/**
+ * Replaces: extensionModelLoaderDescriptor
+ * This delegate is responsible for loading the APIKit logic during context startup.
+ */
+@Component
+class ApikitExtensionLoadingDelegate {
+    public ApikitExtensionLoadingDelegate() {
+        System.out.println("APIKit Extension Model Loaded: org.mule.module.apikit.ApikitExtensionLoadingDelegate");
+    }
+}
+
+/**
+ * Replaces: classLoaderModelLoaderDescriptor -> exportedPackages & exportedResources
+ * Configures the Spring environment to expose the necessary APIKit resources (XSDs, Schemas).
+ */
+@Configuration
+class ApiKitWebConfig implements WebMvcConfigurer {
+
+    @Override
+    public void addResourceHandlers(ResourceHandlerRegistry registry) {
+        // Replaces exportedResources like /META-INF/mule-apikit.xsd
+        registry.addResourceHandler("/META-INF/**")
+                .addResourceLocations("classpath:/META-INF/");
+        
+        System.out.println("Exported Resources: /META-INF/, /plugin-bootstrap.properties");
+    }
+
+    @Bean
+    public List<String> exportedPackages() {
+        // Replaces the exportedPackages list from the original JSON
+        return List.of(
+            "org.mule.module.apikit.api",
+            "org.mule.module.apikit.api.spi",
+            "org.mule.module.apikit.api.validation",
+            "org.mule.module.apikit.api.console",
+            "org.mule.apikit.model"
+        );
+    }
+}
+
+/**
+ * Replaces: bundleDescriptorLoader (id: mule)
+ * Handles the core descriptor logic for the APIKit bundle.
+ */
+@Component
+class MuleBundleDescriptor {
+    private final String id = "mule";
+    
+    public String getId() {
+        return id;
+    }
+}

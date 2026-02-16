@@ -1,0 +1,51 @@
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import lombok.AccessLevel;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.util.Map;
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor(access = AccessLevel.PRIVATE)
+@JsonIgnoreProperties(ignoreUnknown = true)
+public class MessageSendRequestSchema {
+    private MessageSendRequestSchemaDetail schema;
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor(access = AccessLevel.PRIVATE)
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class MessageSendRequestSchemaDetail {
+        private String definitionKey;
+        private Recipient recipient;
+        private Subscriptions subscriptions;
+        private Map<String, Object> additionalProperties;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor(access = AccessLevel.PRIVATE)
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class Recipient {
+        private String contactKey;
+        private String to;
+        private Object attributes;
+        private Map<String, Object> additionalProperties;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor(access = AccessLevel.PRIVATE)
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class Subscriptions {
+        private Boolean resubscribe;
+        private Map<String, Object> additionalProperties;
+    }
+}

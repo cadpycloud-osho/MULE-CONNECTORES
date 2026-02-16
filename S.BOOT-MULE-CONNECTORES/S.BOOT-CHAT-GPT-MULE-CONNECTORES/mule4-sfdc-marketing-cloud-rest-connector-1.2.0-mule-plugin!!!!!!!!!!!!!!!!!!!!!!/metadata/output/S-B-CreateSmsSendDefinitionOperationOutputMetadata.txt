@@ -1,0 +1,114 @@
+package com.example.sms;
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import lombok.Data;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.Map;
+
+@SpringBootApplication
+public class SmsDefinitionApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(SmsDefinitionApplication.class, args);
+    }
+
+    // ================= CONTROLLER =================
+
+    @RestController
+    @RequestMapping("/api/sms-definitions")
+    public static class SmsDefinitionController {
+
+        @PostMapping
+        public ResponseEntity<SmsDefinition> create(@Valid @RequestBody SmsDefinition request) {
+            return ResponseEntity.ok(request);
+        }
+
+        @GetMapping("/health")
+        public String health() {
+            return "SMS Definition Service Running";
+        }
+    }
+
+    // ================= ROOT MODEL =================
+
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class SmsDefinition {
+
+        @Valid
+        @NotNull
+        private Content content;
+
+        @NotBlank
+        private String createdDate;
+
+        @NotBlank
+        private String definitionId;
+
+        @NotBlank
+        private String definitionKey;
+
+        @NotBlank
+        private String description;
+
+        @NotBlank
+        private String modifiedDate;
+
+        @NotBlank
+        private String name;
+
+        @NotBlank
+        private String requestId;
+
+        @NotBlank
+        private String status;
+
+        @Valid
+        @NotNull
+        private Subscriptions subscriptions;
+
+        // supports additionalProperties
+        private Map<String, Object> additionalProperties;
+    }
+
+    // ================= CONTENT =================
+
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class Content {
+
+        @NotBlank
+        private String message;
+
+        private Map<String, Object> additionalProperties;
+    }
+
+    // ================= SUBSCRIPTIONS =================
+
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class Subscriptions {
+
+        @NotNull
+        private Boolean autoAddSubscriber;
+
+        private String countryCode;
+
+        @NotBlank
+        private String keyword;
+
+        @NotBlank
+        private String shortCode;
+
+        private Boolean updateSubscriber;
+
+        private Map<String, Object> additionalProperties;
+    }
+}

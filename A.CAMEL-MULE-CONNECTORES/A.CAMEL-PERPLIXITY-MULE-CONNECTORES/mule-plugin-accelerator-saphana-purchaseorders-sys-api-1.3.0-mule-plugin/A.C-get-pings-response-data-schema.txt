@@ -1,0 +1,179 @@
+package com.example.camel;
+
+import org.apache.camel.Exchange;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.springframework.stereotype.Component;
+
+import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import lombok.Data;
+import lombok.Builder;
+import lombok.NoArgsConstructor;
+import lombok.AllArgsConstructor;
+
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+
+/**
+ * Apache Camel Route for PingResponse JSON Schema Processing
+ * Complete single-file MuleSoft PingResponse → Camel conversion with validation
+ */
+@Component
+public class PingResponseCamelRoutes extends RouteBuilder {
+
+    @Override
+    public void configure() throws Exception {
+
+        // REST Configuration - JSON auto-binding
+        restConfiguration()
+            .component("servlet")
+            .bindingMode(RestBindingMode.json)
+            .port(8080)
+            .host("0.0.0.0");
+
+        // GET /api/ping - Health check endpoint
+        from("rest:get:/api/ping")
+            .routeId("ping-response")
+            .description("PingResponse health check - validates schema")
+            .log("Ping request received")
+            
+            // Create & validate PingResponse
+            .process(this::createPingResponse)
+            
+            .log("PingResponse generated: ${body.status} for ${body.apiName}")
+            .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(200));
+
+        // POST /api/ping/validate - Validate incoming PingResponse
+        from("rest:post:/api/ping/validate")
+            .routeId("ping-validate")
+            .log("Validating PingResponse: ${body}")
+            .process(this::validatePingResponse)
+            .log("PingResponse validated successfully")
+            .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(200));
+
+        // GET /api/ping/sample - Sample response
+        from("rest:get:/api/ping/sample")
+            .routeId("ping-sample")
+            .process(this::createSamplePingResponse);
+
+        // Error handling
+        onException(IllegalArgumentException.class)
+            .handled(true)
+            .setBody(simple("{\"status\":\"OFFLINE\",\"apiName\":\"ERROR\",\"apiVersion\":\"1.0\",\"timestamp\":\"" + 
+                           ZonedDateTime.now().format(DateTimeFormatter.ISO_ZONED_DATE_TIME) + 
+                           "\",\"dependencies\":[] }"))
+            .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(500));
+    }
+
+    /**
+     * Schema validation for PingResponse (exact draft-04 compliance)
+     */
+    private void validatePingResponse(Exchange exchange) {
+        PingResponse ping = exchange.getIn().getBody(PingResponse.class);
+        
+        // REQUIRED fields validation
+        if (ping.getStatus() == null || !isValidStatus(ping.getStatus())) {
+            throw new IllegalArgumentException("status required: OK|DEGRADED|OFFLINE");
+        }
+        if (ping.getApiName() == null || ping.getApiName().length() > 128) {
+            throw new IllegalArgumentException("apiName required, max 128 chars");
+        }
+        if (ping.getApiVersion() == null || ping.getApiVersion().length() < 5 || ping.getApiVersion().length() > 11) {
+            throw new IllegalArgumentException("apiVersion required, 5-11 chars");
+        }
+        if (ping.getTimestamp() == null) {
+            throw new IllegalArgumentException("timestamp required (date-time format)");
+        }
+        
+        // Validate dependencies
+        if (ping.getDependencies() != null) {
+            for (PingStatus dep : ping.getDependencies()) {
+                if (dep.getName() == null || dep.getStatus() == null || !isValidDependencyStatus(dep.getStatus())) {
+                    throw new IllegalArgumentException("PingStatus requires name and valid status: UP|DOWN|ERROR");
+                }
+            }
+        }
+        
+        exchange.getIn().setBody(ping);
+    }
+
+    /**
+     * Generate live PingResponse for health checks
+     */
+    private void createPingResponse(Exchange exchange) {
+        PingResponse ping = PingResponse.builder()
+            .status(PingStatusType.OK)
+            .apiName("PurchaseOrderAPI")
+            .apiVersion("2.1.0")
+            .timestamp(ZonedDateTime.now())
+            .dependencies(List.of(
+                PingStatus.builder().name("Database").status(DependencyStatus.UP).build(),
+                PingStatus.builder().name("Salesforce").status(DependencyStatus.UP).build(),
+                PingStatus.builder().name("SAP").status(DependencyStatus.UP).build()
+            ))
+            .build();
+        exchange.getIn().setBody(ping);
+    }
+
+    private void createSamplePingResponse(Exchange exchange) {
+        PingResponse sample = PingResponse.builder()
+            .status(PingStatusType.DEGRADED)
+            .apiName("SampleAPI")
+            .apiVersion("1.0.5")
+            .timestamp(ZonedDateTime.parse("2026-02-16T09:43:00Z"))
+            .dependencies(List.of(
+                PingStatus.builder().name("Redis").status(DependencyStatus.DOWN).build(),
+                PingStatus.builder().name("EmailService").status(DependencyStatus.UP).build()
+            ))
+            .build();
+        exchange.getIn().setBody(sample);
+    }
+
+    private boolean isValidStatus(PingStatusType status) {
+        return status == PingStatusType.OK || status == PingStatusType.DEGRADED || status == PingStatusType.OFFLINE;
+    }
+
+    private boolean isValidDependencyStatus(DependencyStatus status) {
+        return status == DependencyStatus.UP || status == DependencyStatus.DOWN || status == DependencyStatus.ERROR;
+    }
+
+    // ========== DTOs EXACTLY matching PingResponse schema ==========
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public static class PingResponse {
+        private PingStatusType status;         // REQUIRED enum
+        private String apiName;                // REQUIRED, maxLength: 128
+        private String apiVersion;             // REQUIRED, minLength: 5, maxLength: 11
+        @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ssX")
+        private ZonedDateTime timestamp;       // REQUIRED date-time
+        private List<PingStatus> dependencies;
+    }
+
+    public enum PingStatusType {
+        OK,
+        DEGRADED,
+        OFFLINE
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public static class PingStatus {
+        private String name;                   // REQUIRED
+        private DependencyStatus status;       // REQUIRED enum
+    }
+
+    public enum DependencyStatus {
+        UP,
+        DOWN,
+        ERROR
+    }
+}

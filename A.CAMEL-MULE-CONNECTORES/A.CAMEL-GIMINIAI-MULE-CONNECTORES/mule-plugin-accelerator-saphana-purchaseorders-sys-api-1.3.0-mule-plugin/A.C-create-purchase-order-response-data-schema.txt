@@ -1,0 +1,87 @@
+import org.apache.camel.CamelContext;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.impl.DefaultCamelContext;
+import org.apache.camel.model.dataformat.JsonLibrary;
+import java.util.List;
+import java.io.Serializable;
+
+/**
+ * Single file implementation for the BasicResponse JSON Schema.
+ * Contains the Camel Route and the internal POJO structure.
+ */
+public class BasicResponseCamelApp {
+
+    public static void main(String[] args) throws Exception {
+        CamelContext context = new DefaultCamelContext();
+
+        context.addRoutes(new RouteBuilder() {
+            @Override
+            public void configure() throws Exception {
+                // Route to unmarshal JSON into BasicResponse objects
+                from("direct:handleResponse")
+                    .unmarshal().json(JsonLibrary.Jackson, BasicResponse.class)
+                    .choice()
+                        .when(simple("${body.responseStatus} == 'ERROR'"))
+                            .log("Error received: ${body.resultMessages[0].message}")
+                        .otherwise()
+                            .log("Operation Status: ${body.responseStatus}")
+                    .end()
+                    .to("mock:processedResponse");
+            }
+        });
+
+        context.start();
+        // Keep alive for demonstration purposes
+        Thread.sleep(2000);
+        context.stop();
+    }
+
+    // --- DATA MODELS ---
+
+    public static class BasicResponse implements Serializable {
+        private ResponseStatus responseStatus;
+        private List<ResultMessage> resultMessages;
+
+        // Getters and Setters
+        public ResponseStatus getResponseStatus() { return responseStatus; }
+        public void setResponseStatus(ResponseStatus responseStatus) { this.responseStatus = responseStatus; }
+        public List<ResultMessage> getResultMessages() { return resultMessages; }
+        public void setResultMessages(List<ResultMessage> resultMessages) { this.resultMessages = resultMessages; }
+    }
+
+    public enum ResponseStatus {
+        SUCCESS, WARNING, ERROR
+    }
+
+    public static class ResultMessage implements Serializable {
+        private Severity severity;
+        private String code;
+        private String message;
+        private List<ResultParameter> parameters;
+
+        // Getters and Setters
+        public Severity getSeverity() { return severity; }
+        public void setSeverity(Severity severity) { this.severity = severity; }
+        public String getCode() { return code; }
+        public void setCode(String code) { this.code = code; }
+        public String getMessage() { return message; }
+        public void setMessage(String message) { this.message = message; }
+        public List<ResultParameter> getParameters() { return parameters; }
+        public void setParameters(List<ResultParameter> parameters) { this.parameters = parameters; }
+    }
+
+    public enum Severity {
+        INFO, WARNING, ERROR
+    }
+
+    public static class ResultParameter implements Serializable {
+        private String paramName;
+        private String paramValue;
+
+        // Getters and Setters
+        public String getParamName() { return paramName; }
+        public void setParamName(String paramName) { this.paramName = paramName; }
+        public String getParamValue() { return paramValue; }
+        public void setParamValue(String paramValue) { this.paramValue = paramValue; }
+    }
+}

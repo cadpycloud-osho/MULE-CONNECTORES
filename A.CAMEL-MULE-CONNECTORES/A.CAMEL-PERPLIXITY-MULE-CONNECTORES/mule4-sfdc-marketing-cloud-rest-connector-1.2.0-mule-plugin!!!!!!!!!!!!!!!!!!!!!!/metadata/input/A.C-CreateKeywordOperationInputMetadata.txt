@@ -1,0 +1,119 @@
+package com.example.channel;
+
+import lombok.Data;
+import org.apache.camel.Exchange;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.apache.camel.main.SimpleMain;
+import org.apache.camel.validator.jsonschema.JsonSchemaValidator;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+public class SmsShortCodeCamelApp {
+    private static final Logger log = LoggerFactory.getLogger(SmsShortCodeCamelApp.class);
+
+    public static void main(String[] args) throws Exception {
+        SimpleMain main = new SimpleMain();
+        main.configure().addRoutesBuilder(new SmsShortCodeRouteBuilder());
+        main.run(args);
+    }
+
+    // ================= ROUTE BUILDER =================
+    public static class SmsShortCodeRouteBuilder extends RouteBuilder {
+        @Override
+        public void configure() {
+            // Configure REST DSL
+            restConfiguration()
+                .component("servlet")
+                .host("0.0.0.0")
+                .port(8080)
+                .bindingMode(RestBindingMode.json);
+
+            // Test endpoint
+            rest("/api")
+                .get("/test")
+                .route()
+                .transform(constant("SMS Short Code API Running"))
+                .log("Test endpoint called");
+
+            // SMS Short Code validation endpoint
+            rest("/api/sms/shortcode/validate")
+                .post()
+                .consumes("application/json")
+                .route()
+                .routeId("sms-shortcode-validate")
+                .log("Validating SMS Short Code payload")
+                .to("direct:validateShortCode")
+                .choice()
+                    .when(header(Exchange.VALIDATION_RESULT).isEqualTo(true))
+                        .setHeader("CamelHttpResponseCode", constant(200))
+                        .setBody(simple("VALID SMS Short Code: ${body.shortCode} (${body.keyword})"))
+                        .log("SMS Short Code VALID: ${body.shortCode}")
+                    .otherwise()
+                        .setHeader("CamelHttpResponseCode", constant(400))
+                        .setBody(simple("SMS Short Code validation failed: ${header.CamelValidationException}"))
+                        .log("SMS Short Code validation FAILED");
+
+            // Main SMS Short Code endpoint
+            rest("/api/sms/shortcode")
+                .post()
+                .type(SmsShortCode.class)
+                .outType(SmsShortCode.class)
+                .route()
+                .routeId("sms-shortcode-main")
+                .log("Processing SMS Short Code: ${body.shortCode} / ${body.keyword} / ${body.countryCode}")
+                .to("direct:validateShortCode")
+                .choice()
+                    .when(header(Exchange.VALIDATION_RESULT).isEqualTo(true))
+                        .log("✓ SMS Short Code processed - Long: ${body.longCode}, Short: ${body.shortCode}, Country: ${body.countryCode}")
+                        .setHeader("CamelHttpResponseCode", constant(200))
+                        .setBody(exchange -> exchange.getIn().getBody(SmsShortCode.class))
+                    .otherwise()
+                        .setHeader("CamelHttpResponseCode", constant(400))
+                        .setBody(simple("Invalid SMS Short Code: ${header.CamelValidationException}"))
+                        .log("✗ SMS Short Code validation FAILED");
+
+            // Short code validation route
+            from("direct:validateShortCode")
+                .routeId("validate-sms-shortcode")
+                .to("direct:loadShortCodeSchema")
+                .setHeader(JsonSchemaValidator.SCHEMA, simple("${body}"))
+                .to("validator:json-schema")
+                .log("SMS Short Code schema validation completed");
+        }
+
+        private String getSmsShortCodeSchema() {
+            // Your SMS Short Code JSON Schema embedded
+            return """
+                {
+                  "$schema": "http://json-schema.org/draft-04/schema#",
+                  "$ref": "#/definitions/schema",
+                  "definitions": {
+                    "schema": {
+                      "additionalProperties": true,
+                      "type": "object",
+                      "properties": {
+                        "longCode": {"type": "string"},
+                        "shortCode": {"type": "string"},
+                        "keyword": {"type": "string"},
+                        "countryCode": {"type": "string"}
+                      }
+                    }
+                  }
+                }
+                """;
+        }
+
+        from("direct:loadShortCodeSchema")
+            .setBody(constant(getSmsShortCodeSchema()));
+    }
+
+    // ================= MODEL CLASS =================
+    @Data
+    public static class SmsShortCode {
+        private String longCode;
+        private String shortCode;
+        private String keyword;
+        private String countryCode;
+    }
+}

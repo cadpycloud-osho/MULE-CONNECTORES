@@ -1,0 +1,117 @@
+package com.example.camel;
+
+import com.mongodb.client.model.Sorts;
+import org.apache.camel.Exchange;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.component.mongodb.MongoDbConstants;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.bson.conversions.Bson;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.annotation.Bean;
+
+import java.util.HashMap;
+import java.util.Map;
+
+@SpringBootApplication
+public class MongoSortCamelApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(MongoSortCamelApplication.class, args);
+    }
+
+    // ===================== MODEL =====================
+
+    public static class SortRequest {
+        private String _id;          // ASC or DESC
+        private String uploadDate;   // ASC or DESC
+
+        public String get_id() {
+            return _id;
+        }
+
+        public void set_id(String _id) {
+            this._id = _id;
+        }
+
+        public String getUploadDate() {
+            return uploadDate;
+        }
+
+        public void setUploadDate(String uploadDate) {
+            this.uploadDate = uploadDate;
+        }
+    }
+
+    // ===================== ROUTES =====================
+
+    @Bean
+    public RouteBuilder mongoRoutes() {
+
+        return new RouteBuilder() {
+
+            @Override
+            public void configure() {
+
+                restConfiguration()
+                        .component("servlet")
+                        .bindingMode(RestBindingMode.json);
+
+                rest("/files")
+                        .post("/sort")
+                        .type(SortRequest.class)
+                        .route()
+                        .process(exchange -> {
+
+                            SortRequest request =
+                                    exchange.getIn().getBody(SortRequest.class);
+
+                            Bson sort = null;
+
+                            if (request.get_id() != null) {
+                                sort = request.get_id().equalsIgnoreCase("ASC")
+                                        ? Sorts.ascending("_id")
+                                        : Sorts.descending("_id");
+                            }
+
+                            if (request.getUploadDate() != null) {
+                                sort = request.getUploadDate().equalsIgnoreCase("ASC")
+                                        ? Sorts.ascending("uploadDate")
+                                        : Sorts.descending("uploadDate");
+                            }
+
+                            exchange.getIn().setHeader(
+                                    MongoDbConstants.SORT_BY, sort);
+
+                            exchange.getIn().setHeader(
+                                    MongoDbConstants.OPERATION, "findAll");
+                        })
+                        .to("mongodb:myMongoBean?database=testdb&collection=fs.files")
+                        .endRest();
+            }
+        };
+    }
+}
+
+Required Dependencies:
+
+<dependency>
+    <groupId>org.apache.camel.springboot</groupId>
+    <artifactId>camel-spring-boot-starter</artifactId>
+</dependency>
+
+<dependency>
+    <groupId>org.apache.camel.springboot</groupId>
+    <artifactId>camel-servlet-starter</artifactId>
+</dependency>
+
+<dependency>
+    <groupId>org.apache.camel.springboot</groupId>
+    <artifactId>camel-mongodb-starter</artifactId>
+</dependency>
+
+<dependency>
+    <groupId>org.mongodb</groupId>
+    <artifactId>mongodb-driver-sync</artifactId>
+</dependency>
+

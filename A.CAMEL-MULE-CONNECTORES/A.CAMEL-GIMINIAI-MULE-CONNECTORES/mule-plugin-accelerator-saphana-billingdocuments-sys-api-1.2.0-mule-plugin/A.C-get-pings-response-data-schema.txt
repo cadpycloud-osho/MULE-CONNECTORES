@@ -1,0 +1,94 @@
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.dataformat.JsonLibrary;
+import java.util.List;
+import java.time.OffsetDateTime;
+
+/**
+ * 1. THE DATA MODELS (POJOs)
+ * Maps to PingResponse and PingStatus definitions.
+ */
+
+enum ApiStatus { OK, DEGRADED, OFFLINE }
+enum DependencyStatus { UP, DOWN, ERROR }
+
+class PingResponse {
+    private ApiStatus status;
+    private String apiName;
+    private String apiVersion;
+    private String timestamp; // Using String to match JSON date-time format
+    private List<PingStatus> dependencies;
+
+    // Getters and Setters
+    public ApiStatus getStatus() { return status; }
+    public void setStatus(ApiStatus status) { this.status = status; }
+
+    public String getApiName() { return apiName; }
+    public void setApiName(String apiName) { this.apiName = apiName; }
+
+    public String getApiVersion() { return apiVersion; }
+    public void setApiVersion(String apiVersion) { this.apiVersion = apiVersion; }
+
+    public String getTimestamp() { return timestamp; }
+    public void setTimestamp(String timestamp) { this.timestamp = timestamp; }
+
+    public List<PingStatus> getDependencies() { return dependencies; }
+    public void setDependencies(List<PingStatus> dependencies) { this.dependencies = dependencies; }
+}
+
+class PingStatus {
+    private String name;
+    private DependencyStatus status;
+
+    // Getters and Setters
+    public String getName() { return name; }
+    public void setName(String name) { this.name = name; }
+
+    public DependencyStatus getStatus() { return status; }
+    public void setStatus(DependencyStatus status) { this.status = status; }
+}
+
+/**
+ * 2. THE CAMEL ROUTE
+ */
+public class HealthCheckRoute extends RouteBuilder {
+
+    @Override
+    public void configure() throws Exception {
+        
+        // Example: REST endpoint that returns the PingResponse
+        rest("/health")
+            .get("/ping")
+            .to("direct:generatePing");
+
+        from("direct:generatePing")
+            .routeId("ping-response-generator")
+            .process(exchange -> {
+                PingResponse response = new PingResponse();
+                response.setApiName("Customer-Service-API");
+                response.setApiVersion("1.0.2");
+                response.setTimestamp(OffsetDateTime.now().toString());
+                response.setStatus(ApiStatus.OK);
+                
+                // Add a mock dependency status
+                PingStatus dbStatus = new PingStatus();
+                dbStatus.setName("PostgreSQL-DB");
+                dbStatus.setStatus(DependencyStatus.UP);
+                
+                response.setDependencies(List.of(dbStatus));
+                
+                exchange.getIn().setBody(response);
+            })
+            // Marshal POJO to JSON to match the schema
+            .marshal().json(JsonLibrary.Jackson)
+            .log("Generated Health Ping: ${body}");
+
+        // Example: Consuming a Ping Response from another service
+        from("direct:consumePing")
+            .unmarshal().json(JsonLibrary.Jackson, PingResponse.class)
+            .choice()
+                .when(simple("${body.status} == 'OFFLINE'"))
+                    .log("CRITICAL: Downstream API ${body.apiName} is OFFLINE!")
+                .otherwise()
+                    .log("Downstream API ${body.apiName} is healthy.");
+    }
+}

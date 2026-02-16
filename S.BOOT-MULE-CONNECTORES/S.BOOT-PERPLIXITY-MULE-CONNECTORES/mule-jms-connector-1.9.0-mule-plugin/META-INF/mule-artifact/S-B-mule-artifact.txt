@@ -1,0 +1,163 @@
+@SpringBootApplication
+public class JmsConnectorApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(JmsConnectorApplication.class, args);
+    }
+
+    @Bean
+    @ConfigurationProperties(prefix = "jms")
+    public JmsProperties jmsProperties() {
+        return new JmsProperties();
+    }
+
+    @Bean
+    public ConnectionFactory connectionFactory(JmsProperties properties) {
+        ActiveMQConnectionFactory factory = new ActiveMQConnectionFactory();
+        factory.setBrokerURL(properties.getBrokerUrl());
+        factory.setUserName(properties.getUsername());
+        factory.setPassword(properties.getPassword());
+        return factory;
+    }
+
+    @Bean
+    public JmsTemplate jmsTemplate(ConnectionFactory connectionFactory) {
+        JmsTemplate template = new JmsTemplate();
+        template.setConnectionFactory(connectionFactory);
+        return template;
+    }
+
+    @Bean
+    public ExtensionModelLoaderDescriptor extensionModelLoaderDescriptor() {
+        ExtensionModelLoaderDescriptor descriptor = new ExtensionModelLoaderDescriptor();
+        descriptor.setId("java");
+        Map<String, Object> attributes = new HashMap<>();
+        attributes.put("type", "org.mule.extensions.jms.internal.JmsConnector");
+        attributes.put("version", "1.9.0");
+        descriptor.setAttributes(attributes);
+        return descriptor;
+    }
+
+    @RestController
+    @RequestMapping("/jms")
+    public static class JmsController {
+
+        private final JmsTemplate jmsTemplate;
+        private final JmsProperties properties;
+
+        public JmsController(JmsTemplate jmsTemplate, JmsProperties properties) {
+            this.jmsTemplate = jmsTemplate;
+            this.properties = properties;
+        }
+
+        @PostMapping("/send")
+        public ResponseEntity<Map<String, Object>> sendMessage(
+                @RequestParam String destination,
+                @RequestParam(required = false) String message) {
+            
+            Map<String, Object> response = new HashMap<>();
+            try {
+                jmsTemplate.convertAndSend(destination, message != null ? message : "Test JMS message");
+                response.put("status", "success");
+                response.put("destination", destination);
+                response.put("message", "Message sent successfully");
+            } catch (Exception e) {
+                response.put("status", "error");
+                response.put("message", "Failed to send message: " + e.getMessage());
+            }
+            return ResponseEntity.ok(response);
+        }
+
+        @GetMapping("/receive")
+        public ResponseEntity<Map<String, Object>> receiveMessage(
+                @RequestParam String destination) {
+            
+            Map<String, Object> response = new HashMap<>();
+            try {
+                Object message = jmsTemplate.receiveAndConvert(destination);
+                response.put("status", "success");
+                response.put("destination", destination);
+                response.put("message", message != null ? message.toString() : "No message");
+            } catch (Exception e) {
+                response.put("status", "error");
+                response.put("message", "Failed to receive message: " + e.getMessage());
+            }
+            return ResponseEntity.ok(response);
+        }
+
+        @PostMapping("/test")
+        public ResponseEntity<Map<String, Object>> testJmsConfig() {
+            Map<String, Object> response = new HashMap<>();
+            response.put("status", "configured");
+            response.put("name", "JMS");
+            response.put("version", "1.9.0");
+            response.put("minMuleVersion", "4.1.1");
+            response.put("requiredProduct", "MULE");
+            response.put("brokerUrl", properties.getBrokerUrl());
+            return ResponseEntity.ok(response);
+        }
+    }
+
+    @Component
+    public static class JmsInfo {
+        
+        public String getName() {
+            return "JMS";
+        }
+        
+        public String getMinMuleVersion() {
+            return "4.1.1";
+        }
+        
+        public String getRequiredProduct() {
+            return "MULE";
+        }
+        
+        public List<String> getExportedPackages() {
+            return Arrays.asList(
+                "org.mule.extensions.jms.api.connection.factory.activemq",
+                "org.mule.extensions.jms.api.config",
+                "org.mule.extensions.jms.api.exception",
+                "org.mule.extensions.jms.api.ack",
+                "org.mule.extensions.jms.api.connection.factory.jndi",
+                "org.mule.extensions.jms.api.destination",
+                "org.mule.extensions.jms.api.message",
+                "org.mule.extensions.jms.api",
+                "org.mule.extensions.jms.api.connection.caching",
+                "org.mule.extensions.jms.api.connection"
+            );
+        }
+    }
+}
+
+@Data
+@ConfigurationProperties(prefix = "jms")
+class JmsProperties {
+    private String brokerUrl = "tcp://localhost:61616";
+    private String username = "admin";
+    private String password = "admin";
+}
+
+
+
+pom.xml dependencies:
+
+<dependencies>
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-web</artifactId>
+    </dependency>
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-activemq</artifactId>
+    </dependency>
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-actuator</artifactId>
+    </dependency>
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-configuration-processor</artifactId>
+        <optional>true</optional>
+    </dependency>
+</dependencies>

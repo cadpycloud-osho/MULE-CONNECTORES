@@ -1,0 +1,36 @@
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import lombok.AllArgsConstructor;
+
+/**
+ * Spring Boot Model for Content Channel Schema
+ * Consists of Name, Channel flags, and View content.
+ */
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+public class ContentChannelDTO {
+
+    private String name;
+    private Channels channels;
+    private Views views;
+
+    @Data
+    public static class Channels {
+        private boolean email;
+        private boolean web;
+    }
+
+    @Data
+    public static class Views {
+        private ViewContent html;
+        private ViewContent text;
+        private ViewContent subjectline;
+        private ViewContent preheader;
+    }
+
+    @Data
+    public static class ViewContent {
+        private String content;
+    }
+}

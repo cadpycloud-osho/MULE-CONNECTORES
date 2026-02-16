@@ -1,0 +1,77 @@
+package com.example.camel;
+
+import org.apache.camel.CamelContext;
+import org.apache.camel.Exchange;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.impl.DefaultCamelContext;
+import org.apache.camel.model.rest.RestBindingMode;
+
+import java.util.Arrays;
+import java.util.List;
+
+public class EnumSchemaCamelApp {
+
+    public static void main(String[] args) throws Exception {
+
+        CamelContext context = new DefaultCamelContext();
+
+        context.addRoutes(new RouteBuilder() {
+
+            @Override
+            public void configure() {
+
+                // Global Exception Handling
+                onException(Exception.class)
+                        .handled(true)
+                        .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(400))
+                        .setBody(simple("{\"status\":\"ERROR\",\"message\":\"${exception.message}\"}"));
+
+                // REST Configuration
+                restConfiguration()
+                        .component("jetty")
+                        .host("0.0.0.0")
+                        .port(8080)
+                        .bindingMode(RestBindingMode.off);
+
+                // POST Endpoint
+                rest("/mode")
+                        .post()
+                        .consumes("application/json")
+                        .produces("application/json")
+                        .to("direct:validateEnum");
+
+                from("direct:validateEnum")
+                        .unmarshal().json(String.class)
+                        .process(exchange -> {
+
+                            String value = exchange.getIn().getBody(String.class);
+
+                            if (value == null) {
+                                throw new IllegalArgumentException("Value cannot be null");
+                            }
+
+                            List<String> allowed =
+                                    Arrays.asList("AUTO", "ALWAYS", "NEVER");
+
+                            if (!allowed.contains(value)) {
+                                throw new IllegalArgumentException(
+                                        "Invalid value. Allowed values: AUTO, ALWAYS, NEVER"
+                                );
+                            }
+
+                            exchange.getMessage().setBody(
+                                    "{\"status\":\"SUCCESS\",\"mode\":\"" + value + "\"}"
+                            );
+                            exchange.getMessage().setHeader(
+                                    Exchange.HTTP_RESPONSE_CODE, 200
+                            );
+                        });
+            }
+        });
+
+        context.start();
+        System.out.println("Server started at http://localhost:8080/mode");
+        Thread.sleep(Long.MAX_VALUE);
+        context.stop();
+    }
+}

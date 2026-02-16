@@ -1,0 +1,132 @@
+package com.example.apiconsolebuilder;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.MediaType;
+import org.springframework.web.servlet.config.annotation.ViewControllerRegistry;
+import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+
+/**
+ * Pure Spring Boot Replacement for:
+ * api-console-builder (Node + Rollup build system)
+ *
+ * Version: 0.0.1
+ * Description: The API console builder (Spring Boot Version)
+ */
+@SpringBootApplication
+public class ApiConsoleBuilderApplication {
+
+    public static final String NAME = "api-console-builder";
+    public static final String VERSION = "0.0.1";
+    public static final String DESCRIPTION = "The API Console Builder (Spring Boot Version)";
+
+    public static void main(String[] args) {
+        SpringApplication.run(ApiConsoleBuilderApplication.class, args);
+    }
+}
+
+/**
+ * REST API for Console Build Operations
+ */
+@RestController
+@RequestMapping("/builder")
+class ConsoleBuilderController {
+
+    private static final Path BUILD_DIR = Paths.get("build");
+
+    /**
+     * Pre-build step (replaces prepare.js)
+     */
+    @PostMapping("/prebuild")
+    public ResponseEntity<String> preBuild() throws IOException {
+        if (!Files.exists(BUILD_DIR)) {
+            Files.createDirectories(BUILD_DIR);
+        }
+        return ResponseEntity.ok("Pre-build completed.");
+    }
+
+    /**
+     * Build step (replaces rollup build)
+     */
+    @PostMapping("/build")
+    public ResponseEntity<String> build(@RequestParam("file") MultipartFile file) throws IOException {
+
+        if (!Files.exists(BUILD_DIR)) {
+            Files.createDirectories(BUILD_DIR);
+        }
+
+        Path target = BUILD_DIR.resolve(file.getOriginalFilename());
+        Files.write(target, file.getBytes());
+
+        return ResponseEntity.ok("Build completed. File stored at: " + target.toString());
+    }
+
+    /**
+     * Post-build cleanup (replaces npm prune)
+     */
+    @DeleteMapping("/cleanup")
+    public ResponseEntity<String> cleanup() throws IOException {
+
+        if (Files.exists(BUILD_DIR)) {
+            Files.walk(BUILD_DIR)
+                    .sorted((a, b) -> b.compareTo(a))
+                    .forEach(path -> {
+                        try { Files.delete(path); } catch (IOException ignored) {}
+                    });
+        }
+
+        return ResponseEntity.ok("Cleanup completed.");
+    }
+
+    /**
+     * Metadata endpoint
+     */
+    @GetMapping("/info")
+    public BuilderInfo info() {
+        return new BuilderInfo(
+                ApiConsoleBuilderApplication.NAME,
+                ApiConsoleBuilderApplication.VERSION,
+                ApiConsoleBuilderApplication.DESCRIPTION
+        );
+    }
+
+    record BuilderInfo(String name, String version, String description) {}
+}
+
+/**
+ * Static hosting configuration (replaces es-dev-server)
+ *
+ * Place built console files inside:
+ * src/main/resources/static/
+ */
+@Configuration
+class WebConfig implements WebMvcConfigurer {
+
+    @Override
+    public void addViewControllers(ViewControllerRegistry registry) {
+        registry.addViewController("/").setViewName("forward:/index.html");
+    }
+}
+
+
+
+Maven Dependencies
+
+<dependencies>
+
+    <!-- Web -->
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-web</artifactId>
+    </dependency>
+
+</dependencies>

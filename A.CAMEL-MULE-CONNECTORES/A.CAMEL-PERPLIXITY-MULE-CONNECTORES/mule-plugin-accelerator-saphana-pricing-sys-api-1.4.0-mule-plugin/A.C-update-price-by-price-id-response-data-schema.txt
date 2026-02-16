@@ -1,0 +1,302 @@
+package com.example.camel.pricebook;
+
+import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import org.apache.camel.Exchange;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.stereotype.Component;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.*;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+// ===== 1. PROCESSINGMODE ENUM =====
+enum ProcessingMode { AUTO, ALWAYS, NEVER }
+
+// ===== 2. PINGRESPONSE =====
+@Data @NoArgsConstructor
+class PingResponse {
+    @JsonProperty("status") private PingStatus status = PingStatus.OK;
+    @JsonProperty("apiName") private String apiName = "PriceBook API";
+    @JsonProperty("apiVersion") private String apiVersion = "2.5.0";
+    @JsonProperty("timestamp") private String timestamp;
+    @JsonProperty("dependencies") private List<PingStatusItem> dependencies = new ArrayList<>();
+    
+    public PingResponse init() {
+        this.timestamp = LocalDateTime.now().format(DateTimeFormatter.ISO_DATE_TIME);
+        this.dependencies.addAll(Arrays.asList(
+            new PingStatusItem("Database", PingStatusEnum.UP),
+            new PingStatusItem("Cache", PingStatusEnum.UP)
+        ));
+        return this;
+    }
+}
+
+enum PingStatus { OK, DEGRADED, OFFLINE }
+enum PingStatusEnum { UP, DOWN, ERROR }
+
+@Data @NoArgsConstructor
+class PingStatusItem {
+    @JsonProperty("name") private String name;
+    @JsonProperty("status") private PingStatusEnum status;
+    public PingStatusItem(String name, PingStatusEnum status) { this.name = name; this.status = status; }
+}
+
+// ===== 3. PRICEBOOKENTRY SINGLE (Your latest single object schema) =====
+@Data @NoArgsConstructor
+class PriceBookEntry {
+    @JsonProperty("id") private String id;
+    @JsonProperty("minRequiredQuantity") private Integer minRequiredQuantity;
+    @JsonProperty("unitListPrice") private Integer unitListPrice;
+    @JsonProperty("product") private List<String> product;
+    @JsonProperty("minRequiredOrderValue") private Integer minRequiredOrderValue;
+    @JsonProperty("isActive") private Boolean isActive;
+    @JsonProperty("maxRequiredOrderValue") private Integer maxRequiredOrderValue;
+    @JsonProperty("useStandardPrice") private Boolean useStandardPrice;
+    @JsonProperty("servicePeriodCount") private Integer servicePeriodCount;
+    @JsonProperty("auditInfo") private AuditInfo auditInfo;
+    
+    public BigDecimal calculateTotal() {
+        return BigDecimal.valueOf(unitListPrice != null ? unitListPrice : 0)
+            .multiply(BigDecimal.valueOf(minRequiredQuantity != null ? minRequiredQuantity : 1));
+    }
+}
+
+// ===== 4. AUDITINFO =====
+@Data @NoArgsConstructor
+class AuditInfo {
+    @JsonProperty("createdDate") @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss.SSSZ")
+    private LocalDateTime createdDate;
+    @JsonProperty("createdBy") private String createdBy;
+    @JsonProperty("updatedDate") @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss.SSSZ")
+    private LocalDateTime updatedDate;
+    @JsonProperty("updatedBy") private String updatedBy;
+    @JsonProperty("isDeleted") private Boolean isDeleted;
+}
+
+// ===== 5. RESULTMESSAGE & RESULTPARAMETER (YOUR LATEST EXACT SCHEMA) =====
+@Data @NoArgsConstructor
+class ResultMessage {
+    @JsonProperty("severity") private Severity severity;  // REQUIRED: INFO|WARNING|ERROR enum
+    @JsonProperty("code") private String code;            // REQUIRED: string
+    @JsonProperty("message") private String message;      // Optional: string
+    @JsonProperty("parameters") private List<ResultParameter> parameters = new ArrayList<>(); // Optional array
+    
+    // Constructor matching your exact schema requirements
+    public ResultMessage(String severity, String code, String message, List<ResultParameter> parameters) {
+        this.severity = Severity.valueOf(severity);
+        this.code = code;
+        this.message = message;
+        this.parameters = parameters != null ? parameters : new ArrayList<>();
+    }
+    
+    // Convenience constructors
+    public ResultMessage(String severity, String code) {
+        this(severity, code, null, null);
+    }
+    
+    public ResultMessage(String severity, String code, String message) {
+        this(severity, code, message, null);
+    }
+}
+
+enum Severity {
+    INFO, WARNING, ERROR  // EXACTLY matches your schema enum
+}
+
+@Data @NoArgsConstructor
+class ResultParameter {
+    @JsonProperty("paramName") private String paramName;   // REQUIRED
+    @JsonProperty("paramValue") private String paramValue; // REQUIRED
+    
+    public ResultParameter(String paramName, String paramValue) {
+        this.paramName = paramName;
+        this.paramValue = paramValue;
+    }
+}
+
+// ===== 6. BASICRESPONSE (Updated to use new ResultMessage) =====
+@Data @NoArgsConstructor
+class BasicResponse {
+    @JsonProperty("responseStatus") private ResponseStatus responseStatus = ResponseStatus.SUCCESS;
+    @JsonProperty("resultMessages") private List<ResultMessage> resultMessages = new ArrayList<>();
+    
+    public BasicResponse addResultMessage(ResultMessage msg) {
+        resultMessages.add(msg);
+        if (Severity.ERROR.equals(msg.getSeverity())) {
+            this.responseStatus = ResponseStatus.ERROR;
+        }
+        return this;
+    }
+    
+    public BasicResponse addInfo(String code, String message, Map<String, String> params) {
+        List<ResultParameter> parameters = params.entrySet().stream()
+            .map(e -> new ResultParameter(e.getKey(), e.getValue()))
+            .collect(Collectors.toList());
+        return addResultMessage(new ResultMessage("INFO", code, message, parameters));
+    }
+    
+    public BasicResponse addError(String code, String message, Map<String, String> params) {
+        List<ResultParameter> parameters = params.entrySet().stream()
+            .map(e -> new ResultParameter(e.getKey(), e.getValue()))
+            .collect(Collectors.toList());
+        return addResultMessage(new ResultMessage("ERROR", code, message, parameters));
+    }
+}
+
+enum ResponseStatus { SUCCESS, WARNING, ERROR }
+
+// ===== MAIN APPLICATION =====
+@SpringBootApplication
+public class PriceBookCamelApplication {
+    private static final Logger log = LoggerFactory.getLogger(PriceBookCamelApplication.class);
+    
+    public static void main(String[] args) {
+        SpringApplication.run(PriceBookCamelApplication.class, args);
+        log.info("🚀 PriceBook API v2.5.0 | http://localhost:8080 | ✅ RESULTMESSAGE SCHEMA LIVE");
+        log.info("📋 ENDPOINTS:");
+        log.info("   ⭐ POST /pricebook/single  ← YOUR LATEST SINGLE OBJECT");
+        log.info("   📋 POST /pricebook/array  ← ARRAY WRAPPER");
+        log.info("   🏓 GET  /ping");
+        log.info("   ✅ GET  /pricebook/health");
+    }
+}
+
+// ===== CAMEL ROUTES =====
+@Component
+class PriceBookRoutes extends RouteBuilder {
+    private static final Logger log = LoggerFactory.getLogger(PriceBookRoutes.class);
+    
+    @Override
+    public void configure() {
+        restConfiguration().component("servlet").port(8080)
+            .bindingMode(RestBindingMode.json).dataFormatProperty("prettyPrint", "true");
+        
+        // PING
+        rest("/").get("/ping").route().routeId("ping")
+            .transform(constant(new PingResponse().init())).log("🏓 PING");
+        
+        // SINGLE PriceBookEntry (YOUR LATEST SCHEMA)
+        rest("/pricebook").post("/single").type(PriceBookEntry.class).route().routeId("pricebook-single")
+            .log("📥 SINGLE: ${body.id}")
+            .process(this::processSingleEntry)
+            .marshal().json()
+            .log("📤 Single → ResultMessage schema");
+        
+        // ARRAY PriceBookEntry
+        rest("/pricebook").post("/array").type(PriceBookEntry[].class).route().routeId("pricebook-array")
+            .log("📥 ARRAY: ${body.size()}").process(this::initArrayResponse)
+            .split(body()).parallelProcessing()
+                .log("🔄 Array: ${body.id}").process(this::processArrayEntry)
+            .end().process(this::finalizeArrayResponse).marshal().json();
+        
+        // HEALTH with ResultMessage
+        rest("/pricebook").get("/health").route().routeId("health")
+            .setBody(exchange -> {
+                BasicResponse response = new BasicResponse();
+                response.addInfo("HLTH-001", "Service healthy", 
+                    Map.of("status", "OK", "version", "2.5.0"));
+                return response;
+            }).marshal().json();
+    }
+    
+    // ⭐ SINGLE OBJECT PROCESSOR (exact match to your schema)
+    private void processSingleEntry(Exchange exchange) {
+        PriceBookEntry entry = exchange.getIn().getBody(PriceBookEntry.class);
+        BasicResponse response = new BasicResponse();
+        
+        try {
+            // Schema validation: ONLY 'id' REQUIRED (per your schema)
+            if (entry.getId() == null) {
+                response.addError("PB-101", "Missing REQUIRED field: id", 
+                    Map.of("field", "id", "required", "true"));
+                exchange.getIn().setBody(response);
+                return;
+            }
+            
+            // AuditInfo validation (all 5 fields required if present)
+            if (entry.getAuditInfo() != null) {
+                if (!validateAuditInfo(entry.getAuditInfo())) {
+                    response.addError("PB-104", "Invalid auditInfo structure", 
+                        Map.of("entryId", entry.getId(), "missingFields", "createdBy,updatedBy,dates,isDeleted"));
+                }
+            }
+            
+            // Business processing
+            BigDecimal total = entry.calculateTotal();
+            response.addInfo("PB-200", "Entry processed successfully",
+                Map.of(
+                    "entryId", entry.getId(),
+                    "totalValue", total.toString(),
+                    "unitPrice", entry.getUnitListPrice() != null ? entry.getUnitListPrice().toString() : "0",
+                    "quantity", entry.getMinRequiredQuantity() != null ? entry.getMinRequiredQuantity().toString() : "1",
+                    "isActive", entry.getIsActive() != null ? entry.getIsActive().toString() : "null"
+                ));
+            
+        } catch (Exception e) {
+            response.addError("PB-500", "Processing failed: " + e.getMessage(),
+                Map.of("entryId", entry != null ? entry.getId() : "unknown", "error", e.getClass().getSimpleName()));
+        }
+        
+        exchange.getIn().setBody(response);
+    }
+    
+    private void initArrayResponse(Exchange e) {
+        BasicResponse r = new BasicResponse();
+        r.addInfo("ARRAY-001", "Array processing started", Map.of("count", String.valueOf(((PriceBookEntry[])e.getIn().getBody()).length)));
+        e.setProperty("response", r);
+        e.setProperty("successCount", 0);
+        e.setProperty("errorCount", 0);
+    }
+    
+    private void processArrayEntry(Exchange e) {
+        BasicResponse r = e.getProperty("response", BasicResponse.class);
+        PriceBookEntry entry = e.getIn().getBody(PriceBookEntry.class);
+        
+        try {
+            if (entry.getId() == null) {
+                r.addError("PB-101", "Missing id", Map.of("position", "array-item"));
+                e.setProperty("errorCount", e.getProperty("errorCount", 0, Integer.class) + 1);
+                return;
+            }
+            
+            BigDecimal total = entry.calculateTotal();
+            r.addInfo("PB-200", "Array item processed",
+                Map.of("id", entry.getId(), "total", total.toString()));
+            e.setProperty("successCount", e.getProperty("successCount", 0, Integer.class) + 1);
+            
+        } catch (Exception ex) {
+            r.addError("PB-500", ex.getMessage(), Map.of("id", entry.getId()));
+            e.setProperty("errorCount", e.getProperty("errorCount", 0, Integer.class) + 1);
+        }
+    }
+    
+    private void finalizeArrayResponse(Exchange e) {
+        BasicResponse r = e.getProperty("response", BasicResponse.class);
+        int success = e.getProperty("successCount", 0, Integer.class);
+        int errors = e.getProperty("errorCount", 0, Integer.class);
+        
+        r.addInfo("ARRAY-999", String.format("Array processing complete: %d success, %d errors", success, errors),
+            Map.of("successCount", String.valueOf(success), "errorCount", String.valueOf(errors)));
+        
+        if (errors > 0) r.setResponseStatus(ResponseStatus.WARNING);
+        e.getIn().setBody(r);
+    }
+    
+    private boolean validateAuditInfo(AuditInfo audit) {
+        return audit != null && 
+               audit.getCreatedBy() != null && audit.getUpdatedBy() != null &&
+               audit.getCreatedDate() != null && audit.getUpdatedDate() != null &&
+               audit.getIsDeleted() != null;
+    }
+}

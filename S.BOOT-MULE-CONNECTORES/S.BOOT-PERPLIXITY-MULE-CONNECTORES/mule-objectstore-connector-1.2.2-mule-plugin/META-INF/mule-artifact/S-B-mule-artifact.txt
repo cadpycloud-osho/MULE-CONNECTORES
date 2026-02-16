@@ -1,0 +1,179 @@
+@SpringBootApplication
+public class ObjectStoreConnectorApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(ObjectStoreConnectorApplication.class, args);
+    }
+
+    @Bean
+    @ConfigurationProperties(prefix = "objectstore")
+    public ObjectStoreProperties objectStoreProperties() {
+        return new ObjectStoreProperties();
+    }
+
+    @Bean
+    public ObjectStoreService objectStoreService(ObjectStoreProperties properties) {
+        return new ObjectStoreService(properties);
+    }
+
+    @Bean
+    public ExtensionModelLoaderDescriptor extensionModelLoaderDescriptor() {
+        ExtensionModelLoaderDescriptor descriptor = new ExtensionModelLoaderDescriptor();
+        descriptor.setId("java");
+        Map<String, Object> attributes = new HashMap<>();
+        attributes.put("type", "org.mule.extension.objectstore.internal.ObjectStoreConnector");
+        attributes.put("version", "1.2.2");
+        descriptor.setAttributes(attributes);
+        return descriptor;
+    }
+
+    @RestController
+    @RequestMapping("/objectstore")
+    public static class ObjectStoreController {
+
+        private final ObjectStoreService objectStoreService;
+
+        public ObjectStoreController(ObjectStoreService objectStoreService) {
+            this.objectStoreService = objectStoreService;
+        }
+
+        @PostMapping("/store")
+        public ResponseEntity<Map<String, Object>> store(
+                @RequestParam String key,
+                @RequestBody Object value) {
+            
+            Map<String, Object> response = new HashMap<>();
+            try {
+                objectStoreService.store(key, value);
+                response.put("status", "success");
+                response.put("key", key);
+                response.put("message", "Value stored successfully");
+            } catch (Exception e) {
+                response.put("status", "error");
+                response.put("message", e.getMessage());
+            }
+            return ResponseEntity.ok(response);
+        }
+
+        @GetMapping("/retrieve")
+        public ResponseEntity<Map<String, Object>> retrieve(
+                @RequestParam String key) {
+            
+            Map<String, Object> response = new HashMap<>();
+            try {
+                Object value = objectStoreService.retrieve(key);
+                response.put("status", "success");
+                response.put("key", key);
+                response.put("value", value);
+            } catch (Exception e) {
+                response.put("status", "error");
+                response.put("message", "Key not found: " + e.getMessage());
+            }
+            return ResponseEntity.ok(response);
+        }
+
+        @DeleteMapping("/remove")
+        public ResponseEntity<Map<String, Object>> remove(
+                @RequestParam String key) {
+            
+            Map<String, Object> response = new HashMap<>();
+            try {
+                boolean removed = objectStoreService.remove(key);
+                response.put("status", removed ? "success" : "not_found");
+                response.put("key", key);
+                response.put("removed", removed);
+            } catch (Exception e) {
+                response.put("status", "error");
+                response.put("message", e.getMessage());
+            }
+            return ResponseEntity.ok(response);
+        }
+
+        @GetMapping("/all-keys")
+        public ResponseEntity<Map<String, Object>> allKeys() {
+            Map<String, Object> response = new HashMap<>();
+            try {
+                Set<String> keys = objectStoreService.allKeys();
+                response.put("status", "success");
+                response.put("keys", keys);
+                response.put("count", keys.size());
+            } catch (Exception e) {
+                response.put("status", "error");
+                response.put("message", e.getMessage());
+            }
+            return ResponseEntity.ok(response);
+        }
+
+        @GetMapping("/info")
+        public ResponseEntity<Map<String, Object>> connectorInfo() {
+            Map<String, Object> response = new HashMap<>();
+            response.put("name", "ObjectStore");
+            response.put("version", "1.2.2");
+            response.put("minMuleVersion", "4.1.1");
+            response.put("requiredProduct", "MULE");
+            response.put("exportedPackages", List.of("org.mule.extension.objectstore.api"));
+            return ResponseEntity.ok(response);
+        }
+    }
+
+    @Service
+    public static class ObjectStoreService {
+
+        private final ObjectStoreProperties properties;
+        private final Map<String, Object> store = new ConcurrentHashMap<>();
+
+        public ObjectStoreService(ObjectStoreProperties properties) {
+            this.properties = properties;
+        }
+
+        public void store(String key, Object value) {
+            store.put(key, value);
+        }
+
+        public Object retrieve(String key) {
+            return store.get(key);
+        }
+
+        public boolean remove(String key) {
+            return store.remove(key) != null;
+        }
+
+        public Set<String> allKeys() {
+            return store.keySet();
+        }
+
+        public void clearAll() {
+            store.clear();
+        }
+    }
+
+    @Component
+    public static class ObjectStoreInfo {
+        
+        public String getName() {
+            return "ObjectStore";
+        }
+        
+        public String getVersion() {
+            return "1.2.2";
+        }
+        
+        public String getMinMuleVersion() {
+            return "4.1.1";
+        }
+        
+        public String getRequiredProduct() {
+            return "MULE";
+        }
+    }
+}
+
+@Data
+@ConfigurationProperties(prefix = "objectstore")
+class ObjectStoreProperties {
+    private String name = "default";
+    private int maxEntries = 10000;
+    private boolean persistent = false;
+    private String entryTtl = "PT1H";
+    private String bucketName;
+}

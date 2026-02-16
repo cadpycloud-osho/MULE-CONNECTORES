@@ -1,0 +1,167 @@
+@SpringBootApplication
+public class Dynamics365OperationsApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(Dynamics365OperationsApplication.class, args);
+    }
+
+    @Bean
+    @ConfigurationProperties(prefix = "dynamics365")
+    public Dynamics365Properties dynamics365Properties() {
+        return new Dynamics365Properties();
+    }
+
+    @Bean
+    public RestTemplate dynamics365RestTemplate() {
+        RestTemplate restTemplate = new RestTemplate();
+        // Add OAuth2 interceptors, timeouts, etc.
+        return restTemplate;
+    }
+
+    @Bean
+    public ExtensionModelLoaderDescriptor extensionModelLoaderDescriptor() {
+        ExtensionModelLoaderDescriptor descriptor = new ExtensionModelLoaderDescriptor();
+        descriptor.setId("java");
+        Map<String, Object> attributes = new HashMap<>();
+        attributes.put("type", "com.mulesoft.connector.microsoftdynamics365foroperations.internal.extension.DynamicsForOperationsConnector");
+        attributes.put("version", "3.1.13");
+        descriptor.setAttributes(attributes);
+        return descriptor;
+    }
+
+    @Bean
+    public License license() {
+        License license = new License();
+        license.setAllowsEvaluation(true);
+        return license;
+    }
+
+    @RestController
+    @RequestMapping("/dynamics365")
+    public static class Dynamics365Controller {
+
+        private final RestTemplate restTemplate;
+        private final Dynamics365Properties properties;
+
+        public Dynamics365Controller(RestTemplate restTemplate, Dynamics365Properties properties) {
+            this.restTemplate = restTemplate;
+            this.properties = properties;
+        }
+
+        @GetMapping("/entities")
+        public ResponseEntity<Map<String, Object>> listEntities() {
+            Map<String, Object> response = new HashMap<>();
+            response.put("name", "Dynamics 365 For Operations");
+            response.put("version", "3.1.13");
+            response.put("minMuleVersion", "4.2.1");
+            response.put("requiredProduct", "MULE_EE");
+            response.put("license", Map.of("allowsEvaluation", true));
+            response.put("status", "Connector Ready - OAuth2 Configuration Required");
+            return ResponseEntity.ok(response);
+        }
+
+        @PostMapping("/create")
+        public ResponseEntity<Map<String, Object>> createEntity(
+                @RequestParam String entityType,
+                @RequestBody Map<String, Object> entityData) {
+            
+            Map<String, Object> response = new HashMap<>();
+            response.put("status", "success");
+            response.put("entityType", entityType);
+            response.put("message", "Entity creation endpoint - requires OAuth2 token");
+            response.put("data", entityData);
+            return ResponseEntity.ok(response);
+        }
+
+        @GetMapping("/entity/{entityType}/{id}")
+        public ResponseEntity<Map<String, Object>> getEntity(
+                @PathVariable String entityType,
+                @PathVariable String id) {
+            
+            Map<String, Object> response = new HashMap<>();
+            response.put("status", "success");
+            response.put("entityType", entityType);
+            response.put("id", id);
+            response.put("message", "GET single entity endpoint");
+            return ResponseEntity.ok(response);
+        }
+
+        @PostMapping("/query")
+        public ResponseEntity<Map<String, Object>> queryEntities(
+                @RequestParam String odataQuery) {
+            
+            Map<String, Object> response = new HashMap<>();
+            response.put("status", "success");
+            response.put("query", odataQuery);
+            response.put("message", "OData query endpoint ready");
+            return ResponseEntity.ok(response);
+        }
+    }
+
+    @Component
+    public static class Dynamics365Info {
+        
+        public String getName() {
+            return "Dynamics 365 For Operations";
+        }
+        
+        public String getVersion() {
+            return "3.1.13";
+        }
+        
+        public String getMinMuleVersion() {
+            return "4.2.1";
+        }
+        
+        public String getRequiredProduct() {
+            return "MULE_EE";
+        }
+        
+        public boolean allowsEvaluation() {
+            return true;
+        }
+    }
+}
+
+@Data
+@ConfigurationProperties(prefix = "dynamics365")
+class Dynamics365Properties {
+    private String clientId;
+    private String clientSecret;
+    private String username;
+    private String password;
+    private String tokenEndpoint = "https://login.microsoftonline.com/{tenantId}/oauth2/token";
+    private String resourceUrl;
+    private String baseUrl;
+    private String tenantId;
+}
+
+
+
+
+pom.xml dependencies:
+
+<dependencies>
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-web</artifactId>
+    </dependency>
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-oauth2-client</artifactId>
+    </dependency>
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-security</artifactId>
+    </dependency>
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-actuator</artifactId>
+    </dependency>
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-configuration-processor</artifactId>
+        <optional>true</optional>
+    </dependency>
+</dependencies>
+

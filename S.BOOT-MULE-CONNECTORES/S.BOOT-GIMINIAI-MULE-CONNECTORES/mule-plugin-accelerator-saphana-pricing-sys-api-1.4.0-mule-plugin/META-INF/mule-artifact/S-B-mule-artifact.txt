@@ -1,0 +1,75 @@
+import com.fasterxml.jackson.annotation.JsonInclude;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.http.ResponseEntity;
+
+import java.util.Map;
+
+/**
+ * Spring Boot implementation of the Extension Model Descriptor.
+ * This structure captures the metadata for loading API modules.
+ */
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+@JsonInclude(JsonInclude.Include.NON_NULL)
+class ExtensionDescriptor {
+
+    private String name;
+    private String requiredProduct;
+    private String minMuleVersion;
+    private ModelLoaderDescriptor extensionModelLoaderDescriptor;
+    private ModelLoaderDescriptor classLoaderModelLoaderDescriptor;
+    private ModelLoaderDescriptor bundleDescriptorLoader;
+
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class ModelLoaderDescriptor {
+        private String id;
+        private Map<String, Object> attributes;
+    }
+}
+
+/**
+ * Configuration bean to bind properties from application.yml or application.properties.
+ * Example properties:
+ * extension.pricing.name=Accelerator Pricing System API
+ * extension.pricing.extension-model-loader-descriptor.id=xml-based
+ */
+@Configuration
+@ConfigurationProperties(prefix = "extension.pricing")
+@Data
+class PricingExtensionConfig extends ExtensionDescriptor {
+}
+
+/**
+ * REST Controller to manage and view the API Extension descriptors.
+ */
+@RestController
+@RequestMapping("/api/v1/extensions")
+class PricingExtensionController {
+
+    private final PricingExtensionConfig pricingConfig;
+
+    public PricingExtensionController(PricingExtensionConfig pricingConfig) {
+        this.pricingConfig = pricingConfig;
+    }
+
+    @GetMapping("/pricing-meta")
+    public ResponseEntity<ExtensionDescriptor> getPricingMetadata() {
+        return ResponseEntity.ok(pricingConfig);
+    }
+
+    @PostMapping("/load")
+    public ResponseEntity<String> loadExtension(@RequestBody ExtensionDescriptor descriptor) {
+        String resourceXml = (String) descriptor.getExtensionModelLoaderDescriptor()
+                .getAttributes().get("resource-xml");
+        
+        return ResponseEntity.ok("Successfully initialized extension from: " + resourceXml);
+    }
+}

@@ -1,0 +1,72 @@
+package com.example.messageresponse;
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
+import lombok.Data;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@SpringBootApplication
+public class MessageResponseApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(MessageResponseApplication.class, args);
+    }
+
+    // ================= CONTROLLER =================
+
+    @RestController
+    @RequestMapping("/api/message-response")
+    @Validated
+    public static class MessageResponseController {
+
+        @PostMapping
+        public ResponseEntity<MessageResponseRequest> handleRequest(
+                @Valid @RequestBody MessageResponseRequest request) {
+
+            // TODO: Add connector/service logic here
+
+            return ResponseEntity.ok(request);
+        }
+
+        @GetMapping("/health")
+        public String health() {
+            return "Message Response Service is running";
+        }
+    }
+
+    // ================= ROOT OBJECT =================
+
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class MessageResponseRequest {
+
+        @NotNull(message = "errorcode is required")
+        private Double errorcode;
+
+        @NotBlank(message = "requestId is required")
+        private String requestId;
+
+        @NotEmpty(message = "responses list cannot be empty")
+        @Valid
+        private List<ResponseItem> responses;
+    }
+
+    // ================= RESPONSE OBJECT =================
+
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class ResponseItem {
+
+        @NotBlank(message = "messageKey is required")
+        private String messageKey;
+    }
+}

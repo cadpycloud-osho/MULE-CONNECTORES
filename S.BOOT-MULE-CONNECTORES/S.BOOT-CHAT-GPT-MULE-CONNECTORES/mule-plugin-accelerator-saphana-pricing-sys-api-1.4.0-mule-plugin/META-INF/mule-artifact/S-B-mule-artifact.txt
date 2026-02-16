@@ -1,0 +1,105 @@
+package com.example.pricing;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.web.bind.annotation.*;
+
+import java.math.BigDecimal;
+import java.time.OffsetDateTime;
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * Spring Boot replacement for:
+ * Accelerator Pricing System API (Mule)
+ */
+@SpringBootApplication
+@RestController
+@RequestMapping("/api/pricing")
+public class PricingSystemApiApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(PricingSystemApiApplication.class, args);
+    }
+
+    /**
+     * Health Endpoint (Replacement for Mule ping flow)
+     */
+    @GetMapping("/ping")
+    public Map<String, Object> ping() {
+        Map<String, Object> response = new HashMap<>();
+        response.put("status", "OK");
+        response.put("apiName", "accelerator-pricing-system-api");
+        response.put("apiVersion", "1.0.0");
+        response.put("timestamp", OffsetDateTime.now());
+        return response;
+    }
+
+    /**
+     * Get Price Endpoint
+     */
+    @GetMapping("/{productId}")
+    public PricingResponse getPrice(@PathVariable String productId) {
+
+        // Sample pricing logic (replace with DB / SAP / external call)
+        BigDecimal unitPrice = new BigDecimal("100.00");
+        BigDecimal tax = unitPrice.multiply(new BigDecimal("0.18"));
+        BigDecimal total = unitPrice.add(tax);
+
+        return new PricingResponse(
+                productId,
+                unitPrice,
+                tax,
+                total,
+                "INR",
+                OffsetDateTime.now()
+        );
+    }
+
+    /**
+     * Pricing Response DTO
+     */
+    public static class PricingResponse {
+
+        private String productId;
+        private BigDecimal unitPrice;
+        private BigDecimal taxAmount;
+        private BigDecimal totalAmount;
+        private String currency;
+        private OffsetDateTime timestamp;
+
+        public PricingResponse() {}
+
+        public PricingResponse(String productId,
+                               BigDecimal unitPrice,
+                               BigDecimal taxAmount,
+                               BigDecimal totalAmount,
+                               String currency,
+                               OffsetDateTime timestamp) {
+            this.productId = productId;
+            this.unitPrice = unitPrice;
+            this.taxAmount = taxAmount;
+            this.totalAmount = totalAmount;
+            this.currency = currency;
+            this.timestamp = timestamp;
+        }
+
+        public String getProductId() { return productId; }
+        public void setProductId(String productId) { this.productId = productId; }
+
+        public BigDecimal getUnitPrice() { return unitPrice; }
+        public void setUnitPrice(BigDecimal unitPrice) { this.unitPrice = unitPrice; }
+
+        public BigDecimal getTaxAmount() { return taxAmount; }
+        public void setTaxAmount(BigDecimal taxAmount) { this.taxAmount = taxAmount; }
+
+        public BigDecimal getTotalAmount() { return totalAmount; }
+        public void setTotalAmount(BigDecimal totalAmount) { this.totalAmount = totalAmount; }
+
+        public String getCurrency() { return currency; }
+        public void setCurrency(String currency) { this.currency = currency; }
+
+        public OffsetDateTime getTimestamp() { return timestamp; }
+        public void setTimestamp(OffsetDateTime timestamp) { this.timestamp = timestamp; }
+    }
+}

@@ -1,0 +1,156 @@
+@SpringBootApplication
+public class EmailConnectorApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(EmailConnectorApplication.class, args);
+    }
+
+    @Bean
+    @ConfigurationProperties(prefix = "email")
+    public EmailProperties emailProperties() {
+        return new EmailProperties();
+    }
+
+    @Bean
+    public JavaMailSender mailSender(EmailProperties properties) {
+        JavaMailSenderImpl mailSender = new JavaMailSenderImpl();
+        mailSender.setHost(properties.getHost());
+        mailSender.setPort(properties.getPort());
+        mailSender.setUsername(properties.getUsername());
+        mailSender.setPassword(properties.getPassword());
+        
+        Properties props = mailSender.getJavaMailProperties();
+        props.put("mail.smtp.auth", properties.isAuth());
+        props.put("mail.smtp.starttls.enable", properties.isTls());
+        props.put("mail.debug", properties.isDebug());
+        
+        return mailSender;
+    }
+
+    @Bean
+    public ExtensionModelLoaderDescriptor extensionModelLoaderDescriptor() {
+        ExtensionModelLoaderDescriptor descriptor = new ExtensionModelLoaderDescriptor();
+        descriptor.setId("java");
+        Map<String, Object> attributes = new HashMap<>();
+        attributes.put("type", "org.mule.extension.email.internal.EmailConnector");
+        attributes.put("version", "1.7.3");
+        descriptor.setAttributes(attributes);
+        return descriptor;
+    }
+
+    @RestController
+    @RequestMapping("/email")
+    public static class EmailController {
+
+        private final JavaMailSender mailSender;
+
+        public EmailController(JavaMailSender mailSender) {
+            this.mailSender = mailSender;
+        }
+
+        @PostMapping("/send")
+        public ResponseEntity<Map<String, Object>> sendEmail(
+                @RequestBody EmailRequest request) {
+            
+            Map<String, Object> response = new HashMap<>();
+            try {
+                SimpleMailMessage message = new SimpleMailMessage();
+                message.setTo(request.getTo());
+                message.setFrom(request.getFrom());
+                message.setSubject(request.getSubject());
+                message.setText(request.getText());
+                
+                mailSender.send(message);
+                
+                response.put("status", "success");
+                response.put("message", "Email sent successfully");
+            } catch (Exception e) {
+                response.put("status", "error");
+                response.put("message", "Failed to send email: " + e.getMessage());
+            }
+            return ResponseEntity.ok(response);
+        }
+
+        @PostMapping("/test")
+        public ResponseEntity<Map<String, Object>> testEmailConfig() {
+            Map<String, Object> response = new HashMap<>();
+            response.put("status", "configured");
+            response.put("name", "Email");
+            response.put("version", "1.7.3");
+            response.put("minMuleVersion", "4.1.1");
+            response.put("requiredProduct", "MULE");
+            return ResponseEntity.ok(response);
+        }
+    }
+
+    @Component
+    public static class EmailInfo {
+        
+        public String getName() {
+            return "Email";
+        }
+        
+        public String getMinMuleVersion() {
+            return "4.1.1";
+        }
+        
+        public String getRequiredProduct() {
+            return "MULE";
+        }
+        
+        public List<String> getExportedPackages() {
+            return Arrays.asList(
+                "org.mule.extension.email.api.exception",
+                "org.mule.extension.email.api.predicate",
+                "org.mule.extension.email.api.attachment",
+                "org.mule.extension.email.api",
+                "org.mule.extension.email.api.attributes"
+            );
+        }
+    }
+}
+
+@Data
+public class EmailRequest {
+    private String to;
+    private String from;
+    private String subject;
+    private String text;
+}
+
+@Data
+@ConfigurationProperties(prefix = "email")
+class EmailProperties {
+    private String host = "smtp.gmail.com";
+    private int port = 587;
+    private String username;
+    private String password;
+    private boolean auth = true;
+    private boolean tls = true;
+    private boolean debug = false;
+}
+
+
+
+pom.xml dependencies:
+
+<dependencies>
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-web</artifactId>
+    </dependency>
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-mail</artifactId>
+    </dependency>
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-actuator</artifactId>
+    </dependency>
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-configuration-processor</artifactId>
+        <optional>true</optional>
+    </dependency>
+</dependencies>
+

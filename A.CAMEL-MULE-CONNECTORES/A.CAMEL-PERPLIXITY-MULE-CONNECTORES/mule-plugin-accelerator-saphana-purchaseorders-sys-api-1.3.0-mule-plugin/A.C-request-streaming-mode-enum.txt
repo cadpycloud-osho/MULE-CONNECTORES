@@ -1,0 +1,126 @@
+package com.example.camel;
+
+import org.apache.camel.Exchange;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.springframework.stereotype.Component;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import lombok.Data;
+import lombok.Builder;
+import lombok.NoArgsConstructor;
+import lombok.AllArgsConstructor;
+
+/**
+ * Apache Camel SchemaMode Enum Processing
+ * Single-file MuleSoft → Camel conversion for simple enum schema
+ */
+@Component
+public class SchemaModeCamelRoutes extends RouteBuilder {
+
+    @Override
+    public void configure() throws Exception {
+
+        // REST Configuration
+        restConfiguration()
+            .component("servlet")
+            .bindingMode(RestBindingMode.json)
+            .port(8080)
+            .host("0.0.0.0");
+
+        // MAIN: POST /api/schema-mode - Validate SchemaMode enum
+        from("rest:post:/api/schema-mode")
+            .routeId("schema-mode-validate")
+            .log("Validating SchemaMode: ${body}")
+            .process(this::validateSchemaMode)
+            .choice()
+                .when(equalTo("body", SchemaMode.AUTO))
+                    .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(200))
+                    .setBody(simple("{\"mode\":\"AUTO\",\"description\":\"Automatic schema detection\"}"))
+                .when(equalTo("body", SchemaMode.ALWAYS))
+                    .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(200))
+                    .setBody(simple("{\"mode\":\"ALWAYS\",\"description\":\"Always validate schema\"}"))
+                .when(equalTo("body", SchemaMode.NEVER))
+                    .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(200))
+                    .setBody(simple("{\"mode\":\"NEVER\",\"description\":\"Never validate schema\"}"))
+                .otherwise()
+                    .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(400))
+                    .setBody(simple("{\"error\":\"Invalid SchemaMode. Must be AUTO, ALWAYS, or NEVER\"}"))
+            .end()
+            .log("SchemaMode processed: ${body}");
+
+        // GET /api/schema-mode/enums - List valid values
+        from("rest:get:/api/schema-mode/enums")
+            .routeId("schema-mode-enums")
+            .setBody(constant(SchemaMode.values()));
+
+        // GET /api/schema-mode/sample/{mode}
+        from("rest:get:/api/schema-mode/sample/{mode}")
+            .routeId("schema-mode-sample")
+            .process(exchange -> {
+                String mode = exchange.getIn().getHeader("mode", String.class);
+                SchemaMode validatedMode = SchemaMode.fromString(mode);
+                exchange.getIn().setBody(validatedMode);
+            });
+
+        // Error handling
+        onException(IllegalArgumentException.class)
+            .handled(true)
+            .setBody(simple("{\"error\":\"${exception.message}\"}"))
+            .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(400));
+    }
+
+    /**
+     * Exact Schema Compliance Validator
+     */
+    private void validateSchemaMode(Exchange exchange) {
+        String input = exchange.getIn().getBody(String.class);
+        SchemaMode mode = SchemaMode.fromString(input);
+        
+        if (mode == null) {
+            throw new IllegalArgumentException(
+                "Invalid SchemaMode: '" + input + "'. Must be one of: " + 
+                String.join(", ", SchemaMode.validValues())
+            );
+        }
+        
+        exchange.getIn().setBody(mode.name());
+    }
+
+    // ========== EXACT SCHEMA DTO / ENUM ==========
+
+    public enum SchemaMode {
+        AUTO("AUTO"),
+        ALWAYS("ALWAYS"),
+        NEVER("NEVER");
+
+        private final String value;
+
+        SchemaMode(String value) {
+            this.value = value;
+        }
+
+        public String getValue() {
+            return value;
+        }
+
+        public static SchemaMode fromString(String value) {
+            if (value == null) return null;
+            for (SchemaMode mode : values()) {
+                if (mode.value.equalsIgnoreCase(value)) {
+                    return mode;
+                }
+            }
+            return null;
+        }
+
+        public static String[] validValues() {
+            SchemaMode[] values = values();
+            String[] result = new String[values.length];
+            for (int i = 0; i < values.length; i++) {
+                result[i] = values[i].getValue();
+            }
+            return result;
+        }
+    }
+}

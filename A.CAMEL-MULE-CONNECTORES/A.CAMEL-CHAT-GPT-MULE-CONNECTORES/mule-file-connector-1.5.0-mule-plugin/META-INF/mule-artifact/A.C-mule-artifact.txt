@@ -1,0 +1,75 @@
+package com.example.camel.file;
+
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.main.Main;
+
+public class CamelFileApp {
+
+    public static void main(String[] args) throws Exception {
+
+        Main main = new Main();
+
+        main.configure().addRoutesBuilder(new RouteBuilder() {
+
+            @Override
+            public void configure() {
+
+                // ================= GLOBAL ERROR HANDLING =================
+                onException(Exception.class)
+                        .handled(true)
+                        .log("File Error: ${exception.message}");
+
+                // ================= FILE CONSUMER (LIKE Mule Listener) =================
+                from("file:input"
+                        + "?include=.*\\.txt"
+                        + "&delete=false"
+                        + "&move=processed/${file:name}")
+                        .routeId("file-consumer")
+                        .log("Processing file: ${file:name}")
+                        .log("File Content: ${body}")
+                        .to("file:output");
+
+                // ================= FILE PRODUCER (WRITE FILE) =================
+                from("direct:createFile")
+                        .setBody(constant("Hello from Apache Camel File Component"))
+                        .to("file:input?fileName=test.txt");
+
+                // ================= COPY FILE =================
+                from("direct:copyFile")
+                        .to("file:backup?fileName=backup.txt");
+
+                // ================= DELETE FILE =================
+                from("direct:deleteFile")
+                        .setHeader("CamelFileName", constant("test.txt"))
+                        .to("file:input?delete=true");
+            }
+        });
+
+        main.start();
+
+        // Trigger file creation
+        main.getCamelContext()
+                .createProducerTemplate()
+                .sendBody("direct:createFile", null);
+
+        Thread.sleep(10000);
+        main.stop();
+    }
+}
+
+
+
+Required Maven Dependencies:
+
+<dependency>
+    <groupId>org.apache.camel</groupId>
+    <artifactId>camel-main</artifactId>
+    <version>4.4.0</version>
+</dependency>
+
+<dependency>
+    <groupId>org.apache.camel</groupId>
+    <artifactId>camel-file</artifactId>
+    <version>4.4.0</version>
+</dependency>
+

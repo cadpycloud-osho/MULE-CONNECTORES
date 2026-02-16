@@ -1,0 +1,115 @@
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.dataformat.JsonLibrary;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Apache Camel implementation for the Workday Connector (Mule EE) Descriptor.
+ * Handles License validation and Enterprise product requirements.
+ */
+
+// --- POJO Definitions ---
+
+@JsonIgnoreProperties(ignoreUnknown = true)
+class WorkdayExtensionMetadata {
+    private String name;
+    private String requiredProduct;
+    private String minMuleVersion;
+    private License license;
+    private ModelDescriptor extensionModelLoaderDescriptor;
+    private ModelDescriptor classLoaderModelLoaderDescriptor;
+    private ModelDescriptor bundleDescriptorLoader;
+
+    // Getters and Setters
+    public String getName() { return name; }
+    public void setName(String name) { this.name = name; }
+
+    public String getRequiredProduct() { return requiredProduct; }
+    public void setRequiredProduct(String requiredProduct) { this.requiredProduct = requiredProduct; }
+
+    public String getMinMuleVersion() { return minMuleVersion; }
+    public void setMinMuleVersion(String minMuleVersion) { this.minMuleVersion = minMuleVersion; }
+
+    public License getLicense() { return license; }
+    public void setLicense(License license) { this.license = license; }
+
+    public ModelDescriptor getExtensionModelLoaderDescriptor() { return extensionModelLoaderDescriptor; }
+    public void setExtensionModelLoaderDescriptor(ModelDescriptor extensionModelLoaderDescriptor) { this.extensionModelLoaderDescriptor = extensionModelLoaderDescriptor; }
+
+    public ModelDescriptor getClassLoaderModelLoaderDescriptor() { return classLoaderModelLoaderDescriptor; }
+    public void setClassLoaderModelLoaderDescriptor(ModelDescriptor classLoaderModelLoaderDescriptor) { this.classLoaderModelLoaderDescriptor = classLoaderModelLoaderDescriptor; }
+
+    public ModelDescriptor getBundleDescriptorLoader() { return bundleDescriptorLoader; }
+    public void setBundleDescriptorLoader(ModelDescriptor bundleDescriptorLoader) { this.bundleDescriptorLoader = bundleDescriptorLoader; }
+}
+
+class License {
+    private boolean allowsEvaluation;
+
+    public boolean isAllowsEvaluation() { return allowsEvaluation; }
+    public void setAllowsEvaluation(boolean allowsEvaluation) { this.allowsEvaluation = allowsEvaluation; }
+}
+
+@JsonIgnoreProperties(ignoreUnknown = true)
+class ModelDescriptor {
+    private String id;
+    private Map<String, Object> attributes;
+
+    public String getId() { return id; }
+    public void setId(String id) { this.id = id; }
+
+    public Map<String, Object> getAttributes() { return attributes; }
+    public void setAttributes(Map<String, Object> attributes) { this.attributes = attributes; }
+}
+
+// --- Camel Route Configuration ---
+
+public class WorkdayConnectorRoute extends RouteBuilder {
+
+    @Override
+    public void configure() throws Exception {
+        
+        // Handling Enterprise License Errors
+        onException(IllegalStateException.class)
+            .handled(true)
+            .log("CRITICAL: License or Product mismatch for ${body.name}: ${exception.message}");
+
+        from("direct:processWorkdayExtension")
+            .routeId("workdayConnectorProcessor")
+            
+            // Unmarshal JSON to the Workday POJO
+            .unmarshal().json(JsonLibrary.Jackson, WorkdayExtensionMetadata.class)
+            
+            .log("Validating Connector: ${body.name}")
+            
+            // Logic to check Enterprise requirements
+            .process(exchange -> {
+                WorkdayExtensionMetadata data = exchange.getIn().getBody(WorkdayExtensionMetadata.class);
+                
+                // 1. Check if product is MULE_EE
+                if (!"MULE_EE".equals(data.getRequiredProduct())) {
+                    throw new IllegalStateException("Connector requires MULE_EE product.");
+                }
+                
+                // 2. Extract Connector Version from attributes
+                Map<String, Object> extAttrs = data.getExtensionModelLoaderDescriptor().getAttributes();
+                exchange.getIn().setHeader("ConnectorVersion", extAttrs.get("version"));
+                
+                // 3. Extract License info
+                exchange.getIn().setHeader("EvaluationAllowed", data.getLicense().isAllowsEvaluation());
+            })
+            
+            .log("Connector Version: ${header.ConnectorVersion}")
+            .log("Evaluation Allowed: ${header.EvaluationAllowed}")
+            
+            .choice()
+                .when(header("ConnectorVersion").isGreaterThanOrEqualTo("16.0.0"))
+                    .log("Standard production deployment path")
+                .otherwise()
+                    .log("Legacy version detected. Using compatibility mode.")
+            .end()
+            
+            .to("mock:workdayValidated");
+    }
+}

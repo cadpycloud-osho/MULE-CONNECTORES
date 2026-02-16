@@ -1,0 +1,67 @@
+package com.example.eventinstance;
+
+import lombok.Data;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.annotation.Bean;
+
+@SpringBootApplication
+public class EventInstanceApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(EventInstanceApplication.class, args);
+    }
+
+    // ================= CAMEL ROUTE =================
+
+    @Bean
+    public RouteBuilder eventInstanceRoute() {
+        return new RouteBuilder() {
+            @Override
+            public void configure() {
+
+                restConfiguration()
+                        .component("servlet")
+                        .bindingMode(RestBindingMode.json);
+
+                rest("/api/event-instance")
+                        .post("/process")
+                            .type(EventInstance.class)
+                            .outType(EventInstance.class)
+                            .to("direct:processEventInstance")
+
+                        .get("/health")
+                            .to("direct:healthCheck");
+
+                from("direct:processEventInstance")
+                        .log("Received eventInstanceId: ${body.eventInstanceId}")
+                        .process(exchange -> {
+
+                            EventInstance body =
+                                    exchange.getIn().getBody(EventInstance.class);
+
+                            // Optional validation (since not required in schema)
+                            if (body.getEventInstanceId() == null) {
+                                exchange.getMessage().setBody(
+                                        "eventInstanceId is missing (optional field)"
+                                );
+                            } else {
+                                exchange.getMessage().setBody(body);
+                            }
+                        });
+
+                from("direct:healthCheck")
+                        .setBody(constant("Event Instance API Running"));
+            }
+        };
+    }
+
+    // ================= MODEL =================
+
+    @Data
+    public static class EventInstance {
+        private String eventInstanceId;
+    }
+}

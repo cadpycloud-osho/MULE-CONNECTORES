@@ -1,0 +1,90 @@
+package com.example.schema;
+
+import lombok.Data;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.annotation.Bean;
+
+import java.util.List;
+
+@SpringBootApplication
+public class SchemaApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(SchemaApplication.class, args);
+    }
+
+    // ================= CAMEL ROUTE =================
+
+    @Bean
+    public RouteBuilder schemaRoute() {
+        return new RouteBuilder() {
+            @Override
+            public void configure() {
+
+                restConfiguration()
+                        .component("servlet")
+                        .bindingMode(RestBindingMode.json);
+
+                rest("/api/schema")
+                        .post()
+                            .type(SchemaRequest.class)
+                            .outType(SchemaRequest.class)
+                            .to("direct:processSchema")
+
+                        .get("/test")
+                            .to("direct:testRoute");
+
+                from("direct:processSchema")
+                        .log("Received Schema Request: ${body}")
+                        .setBody(simple("${body}"));
+
+                from("direct:testRoute")
+                        .setBody(constant("Schema Camel Application Running"));
+            }
+        };
+    }
+
+    // ================= MODELS =================
+
+    @Data
+    public static class SchemaRequest {
+        private String definitionKey;   // required
+        private String status;
+        private String name;            // required
+        private String description;
+        private String classification;
+        private Content content;
+        private Subscriptions subscriptions;
+        private Options options;
+    }
+
+    // -------- CONTENT --------
+
+    @Data
+    public static class Content {
+        private String customerKey;   // required
+    }
+
+    // -------- SUBSCRIPTIONS --------
+
+    @Data
+    public static class Subscriptions {
+        private String list;              // required
+        private String dataExtension;
+        private Boolean autoAddSubscriber;
+        private Boolean updateSubscriber;
+    }
+
+    // -------- OPTIONS --------
+
+    @Data
+    public static class Options {
+        private Boolean trackLinks;
+        private List<String> cc;
+        private List<String> bcc;
+        private Boolean createJourney;
+    }
+}

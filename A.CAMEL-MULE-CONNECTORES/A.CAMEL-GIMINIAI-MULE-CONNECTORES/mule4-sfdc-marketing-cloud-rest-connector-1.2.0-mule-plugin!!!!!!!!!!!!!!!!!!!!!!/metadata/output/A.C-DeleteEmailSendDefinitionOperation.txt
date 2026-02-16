@@ -1,0 +1,63 @@
+package com.example.channel;
+
+import lombok.Data;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.stereotype.Component;
+
+import java.util.Map;
+
+@SpringBootApplication
+public class DeletionCamelApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(DeletionCamelApplication.class, args);
+    }
+
+    @Component
+    public class DeletionRoute extends RouteBuilder {
+
+        @Override
+        public void configure() throws Exception {
+
+            // Configure Camel REST DSL
+            restConfiguration()
+                .component("servlet")
+                .bindingMode(RestBindingMode.json)
+                .apiContextPath("/api-doc");
+
+            // Define the REST API for Deletion Events
+            rest("/api/definition-deletion")
+                .post()
+                    .type(DeletionRequest.class)
+                    .outType(DeletionRequest.class)
+                    .to("direct:processDeletion");
+
+            // Processing Route
+            from("direct:processDeletion")
+                .log("Deletion Request ID: ${body.requestId}")
+                .log("Definition Deleted: ${body.deletedDefinitionKey}")
+                .log("Status Message: ${body.message}")
+                .choice()
+                    .when(simple("${body.journey} != null"))
+                        .log("Associated Journey Details: ${body.journey}")
+                .end()
+                .setBody(body());
+        }
+    }
+
+    // ================= MODELS (Mapped from Deletion JSON Schema) =================
+
+    @Data
+    public static class DeletionRequest {
+        // Required fields
+        private String message;
+        private String requestId;
+        private String deletedDefinitionKey;
+
+        // Optional/Flexible fields
+        private Map<String, Object> journey;
+    }
+}

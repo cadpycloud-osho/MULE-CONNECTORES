@@ -1,0 +1,66 @@
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.component.olingo4.api.batch.Olingo4BatchResponse;
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * MULE TO CAMEL CONVERSION: SAP S/4HANA Billing Document System API
+ * This replaces the Mule SAP Accelerator Connector with the Camel OData/REST approach.
+ */
+public class SapBillingDocumentRoute extends RouteBuilder {
+
+    @Override
+    public void configure() throws Exception {
+
+        // 1. SAP Connection Configuration (Equivalent to Mule Connector Config)
+        // In a real app, these would be in application.properties
+        String sapBaseUri = "https://{{sap.hostname}}/sap/opu/odata4/sap/api_billingdocument/srvd_a2x/sap/billingdocument/0001";
+
+        // Error Handling for SAP Connectivity
+        onException(Exception.class)
+            .log("SAP Connectivity Error: ${exception.message}")
+            .maximumRedeliveries(3)
+            .redeliveryDelay(5000)
+            .handled(true);
+
+        /**
+         * ROUTE: Get Billing Documents from SAP
+         * Equivalent to the "List Billing Documents" operation in the Mule Connector
+         */
+        from("direct:getSapBillingDocuments")
+            .routeId("sap-s4hana-billing-get")
+            .log("Fetching billing documents from SAP S/4HANA...")
+            
+            // Setting OData headers for filtering (Optional)
+            .setHeader("CamelOlingo4.$top", constant(10))
+            .setHeader("CamelOlingo4.$filter", constant("BillingDocumentType eq 'F2'"))
+            
+            // Call the SAP OData Service
+            // Endpoint: sap-billing-service -> maps to the Olingo4 component
+            .to("olingo4://read/BillingDocument?serviceUri=" + sapBaseUri)
+            
+            .log("Received data from SAP: ${body}")
+            .unmarshal().json() // If SAP returns JSON, parse for downstream processing
+            .to("direct:processSapData");
+
+        /**
+         * ROUTE: Create/Post Billing Document to SAP
+         * Equivalent to the "Create" operation
+         */
+        from("direct:postSapBillingDocument")
+            .routeId("sap-s4hana-billing-post")
+            .marshal().json() // Ensure body is JSON for SAP OData/REST
+            .setHeader("Content-Type", constant("application/json"))
+            .setHeader("Authorization", constant("Basic {{sap.credentials.encoded}}"))
+            
+            // Post to the SAP Entity Set
+            .to("netty-http:" + sapBaseUri + "/BillingDocument?httpMethod=POST")
+            
+            .choice()
+                .when(header("CamelHttpResponseCode").isEqualTo(201))
+                    .log("Successfully created Billing Document in SAP.")
+                .otherwise()
+                    .log("Failed to create Billing Document. Status: ${header.CamelHttpResponseCode}")
+            .end();
+    }
+}

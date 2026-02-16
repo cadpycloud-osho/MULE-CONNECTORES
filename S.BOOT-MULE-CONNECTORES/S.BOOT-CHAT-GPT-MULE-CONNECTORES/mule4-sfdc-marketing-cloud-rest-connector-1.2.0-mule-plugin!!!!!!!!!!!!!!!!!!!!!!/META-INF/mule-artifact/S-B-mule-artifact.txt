@@ -1,0 +1,102 @@
+package com.example.sfmc;
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import jakarta.validation.Valid;
+import lombok.Data;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+import java.util.Map;
+
+@SpringBootApplication
+public class SalesforceMarketingCloudRestApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(SalesforceMarketingCloudRestApplication.class, args);
+    }
+
+    // ================= CONTROLLER =================
+
+    @RestController
+    @RequestMapping("/api/sfmc-rest")
+    @Validated
+    public static class ConnectorController {
+
+        @PostMapping
+        public ResponseEntity<SalesforceMarketingCloudRestConnector> handle(
+                @Valid @RequestBody SalesforceMarketingCloudRestConnector request) {
+
+            // TODO: Add connector/service logic here
+
+            return ResponseEntity.ok(request);
+        }
+
+        @GetMapping("/health")
+        public String health() {
+            return "Salesforce Marketing Cloud REST Service Running";
+        }
+    }
+
+    // ================= ROOT MODEL =================
+
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class SalesforceMarketingCloudRestConnector {
+
+        private ExtensionModelLoaderDescriptor extensionModelLoaderDescriptor;
+        private License license;
+        private String name;
+        private String requiredProduct;
+        private ClassLoaderModelLoaderDescriptor classLoaderModelLoaderDescriptor;
+        private BundleDescriptorLoader bundleDescriptorLoader;
+        private String minMuleVersion;
+    }
+
+    // ================= EXTENSION MODEL =================
+
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class ExtensionModelLoaderDescriptor {
+        private String id;
+        private Map<String, Object> attributes;
+    }
+
+    // ================= LICENSE =================
+
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class License {
+        private Boolean allowsEvaluation;
+    }
+
+    // ================= CLASS LOADER =================
+
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class ClassLoaderModelLoaderDescriptor {
+        private String id;
+        private ClassLoaderAttributes attributes;
+    }
+
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class ClassLoaderAttributes {
+        private List<String> privilegedExportedPackages;
+        private List<String> privilegedArtifactIds;
+        private List<String> exportedPackages;
+        private List<String> exportedResources;
+    }
+
+    // ================= BUNDLE DESCRIPTOR =================
+
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class BundleDescriptorLoader {
+        private String id;
+        private Map<String, Object> attributes;
+    }
+}

@@ -1,0 +1,283 @@
+package com.example.camel.accelerator;
+
+import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import org.apache.camel.Exchange;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.stereotype.Component;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.*;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+// ===== ACCELERATOR PRICING SYSTEM API (Your Mule module → Camel) =====
+
+// 1. RESULTMESSAGE (severity+code REQUIRED, string enum)
+@Data @NoArgsConstructor
+class ResultMessage {
+    @JsonProperty("severity") private String severity;  // REQUIRED: "INFO"|"WARNING"|"ERROR"
+    @JsonProperty("code") private String code;          // REQUIRED
+    @JsonProperty("message") private String message;
+    @JsonProperty("parameters") private List<ResultParameter> parameters = new ArrayList<>();
+    
+    public ResultMessage(String severity, String code) {
+        validateSeverity(severity);
+        this.severity = severity;
+        this.code = Objects.requireNonNull(code);
+    }
+    
+    public ResultMessage(String severity, String code, String message) {
+        this(severity, code);
+        this.message = message;
+    }
+    
+    private void validateSeverity(String s) {
+        if (!Arrays.asList("INFO", "WARNING", "ERROR").contains(s)) {
+            throw new IllegalArgumentException("Invalid severity: " + s);
+        }
+    }
+}
+
+@Data @NoArgsConstructor
+class ResultParameter {
+    @JsonProperty("paramName") private String paramName;
+    @JsonProperty("paramValue") private String paramValue;
+    
+    public ResultParameter(String name, String value) {
+        this.paramName = Objects.requireNonNull(name);
+        this.paramValue = Objects.requireNonNull(value);
+    }
+}
+
+// 2. PRICEBOOKENTRY (Your schemas)
+@Data @NoArgsConstructor
+class PriceBookEntry {
+    @JsonProperty("id") private String id;
+    @JsonProperty("minRequiredQuantity") private Integer minRequiredQuantity;
+    @JsonProperty("unitListPrice") private Integer unitListPrice;
+    @JsonProperty("product") private List<String> product;
+    @JsonProperty("minRequiredOrderValue") private Integer minRequiredOrderValue;
+    @JsonProperty("isActive") private Boolean isActive;
+    @JsonProperty("maxRequiredOrderValue") private Integer maxRequiredOrderValue;
+    @JsonProperty("useStandardPrice") private Boolean useStandardPrice;
+    @JsonProperty("servicePeriodCount") private Integer servicePeriodCount;
+    @JsonProperty("auditInfo") private AuditInfo auditInfo;
+    
+    public BigDecimal calculateTotal() {
+        return BigDecimal.valueOf(unitListPrice != null ? unitListPrice : 0)
+            .multiply(BigDecimal.valueOf(minRequiredQuantity != null ? minRequiredQuantity : 1));
+    }
+}
+
+@Data @NoArgsConstructor
+class AuditInfo {
+    @JsonProperty("createdDate") private String createdDate;
+    @JsonProperty("createdBy") private String createdBy;
+    @JsonProperty("updatedDate") private String updatedDate;
+    @JsonProperty("updatedBy") private String updatedBy;
+    @JsonProperty("isDeleted") private Boolean isDeleted;
+}
+
+// 3. BASICRESPONSE
+@Data @NoArgsConstructor
+class BasicResponse {
+    @JsonProperty("responseStatus") private ResponseStatus responseStatus = ResponseStatus.SUCCESS;
+    @JsonProperty("resultMessages") private List<ResultMessage> resultMessages = new ArrayList<>();
+    
+    public void addInfo(String code, String message, String... params) {
+        ResultMessage msg = new ResultMessage("INFO", code, message);
+        addParams(msg, params);
+        resultMessages.add(msg);
+    }
+    
+    public void addError(String code, String message, String... params) {
+        ResultMessage msg = new ResultMessage("ERROR", code, message);
+        addParams(msg, params);
+        resultMessages.add(msg);
+        this.responseStatus = ResponseStatus.ERROR;
+    }
+    
+    private void addParams(ResultMessage msg, String... paramPairs) {
+        for (int i = 0; i + 1 < paramPairs.length; i += 2) {
+            msg.getParameters().add(new ResultParameter(paramPairs[i], paramPairs[i + 1]));
+        }
+    }
+}
+
+enum ResponseStatus { SUCCESS, WARNING, ERROR }
+
+// 4. PINGRESPONSE
+@Data @NoArgsConstructor
+class PingResponse {
+    @JsonProperty("status") private String status = "OK";
+    @JsonProperty("apiName") private String apiName = "Accelerator Pricing System API";
+    @JsonProperty("apiVersion") private String apiVersion = "2.6.0";
+    @JsonProperty("timestamp") private String timestamp;
+    @JsonProperty("dependencies") private List<PingDependency> dependencies = new ArrayList<>();
+    
+    public PingResponse init() {
+        this.timestamp = LocalDateTime.now().format(DateTimeFormatter.ISO_DATE_TIME);
+        this.dependencies.addAll(Arrays.asList(
+            new PingDependency("Database", "UP"),
+            new PingDependency("Cache", "UP"),
+            new PingDependency("Pricing Engine", "UP")
+        ));
+        return this;
+    }
+}
+
+@Data @NoArgsConstructor
+class PingDependency {
+    @JsonProperty("name") private String name;
+    @JsonProperty("status") private String status;
+    public PingDependency(String name, String status) { this.name = name; this.status = status; }
+}
+
+// ===== MAIN APPLICATION =====
+@SpringBootApplication
+public class AcceleratorPricingSystemApiApplication {
+    private static final Logger log = LoggerFactory.getLogger(AcceleratorPricingSystemApiApplication.class);
+    
+    public static void main(String[] args) {
+        SpringApplication.run(AcceleratorPricingSystemApiApplication.class, args);
+        log.info("""
+            🚀 ACCELERATOR PRICING SYSTEM API v2.6.0 (Mule → Camel)
+            📍 http://localhost:8081
+            🏷️  Name: Accelerator Pricing System API
+            ✅ Mule 4.1.1+ Compatible
+            📋 ENDPOINTS:
+               POST /pricebook/single    ← PriceBookEntry (id required)
+               POST /pricebook/array     ← PriceBookEntry[]
+               GET  /ping               ← PingResponse
+               GET  /health             ← BasicResponse
+            """);
+    }
+}
+
+// ===== CAMEL ROUTES (Your Mule module → Camel routes) =====
+@Component
+class AcceleratorPricingRoutes extends RouteBuilder {
+    private static final Logger log = LoggerFactory.getLogger(AcceleratorPricingRoutes.class);
+    
+    @Override
+    public void configure() {
+        // Mule 4.1.1+ compatible REST config (port 8081 per accelerator pattern)
+        restConfiguration()
+            .component("servlet").port(8081)
+            .bindingMode(RestBindingMode.json)
+            .dataFormatProperty("prettyPrint", "true");
+        
+        // PING ENDPOINT (Mule health check pattern)
+        rest("/").get("/ping").route().routeId("accelerator-ping")
+            .transform(constant(new PingResponse().init()))
+            .log("🏓 PING → Accelerator Pricing System API");
+        
+        // SINGLE PriceBookEntry (Your core schema)
+        rest("/pricebook").post("/single").type(PriceBookEntry.class).route().routeId("pricebook-single")
+            .log("📥 SINGLE: ${body.id}")
+            .process(this::processSingleEntry)
+            .marshal().json()
+            .log("📤 Single processed");
+        
+        // ARRAY PriceBookEntry
+        rest("/pricebook").post("/array").type(PriceBookEntry[].class).route().routeId("pricebook-array")
+            .log("📥 ARRAY: ${body.size()} items")
+            .process(this::initResponse)
+            .split(body()).parallelProcessing()
+                .log("🔄 Processing: ${body.id}")
+                .process(this::processArrayEntry)
+            .end()
+            .process(this::finalizeResponse)
+            .marshal().json();
+        
+        // HEALTH CHECK (Mule pattern)
+        rest("/").get("/health").route().routeId("accelerator-health")
+            .setBody(constant(createHealthResponse()))
+            .marshal().json();
+    }
+    
+    private void processSingleEntry(Exchange e) {
+        PriceBookEntry entry = e.getIn().getBody(PriceBookEntry.class);
+        BasicResponse response = new BasicResponse();
+        
+        try {
+            // Schema validation: id REQUIRED only
+            if (entry.getId() == null) {
+                response.addError("PB-101", "Missing required field: id", "field", "id", "required", "true");
+            } else {
+                // Business logic
+                BigDecimal total = entry.calculateTotal();
+                response.addInfo("PB-200", "Entry processed successfully",
+                    "entryId", entry.getId(),
+                    "totalValue", total.toString(),
+                    "unitPrice", entry.getUnitListPrice() != null ? entry.getUnitListPrice().toString() : "0",
+                    "isActive", entry.getIsActive() != null ? entry.getIsActive().toString() : "null");
+            }
+        } catch (Exception ex) {
+            response.addError("PB-500", "Processing failed: " + ex.getMessage(), "error", ex.getClass().getSimpleName());
+        }
+        
+        e.getIn().setBody(response);
+    }
+    
+    private void initResponse(Exchange e) {
+        BasicResponse r = new BasicResponse();
+        r.addInfo("ARRAY-001", "Array processing started", "count", String.valueOf(((PriceBookEntry[])e.getIn().getBody()).length));
+        e.setProperty("response", r);
+        e.setProperty("successCount", 0);
+        e.setProperty("errorCount", 0);
+    }
+    
+    private void processArrayEntry(Exchange e) {
+        BasicResponse r = e.getProperty("response", BasicResponse.class);
+        PriceBookEntry entry = e.getIn().getBody(PriceBookEntry.class);
+        
+        try {
+            if (entry.getId() == null) {
+                r.addError("PB-101", "Missing id", "position", "array-item");
+                e.setProperty("errorCount", e.getProperty("errorCount", 0, Integer.class) + 1);
+            } else {
+                BigDecimal total = entry.calculateTotal();
+                r.addInfo("PB-200", "Array item processed",
+                    "id", entry.getId(),
+                    "total", total.toString());
+                e.setProperty("successCount", e.getProperty("successCount", 0, Integer.class) + 1);
+            }
+        } catch (Exception ex) {
+            r.addError("PB-500", ex.getMessage(), "id", entry.getId());
+            e.setProperty("errorCount", e.getProperty("errorCount", 0, Integer.class) + 1);
+        }
+    }
+    
+    private void finalizeResponse(Exchange e) {
+        BasicResponse r = e.getProperty("response", BasicResponse.class);
+        int success = e.getProperty("successCount", 0, Integer.class);
+        int errors = e.getProperty("errorCount", 0, Integer.class);
+        
+        r.addInfo("ARRAY-999", String.format("Completed: %d success, %d errors", success, errors),
+            "successCount", String.valueOf(success),
+            "errorCount", String.valueOf(errors));
+        
+        if (errors > 0) r.setResponseStatus(ResponseStatus.WARNING);
+        e.getIn().setBody(r);
+    }
+    
+    private BasicResponse createHealthResponse() {
+        BasicResponse r = new BasicResponse();
+        r.addInfo("HLTH-001", "Accelerator Pricing System API is healthy",
+            "name", "Accelerator Pricing System API",
+            "version", "2.6.0",
+            "minMuleVersion", "4.1.1");
+        return r;
+    }
+}

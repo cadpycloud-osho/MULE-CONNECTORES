@@ -1,0 +1,54 @@
+import org.apache.camel.CamelContext;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.impl.DefaultCamelContext;
+
+/**
+ * Converted from api-console-builder package.json
+ * This Camel Route automates the build lifecycle defined in your scripts:
+ * 1. prebuild  -> node prepare.js
+ * 2. build     -> rimraf dist && rollup -c rollup.config.js
+ * 3. postbuild -> npm prune --production
+ */
+public class ApiConsoleBuilderRoute {
+
+    public static void main(String[] args) throws Exception {
+        CamelContext context = new DefaultCamelContext();
+
+        context.addRoutes(new RouteBuilder() {
+            @Override
+            public void configure() {
+                
+                // Trigger the build process
+                from("direct:startBuild")
+                    .routeId("api-console-builder-workflow")
+                    .log("Starting Build Lifecycle for api-console-builder v0.0.1")
+
+                    // 1. PREBUILD
+                    .log("Executing: prebuild (node prepare.js)")
+                    .to("exec:node?args=prepare.js")
+
+                    // 2. BUILD (Step A: rimraf dist)
+                    .log("Executing: build - Cleaning dist folder")
+                    .to("exec:rimraf?args=dist")
+
+                    // 2. BUILD (Step B: rollup)
+                    .log("Executing: build - Running Rollup bundle")
+                    .to("exec:rollup?args=-c rollup.config.js")
+
+                    // 3. POSTBUILD
+                    .log("Executing: postbuild (npm prune --production)")
+                    .to("exec:npm?args=prune --production")
+
+                    .log("Build Process Completed Successfully.");
+
+                // Example Timer to trigger the build once on startup
+                from("timer:once?repeatCount=1")
+                    .to("direct:startBuild");
+            }
+        });
+
+        context.start();
+        Thread.sleep(5000); // Allow time for execution
+        context.stop();
+    }
+}

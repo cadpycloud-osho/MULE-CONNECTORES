@@ -1,0 +1,133 @@
+package com.example.channel;
+
+import lombok.Data;
+import org.apache.camel.Exchange;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.apache.camel.main.SimpleMain;
+import org.apache.camel.validator.jsonschema.JsonSchemaValidator;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.util.List;
+
+public class BatchErrorResponseCamelApp {
+    private static final Logger log = LoggerFactory.getLogger(BatchErrorResponseCamelApp.class);
+
+    public static void main(String[] args) throws Exception {
+        SimpleMain main = new SimpleMain();
+        main.configure().addRoutesBuilder(new BatchErrorResponseRouteBuilder());
+        main.run(args);
+    }
+
+    // ================= ROUTE BUILDER =================
+    public static class BatchErrorResponseRouteBuilder extends RouteBuilder {
+        @Override
+        public void configure() {
+            restConfiguration()
+                .component("servlet")
+                .host("0.0.0.0")
+                .port(8080)
+                .bindingMode(RestBindingMode.json);
+
+            // Test endpoint
+            rest("/api")
+                .get("/test")
+                .route()
+                .transform(constant("Batch Error Response API Running"))
+                .log("Test endpoint called");
+
+            // Batch error validation endpoint
+            rest("/api/batch-error/validate")
+                .post()
+                .consumes("application/json")
+                .route()
+                .routeId("batch-error-validate")
+                .log("Validating Batch Error Response")
+                .to("direct:validateBatchError")
+                .choice()
+                    .when(header(Exchange.VALIDATION_RESULT).isEqualTo(true))
+                        .setHeader("CamelHttpResponseCode", constant(200))
+                        .setBody(simple("VALID Batch Error - Code: ${body.errorcode}, Responses: ${body.responses.size()}"))
+                        .log("Batch Error VALID")
+                    .otherwise()
+                        .setHeader("CamelHttpResponseCode", constant(400))
+                        .setBody(simple("Batch Error validation failed"))
+                        .log("Batch Error validation FAILED");
+
+            // Main Batch Error endpoint
+            rest("/api/batch-error")
+                .post()
+                .type(BatchErrorResponse.class)
+                .outType(BatchErrorResponse.class)
+                .route()
+                .routeId("batch-error-main")
+                .log("Processing Batch Error: ${body.errorcode}")
+                .log("  RequestId: ${body.requestId}")
+                .log("  Response count: ${body.responses.size()}")
+                .to("direct:validateBatchError")
+                .choice()
+                    .when(header(Exchange.VALIDATION_RESULT).isEqualTo(true))
+                        .log("✓ Batch Error processed successfully")
+                        .setHeader("CamelHttpResponseCode", constant(200))
+                        .setBody(exchange -> exchange.getIn().getBody(BatchErrorResponse.class))
+                    .otherwise()
+                        .setHeader("CamelHttpResponseCode", constant(400))
+                        .setBody(simple("Invalid Batch Error Response"))
+                        .log("✗ Batch Error validation FAILED");
+
+            from("direct:validateBatchError")
+                .routeId("validate-batch-error")
+                .to("direct:loadBatchErrorSchema")
+                .setHeader(JsonSchemaValidator.SCHEMA, simple("${body}"))
+                .to("validator:json-schema")
+                .log("Batch Error schema validation completed");
+        }
+
+        private String getBatchErrorSchema() {
+            return """
+                {
+                  "$schema": "http://json-schema.org/draft-04/schema#",
+                  "type": "object",
+                  "properties": {
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "errorcode": {
+                      "type": "integer"
+                    },
+                    "responses": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "messageKey": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["messageKey"]
+                      }
+                    }
+                  },
+                  "required": ["requestId", "errorcode", "responses"]
+                }
+                """;
+        }
+
+        from("direct:loadBatchErrorSchema")
+            .setBody(constant(getBatchErrorSchema()));
+    }
+
+    // ================= MODEL CLASSES =================
+    @Data
+    public static class BatchErrorResponse {
+        private String requestId;
+        private Integer errorcode;
+        private List<ResponseItem> responses;
+    }
+
+    @Data
+    public static class ResponseItem {
+        private String messageKey;
+    }
+}

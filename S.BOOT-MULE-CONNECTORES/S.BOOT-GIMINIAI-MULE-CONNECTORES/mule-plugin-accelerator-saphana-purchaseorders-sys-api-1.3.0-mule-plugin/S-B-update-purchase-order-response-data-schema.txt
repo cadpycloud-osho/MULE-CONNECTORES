@@ -1,0 +1,51 @@
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.util.List;
+
+/**
+ * 1. ROOT MESSAGE OBJECT
+ */
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+public class ResultMessage {
+
+    @NotNull
+    private Severity severity;
+
+    @NotNull
+    private String code;
+
+    private String message;
+
+    @Valid
+    private List<ResultParameter> parameters;
+
+    /**
+     * Enum corresponding to the schema's restricted strings
+     */
+    public enum Severity {
+        INFO,
+        WARNING,
+        ERROR
+    }
+}
+
+/**
+ * 2. PARAMETER DETAIL OBJECT
+ */
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+class ResultParameter {
+
+    @NotNull
+    private String paramName;
+
+    @NotNull
+    private String paramValue;
+}

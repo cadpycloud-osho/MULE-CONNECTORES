@@ -1,0 +1,103 @@
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.dataformat.JsonLibrary;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Apache Camel implementation for the Validation Extension Descriptor.
+ * Maps Java-based loaders, exported packages, and resource properties.
+ */
+
+// --- POJO Definitions ---
+
+@JsonIgnoreProperties(ignoreUnknown = true)
+class MuleExtensionMetadata {
+    private String name;
+    private String requiredProduct;
+    private String minMuleVersion;
+    private ModelDescriptor extensionModelLoaderDescriptor;
+    private ModelDescriptor classLoaderModelLoaderDescriptor;
+    private ModelDescriptor bundleDescriptorLoader;
+
+    // Getters and Setters
+    public String getName() { return name; }
+    public void setName(String name) { this.name = name; }
+
+    public String getRequiredProduct() { return requiredProduct; }
+    public void setRequiredProduct(String requiredProduct) { this.requiredProduct = requiredProduct; }
+
+    public String getMinMuleVersion() { return minMuleVersion; }
+    public void setMinMuleVersion(String minMuleVersion) { this.minMuleVersion = minMuleVersion; }
+
+    public ModelDescriptor getExtensionModelLoaderDescriptor() { return extensionModelLoaderDescriptor; }
+    public void setExtensionModelLoaderDescriptor(ModelDescriptor extensionModelLoaderDescriptor) { this.extensionModelLoaderDescriptor = extensionModelLoaderDescriptor; }
+
+    public ModelDescriptor getClassLoaderModelLoaderDescriptor() { return classLoaderModelLoaderDescriptor; }
+    public void setClassLoaderModelLoaderDescriptor(ModelDescriptor classLoaderModelLoaderDescriptor) { this.classLoaderModelLoaderDescriptor = classLoaderModelLoaderDescriptor; }
+
+    public ModelDescriptor getBundleDescriptorLoader() { return bundleDescriptorLoader; }
+    public void setBundleDescriptorLoader(ModelDescriptor bundleDescriptorLoader) { this.bundleDescriptorLoader = bundleDescriptorLoader; }
+}
+
+@JsonIgnoreProperties(ignoreUnknown = true)
+class ModelDescriptor {
+    private String id;
+    private Map<String, Object> attributes;
+
+    // Getters and Setters
+    public String getId() { return id; }
+    public void setId(String id) { this.id = id; }
+
+    public Map<String, Object> getAttributes() { return attributes; }
+    public void setAttributes(Map<String, Object> attributes) { this.attributes = attributes; }
+}
+
+// --- Camel Route Configuration ---
+
+public class ValidationExtensionRoute extends RouteBuilder {
+
+    @Override
+    public void configure() throws Exception {
+        
+        // Error Handler
+        onException(Exception.class)
+            .handled(true)
+            .log("Error processing Validation Metadata: ${exception.message}");
+
+        from("direct:processValidationExtension")
+            .routeId("validationMetadataRoute")
+            
+            // Unmarshal JSON to POJO
+            .unmarshal().json(JsonLibrary.Jackson, MuleExtensionMetadata.class)
+            
+            .log("Extension Name: ${body.name}")
+            .log("Min Mule Version Required: ${body.minMuleVersion}")
+            
+            // Logic to extract specific attributes
+            .process(exchange -> {
+                MuleExtensionMetadata metadata = exchange.getIn().getBody(MuleExtensionMetadata.class);
+                
+                // Extract Java Type from extensionModelLoaderDescriptor
+                Map<String, Object> extAttrs = metadata.getExtensionModelLoaderDescriptor().getAttributes();
+                exchange.getIn().setHeader("ExtensionType", extAttrs.get("type"));
+                
+                // Extract Exported Packages from classLoaderModelLoaderDescriptor
+                Map<String, Object> classAttrs = metadata.getClassLoaderModelLoaderDescriptor().getAttributes();
+                List<String> packages = (List<String>) classAttrs.get("exportedPackages");
+                exchange.getIn().setHeader("ExportCount", packages != null ? packages.size() : 0);
+            })
+            
+            .log("Processing Java Type: ${header.ExtensionType}")
+            .log("Found ${header.ExportCount} exported packages.")
+            
+            .choice()
+                .when(simple("${body.minMuleVersion} >= '4.4.0'"))
+                    .log("Version check passed. Proceeding with deployment logic...")
+                .otherwise()
+                    .log("Warning: Version ${body.minMuleVersion} may be incompatible.")
+            .end()
+            
+            .to("mock:deployResult");
+    }
+}

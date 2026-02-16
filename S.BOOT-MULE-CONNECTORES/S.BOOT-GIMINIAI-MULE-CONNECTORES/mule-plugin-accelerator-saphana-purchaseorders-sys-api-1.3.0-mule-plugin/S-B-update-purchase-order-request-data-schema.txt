@@ -1,0 +1,114 @@
+import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.util.List;
+
+/**
+ * 1. ROOT OBJECT: PurchaseOrderExt
+ */
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+@JsonInclude(JsonInclude.Include.NON_NULL)
+class PurchaseOrderExt {
+    @NotNull
+    private String id;
+    
+    private String currency;
+    private String nativeId;
+    private String companyCode;
+    private String purchaseOrderNumber;
+    private String paymentTerms;
+    private String supplierId;
+    private String purchasingOrganization;
+    private Boolean exported;
+
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
+    private LocalDate purchaseOrderDate;
+
+    // Supports anyOf: [String (ID) or full PurchaseOrderItemExt object]
+    private List<Object> orderLineItemsExt;
+    
+    // Supports anyOf: [String (ID) or full PurchaseOrderItem object]
+    private List<Object> orderLineItems;
+    
+    // Supports anyOf: [String (ID) or full ExternalId object]
+    private List<Object> externalIds;
+
+    @Valid
+    private AuditInfo auditInfo;
+}
+
+/**
+ * 2. ORDER ITEM DEFINITIONS
+ */
+@Data @NoArgsConstructor @AllArgsConstructor
+class PurchaseOrderItemExt {
+    @NotNull private String id;
+    private String name;
+    private String code;
+    private String plant;
+    private String unit;
+    private String currency;
+    private Double unitPrice;
+    private Integer quantity;
+    private AuditInfo auditInfo;
+}
+
+@Data @NoArgsConstructor @AllArgsConstructor
+class PurchaseOrderItem {
+    @NotNull private String id;
+    private String name;
+    private String code;
+    private Double unitPrice;
+    private Integer quantity;
+    private AuditInfo auditInfo;
+}
+
+/**
+ * 3. EXTERNAL IDENTIFIER STRUCTURE
+ */
+@Data @NoArgsConstructor @AllArgsConstructor
+class ExternalId {
+    @NotNull private String id;
+    @NotNull private String externalId;
+    
+    // anyOf: [String or ExternalIdType object]
+    @NotNull private List<Object> externalIdType; 
+    
+    private ExternalStatus status;
+
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd'T'HH:mm:ss.SSSXXX")
+    private OffsetDateTime statusLastChangedDate;
+
+    public enum ExternalStatus { VALID, INVALID }
+}
+
+@Data @NoArgsConstructor @AllArgsConstructor
+class ExternalIdType {
+    @NotNull private String id;
+    @NotNull private String name;
+}
+
+/**
+ * 4. SHARED AUDIT COMPONENT
+ */
+@Data @NoArgsConstructor @AllArgsConstructor
+class AuditInfo {
+    @NotNull private Boolean isDeleted;
+    @NotNull private String createdBy;
+    @NotNull private String updatedBy;
+
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd'T'HH:mm:ss.SSSXXX")
+    private OffsetDateTime createdDate;
+
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd'T'HH:mm:ss.SSSXXX")
+    private OffsetDateTime updatedDate;
+}

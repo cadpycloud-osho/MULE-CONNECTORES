@@ -1,0 +1,125 @@
+import org.apache.camel.Exchange;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.component.jackson.JacksonDataFormat;
+import org.apache.camel.impl.DefaultCamelContext;
+import com.fasterxml.jackson.annotation.JsonProperty;
+
+public class JsonSchemaCamelApp {
+
+    // POJO matching the JSON schema
+    public static class DownloadResponse {
+        @JsonProperty("CorrelationId")
+        private String correlationId;
+
+        @JsonProperty("PopReceipt")
+        private String popReceipt;
+
+        @JsonProperty("DownloadLocation")
+        private String downloadLocation;
+
+        @JsonProperty("IsDownLoadFileExist")
+        private boolean isDownloadFileExist;
+
+        @JsonProperty("FileDownLoadErrorMessage")
+        private String fileDownloadErrorMessage;
+
+        @JsonProperty("LastDequeueDateTime")
+        private Object lastDequeueDateTime;  // Schema has no type, so Object
+
+        // Default constructor for Jackson
+        public DownloadResponse() {}
+
+        // Getters and setters
+        public String getCorrelationId() { return correlationId; }
+        public void setCorrelationId(String correlationId) { this.correlationId = correlationId; }
+
+        public String getPopReceipt() { return popReceipt; }
+        public void setPopReceipt(String popReceipt) { this.popReceipt = popReceipt; }
+
+        public String getDownloadLocation() { return downloadLocation; }
+        public void setDownloadLocation(String downloadLocation) { this.downloadLocation = downloadLocation; }
+
+        public boolean isDownloadFileExist() { return isDownloadFileExist; }
+        public void setIsDownloadFileExist(boolean isDownloadFileExist) { this.isDownloadFileExist = isDownloadFileExist; }
+
+        public String getFileDownloadErrorMessage() { return fileDownloadErrorMessage; }
+        public void setFileDownloadErrorMessage(String fileDownloadErrorMessage) { this.fileDownloadErrorMessage = fileDownloadErrorMessage; }
+
+        public Object getLastDequeueDateTime() { return lastDequeueDateTime; }
+        public void setLastDequeueDateTime(Object lastDequeueDateTime) { this.lastDequeueDateTime = lastDequeueDateTime; }
+
+        @Override
+        public String toString() {
+            return "DownloadResponse{" +
+                    "correlationId='" + correlationId + '\'' +
+                    ", popReceipt='" + popReceipt + '\'' +
+                    ", downloadLocation='" + downloadLocation + '\'' +
+                    ", isDownloadFileExist=" + isDownloadFileExist +
+                    ", fileDownloadErrorMessage='" + fileDownloadErrorMessage + '\'' +
+                    ", lastDequeueDateTime=" + lastDequeueDateTime +
+                    '}';
+        }
+    }
+
+    public static class JsonProcessor implements org.apache.camel.Processor {
+        @Override
+        public void process(Exchange exchange) throws Exception {
+            DownloadResponse response = exchange.getIn().getBody(DownloadResponse.class);
+            System.out.println("Processed: " + response);
+            // Example processing: set a response header
+            exchange.getIn().setHeader("processed", true);
+        }
+    }
+
+    // Camel Route
+    public static class MyRoute extends RouteBuilder {
+        @Override
+        public void configure() throws Exception {
+            JacksonDataFormat jacksonDataFormat = new JacksonDataFormat(DownloadResponse.class);
+
+            from("direct:start")
+                .unmarshal(jacksonDataFormat)
+                .process(new JsonProcessor())
+                .marshal(jacksonDataFormat)
+                .to("log:output?showAll=true");
+        }
+    }
+
+    public static void main(String[] args) throws Exception {
+        DefaultCamelContext context = new DefaultCamelContext();
+        context.addRoutes(new MyRoute());
+        context.start();
+
+        // Example JSON input matching the schema
+        String jsonInput = """
+            {
+              "CorrelationId": "corr-123",
+              "PopReceipt": "pop-456",
+              "DownloadLocation": "https://example.com/file",
+              "IsDownLoadFileExist": true,
+              "FileDownLoadErrorMessage": null,
+              "LastDequeueDateTime": "2026-02-15T12:48:00Z"
+            }
+            """;
+
+        context.createProducerTemplate().sendBody("direct:start", jsonInput);
+
+        Thread.sleep(2000);
+        context.stop();
+    }
+}
+
+Maven Dependencies:
+
+<dependencies>
+  <dependency>
+    <groupId>org.apache.camel</groupId>
+    <artifactId>camel-core</artifactId>
+    <version>4.14.0</version>
+  </dependency>
+  <dependency>
+    <groupId>org.apache.camel</groupId>
+    <artifactId>camel-jackson</artifactId>
+    <version>4.14.0</version>
+  </dependency>
+</dependencies>

@@ -1,0 +1,105 @@
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.http.ResponseEntity;
+import javax.validation.Valid;
+import javax.validation.constraints.NotNull;
+import java.util.List;
+import java.util.ArrayList;
+
+@SpringBootApplication
+public class ResponseApplication {
+    public static void main(String[] args) {
+        SpringApplication.run(ResponseApplication.class, args);
+    }
+}
+
+// --- CONTROLLER ---
+@RestController
+@RequestMapping("/api/response")
+class ResponseController {
+
+    @PostMapping("/validate")
+    public ResponseEntity<BasicResponse> validateResponse(@Valid @RequestBody BasicResponse response) {
+        // Echo back the response for testing purposes
+        return ResponseEntity.ok(response);
+    }
+}
+
+// --- DATA MODELS ---
+
+/**
+ * Root object: BasicResponse
+ */
+class BasicResponse {
+    @NotNull
+    private ResponseStatus responseStatus;
+    
+    private List<ResultMessage> resultMessages = new ArrayList<>();
+
+    // Getters and Setters
+    public ResponseStatus getResponseStatus() { return responseStatus; }
+    public void setResponseStatus(ResponseStatus responseStatus) { this.responseStatus = responseStatus; }
+
+    public List<ResultMessage> getResultMessages() { return resultMessages; }
+    public void setResultMessages(List<ResultMessage> resultMessages) { this.resultMessages = resultMessages; }
+}
+
+/**
+ * Enum for ResponseStatus
+ */
+enum ResponseStatus {
+    SUCCESS, WARNING, ERROR
+}
+
+/**
+ * ResultMessage object
+ */
+class ResultMessage {
+    @NotNull
+    private Severity severity;
+    
+    @NotNull
+    private String code;
+    
+    private String message;
+    private List<ResultParameter> parameters = new ArrayList<>();
+
+    // Getters and Setters
+    public Severity getSeverity() { return severity; }
+    public void setSeverity(Severity severity) { this.severity = severity; }
+
+    public String getCode() { return code; }
+    public void setCode(String code) { this.code = code; }
+
+    public String getMessage() { return message; }
+    public void setMessage(String message) { this.message = message; }
+
+    public List<ResultParameter> getParameters() { return parameters; }
+    public void setParameters(List<ResultParameter> parameters) { this.parameters = parameters; }
+}
+
+/**
+ * Enum for Severity
+ */
+enum Severity {
+    INFO, WARNING, ERROR
+}
+
+/**
+ * ResultParameter object
+ */
+class ResultParameter {
+    @NotNull
+    private String paramName;
+    
+    @NotNull
+    private String paramValue;
+
+    // Getters and Setters
+    public String getParamName() { return paramName; }
+    public void setParamName(String paramName) { this.paramName = paramName; }
+
+    public String getParamValue() { return paramValue; }
+    public void setParamValue(String paramValue) { this.paramValue = paramValue; }
+}

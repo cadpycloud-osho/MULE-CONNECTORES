@@ -1,0 +1,87 @@
+package com.example.camel;
+
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.annotation.Bean;
+
+@SpringBootApplication
+public class ModeEnumCamelApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(ModeEnumCamelApplication.class, args);
+    }
+
+    // =========================================
+    // =============== ROUTES ==================
+    // =========================================
+
+    @Bean
+    public RouteBuilder modeRoutes() {
+        return new RouteBuilder() {
+            @Override
+            public void configure() {
+
+                restConfiguration()
+                        .component("servlet")
+                        .bindingMode(RestBindingMode.json);
+
+                rest("/mode")
+                        .post()
+                        .type(Mode.class)
+                        .outType(Mode.class)
+                        .to("direct:processMode");
+
+                from("direct:processMode")
+                        .routeId("process-mode")
+                        .log("Received Mode: ${body}")
+                        .process(exchange -> {
+
+                            Mode mode = exchange.getIn().getBody(Mode.class);
+
+                            // Example logic
+                            switch (mode) {
+                                case AUTO:
+                                    exchange.getMessage().setBody(Mode.AUTO);
+                                    break;
+                                case ALWAYS:
+                                    exchange.getMessage().setBody(Mode.ALWAYS);
+                                    break;
+                                case NEVER:
+                                    exchange.getMessage().setBody(Mode.NEVER);
+                                    break;
+                            }
+                        })
+                        .end();
+            }
+        };
+    }
+
+    // ==================================================
+    // ================= ENUM MODEL =====================
+    // ==================================================
+
+    public enum Mode {
+        AUTO,
+        ALWAYS,
+        NEVER
+    }
+}
+
+
+Required Dependencies:
+
+<dependencies>
+
+    <dependency>
+        <groupId>org.apache.camel.springboot</groupId>
+        <artifactId>camel-spring-boot-starter</artifactId>
+    </dependency>
+
+    <dependency>
+        <groupId>org.apache.camel.springboot</groupId>
+        <artifactId>camel-servlet-starter</artifactId>
+    </dependency>
+
+</dependencies>

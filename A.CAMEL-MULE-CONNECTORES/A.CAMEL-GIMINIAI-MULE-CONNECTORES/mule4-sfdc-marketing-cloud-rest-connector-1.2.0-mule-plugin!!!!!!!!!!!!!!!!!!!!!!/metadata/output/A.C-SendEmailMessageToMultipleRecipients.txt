@@ -1,0 +1,63 @@
+package com.example.channel;
+
+import lombok.Data;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.stereotype.Component;
+
+import java.util.List;
+
+@SpringBootApplication
+public class BatchCamelApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(BatchCamelApplication.class, args);
+    }
+
+    @Component
+    public class BatchRoute extends RouteBuilder {
+
+        @Override
+        public void configure() throws Exception {
+
+            // Configure Camel REST DSL
+            restConfiguration()
+                .component("servlet")
+                .bindingMode(RestBindingMode.json)
+                .apiContextPath("/api-doc");
+
+            // Define the REST API
+            rest("/api/batch-acknowledgement")
+                .post()
+                    .type(BatchAcknowledgement.class)
+                    .outType(BatchAcknowledgement.class)
+                    .to("direct:processBatchAck");
+
+            // Processing Route
+            from("direct:processBatchAck")
+                .log("Processing Batch Acknowledgement: RequestID=${body.requestId}, ErrorCode=${body.errorcode}")
+                // Split the array to process individual message keys
+                .split(simple("${body.responses}"))
+                    .log("Processing individual message result: ${body.messageKey}")
+                    // Add per-message logic here (e.g., updating database status)
+                .end()
+                .setBody(body());
+        }
+    }
+
+    // ================= MODELS (Mapped from JSON Schema) =================
+
+    @Data
+    public static class BatchAcknowledgement {
+        private String requestId;
+        private Integer errorcode;
+        private List<MessageResponse> responses;
+    }
+
+    @Data
+    public static class MessageResponse {
+        private String messageKey;
+    }
+}

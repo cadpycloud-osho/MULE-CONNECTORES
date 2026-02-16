@@ -1,0 +1,47 @@
+package com.example.sms;
+
+import jakarta.validation.Valid;
+import lombok.Data;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.*;
+
+@SpringBootApplication
+@Validated
+public class SmsKeywordApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(SmsKeywordApplication.class, args);
+    }
+
+    // ================= CONTROLLER =================
+
+    @RestController
+    @RequestMapping("/api/sms-keyword")
+    public static class SmsKeywordController {
+
+        @PostMapping
+        public ResponseEntity<SmsKeywordRequest> createKeyword(
+                @Valid @RequestBody SmsKeywordRequest request) {
+            return ResponseEntity.ok(request);
+        }
+
+        @GetMapping("/test")
+        public String test() {
+            return "SMS Keyword Application Running";
+        }
+    }
+
+    // ================= MODEL =================
+
+    @Data
+    public static class SmsKeywordRequest {
+
+        private String longCode;
+        private String shortCode;
+        private String keyword;
+        private String countryCode;
+    }
+}

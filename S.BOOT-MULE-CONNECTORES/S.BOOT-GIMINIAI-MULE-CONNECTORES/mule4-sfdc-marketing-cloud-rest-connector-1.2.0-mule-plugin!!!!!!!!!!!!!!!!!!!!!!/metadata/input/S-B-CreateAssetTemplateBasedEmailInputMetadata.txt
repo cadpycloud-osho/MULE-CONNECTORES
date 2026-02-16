@@ -1,0 +1,68 @@
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import lombok.AllArgsConstructor;
+
+/**
+ * Spring Boot Model for Email Template Schema
+ * All nested components are included in this single pallet.
+ */
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+public class EmailTemplateDTO {
+
+    private String name;
+    private Views views;
+    private DataContainer data;
+
+    @Data
+    public static class Views {
+        private HtmlView html;
+        private TextView text;
+        private TextView subjectline;
+        private TextView preheader;
+    }
+
+    @Data
+    public static class HtmlView {
+        private String content;
+        private Slots slots;
+    }
+
+    @Data
+    public static class Slots {
+        private SlotItem myslot;
+        private TemplateRef template;
+    }
+
+    @Data
+    public static class SlotItem {
+        private String content;
+        private String design;
+    }
+
+    @Data
+    public static class TemplateRef {
+        private Integer id;
+    }
+
+    @Data
+    public static class TextView {
+        private String content;
+    }
+
+    @Data
+    public static class DataContainer {
+        private EmailData email;
+    }
+
+    @Data
+    public static class EmailData {
+        private EmailOptions options;
+    }
+
+    @Data
+    public static class EmailOptions {
+        private String characterEncoding;
+    }
+}

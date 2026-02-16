@@ -1,0 +1,77 @@
+import org.apache.camel.CamelContext;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.impl.DefaultCamelContext;
+import org.apache.camel.model.dataformat.JsonLibrary;
+import java.util.List;
+import java.io.Serializable;
+
+/**
+ * Single file implementation for the ResultMessage JSON Schema.
+ * Includes the Camel Route logic and static nested POJO classes.
+ */
+public class ResultMessageCamelApp {
+
+    public static void main(String[] args) throws Exception {
+        CamelContext context = new DefaultCamelContext();
+
+        context.addRoutes(new RouteBuilder() {
+            @Override
+            public void configure() throws Exception {
+                // Route to process incoming ResultMessage JSON
+                from("direct:processResultMessage")
+                    .unmarshal().json(JsonLibrary.Jackson, ResultMessage.class)
+                    .log("Received Message with Code: ${body.code} and Severity: ${body.severity}")
+                    .split(simple("${body.parameters}"))
+                        .log("Parameter Found: ${body.paramName} = ${body.paramValue}")
+                    .end()
+                    .to("mock:result");
+            }
+        });
+
+        context.start();
+        Thread.sleep(2000);
+        context.stop();
+    }
+
+    // --- DATA MODELS ---
+
+    public static class ResultMessage implements Serializable {
+        private Severity severity;
+        private String code;
+        private String message;
+        private List<ResultParameter> parameters;
+
+        // Default constructor for Jackson
+        public ResultMessage() {}
+
+        public Severity getSeverity() { return severity; }
+        public void setSeverity(Severity severity) { this.severity = severity; }
+
+        public String getCode() { return code; }
+        public void setCode(String code) { this.code = code; }
+
+        public String getMessage() { return message; }
+        public void setMessage(String message) { this.message = message; }
+
+        public List<ResultParameter> getParameters() { return parameters; }
+        public void setParameters(List<ResultParameter> parameters) { this.parameters = parameters; }
+    }
+
+    public enum Severity {
+        INFO, WARNING, ERROR
+    }
+
+    public static class ResultParameter implements Serializable {
+        private String paramName;
+        private String paramValue;
+
+        // Default constructor for Jackson
+        public ResultParameter() {}
+
+        public String getParamName() { return paramName; }
+        public void setParamName(String paramName) { this.paramName = paramName; }
+
+        public String getParamValue() { return paramValue; }
+        public void setParamValue(String paramValue) { this.paramValue = paramValue; }
+    }
+}

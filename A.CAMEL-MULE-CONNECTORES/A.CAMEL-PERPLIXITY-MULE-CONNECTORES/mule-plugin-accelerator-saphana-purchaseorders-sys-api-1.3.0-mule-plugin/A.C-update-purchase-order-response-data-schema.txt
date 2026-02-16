@@ -1,0 +1,185 @@
+package com.example.camel;
+
+import org.apache.camel.Exchange;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.springframework.stereotype.Component;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import lombok.Data;
+import lombok.Builder;
+import lombok.NoArgsConstructor;
+import lombok.AllArgsConstructor;
+
+import java.util.List;
+
+/**
+ * Apache Camel ResultMessage Schema Processing
+ * Complete single-file MuleSoft ResultMessage → Camel conversion
+ */
+@Component
+public class ResultMessageCamelRoutes extends RouteBuilder {
+
+    @Override
+    public void configure() throws Exception {
+
+        // REST Configuration
+        restConfiguration()
+            .component("servlet")
+            .bindingMode(RestBindingMode.json)
+            .port(8080)
+            .host("0.0.0.0");
+
+        // MAIN: POST /api/result-message - Process ResultMessage
+        from("rest:post:/api/result-message")
+            .routeId("result-message-process")
+            .log("Processing ResultMessage: ${body}")
+            
+            // Full schema validation
+            .process(this::validateResultMessageSchema)
+            
+            // Route based on severity
+            .choice()
+                .when(simple("${body.severity} == 'INFO'"))
+                    .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(200))
+                    .log("INFO: ${body.code} - ${body.message}")
+                .when(simple("${body.severity} == 'WARNING'"))
+                    .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(207))
+                    .log("WARNING: ${body.code}")
+                .when(simple("${body.severity} == 'ERROR'"))
+                    .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(400))
+                    .log("ERROR: ${body.code}")
+                .otherwise()
+                    .throwException(IllegalArgumentException.class, "Invalid severity")
+            .end()
+            
+            // Add processing metadata
+            .setHeader("X-Processed", simple("true"))
+            .setHeader("X-Code", simple("${body.code}"))
+            
+            .log("ResultMessage processed successfully")
+            .to("rest:post:/api/result-message/response");
+
+        // GET sample ResultMessage
+        from("rest:get:/api/result-message/sample")
+            .routeId("result-message-sample")
+            .process(exchange -> {
+                ResultMessage sample = createSampleResultMessage();
+                exchange.getIn().setBody(sample);
+            });
+
+        // POST batch ResultMessages
+        from("rest:post:/api/result-messages")
+            .routeId("result-messages-batch")
+            .process(this::validateResultMessagesArray);
+
+        // Error handling - Return ResultMessage format
+        onException(IllegalArgumentException.class)
+            .handled(true)
+            .process(exchange -> {
+                ResultMessage errorMsg = ResultMessage.builder()
+                    .severity(Severity.ERROR)
+                    .code("VALIDATION_ERROR")
+                    .message(exchange.getProperty(Exchange.EXCEPTION_CAUGHT, Exception.class).getMessage())
+                    .build();
+                exchange.getIn().setBody(errorMsg);
+            })
+            .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(400));
+    }
+
+    /**
+     * EXACT Schema Validation (draft-04 compliant)
+     */
+    private void validateResultMessageSchema(Exchange exchange) {
+        ResultMessage msg = exchange.getIn().getBody(ResultMessage.class);
+        
+        // REQUIRED: severity enum [INFO,WARNING,ERROR]
+        if (msg.getSeverity() == null || !isValidSeverity(msg.getSeverity())) {
+            throw new IllegalArgumentException("severity REQUIRED: INFO, WARNING, or ERROR");
+        }
+        
+        // REQUIRED: code string
+        if (msg.getCode() == null || msg.getCode().trim().isEmpty()) {
+            throw new IllegalArgumentException("code REQUIRED and cannot be empty");
+        }
+        
+        // Validate parameters array
+        if (msg.getParameters() != null) {
+            for (int i = 0; i < msg.getParameters().size(); i++) {
+                ResultParameter param = msg.getParameters().get(i);
+                if (param.getParamName() == null || param.getParamValue() == null) {
+                    throw new IllegalArgumentException(
+                        "parameters[" + i + "] requires paramName AND paramValue");
+                }
+            }
+        }
+        
+        exchange.getIn().setBody(msg);
+    }
+
+    private void validateResultMessagesArray(Exchange exchange) {
+        @SuppressWarnings("unchecked")
+        List<ResultMessage> messages = exchange.getIn().getBody(List.class);
+        if (messages != null) {
+            messages.forEach(msg -> validateResultMessageSchema(exchange));
+        }
+    }
+
+    private boolean isValidSeverity(Severity severity) {
+        return severity == Severity.INFO || 
+               severity == Severity.WARNING || 
+               severity == Severity.ERROR;
+    }
+
+    private ResultMessage createSampleResultMessage() {
+        return ResultMessage.builder()
+            .severity(Severity.INFO)
+            .code("PO-001")
+            .message("PurchaseOrder processed successfully")
+            .parameters(List.of(
+                ResultParameter.builder()
+                    .paramName("orderId")
+                    .paramValue("PO-12345")
+                    .build(),
+                ResultParameter.builder()
+                    .paramName("lineItems")
+                    .paramValue("2")
+                    .build(),
+                ResultParameter.builder()
+                    .paramName("totalAmount")
+                    .paramValue("USD 299.90")
+                    .build()
+            ))
+            .build();
+    }
+
+    // ========== DTOs - 100% SCHEMA COMPLIANT ==========
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public static class ResultMessage {
+        private Severity severity;     // REQUIRED enum ✅
+        private String code;           // REQUIRED string ✅
+        private String message;        // optional ✅
+        private List<ResultParameter> parameters; // optional ✅
+    }
+
+    public enum Severity {
+        INFO,
+        WARNING,
+        ERROR
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public static class ResultParameter {
+        private String paramName;      // REQUIRED ✅
+        private String paramValue;     // REQUIRED ✅
+    }
+}

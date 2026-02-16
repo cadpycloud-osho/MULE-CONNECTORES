@@ -1,0 +1,119 @@
+package com.accelerator.api;
+
+import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Service;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+import java.util.Map;
+import java.util.HashMap;
+
+// ================================ MAIN APPLICATION ================================
+@SpringBootApplication
+public class ProductAvailabilityApplication {
+    public static void main(String[] args) {
+        SpringApplication.run(ProductAvailabilityApplication.class, args);
+    }
+}
+
+// ================================ RESULT MESSAGE DTOS ================================
+@Data @Builder @NoArgsConstructor @AllArgsConstructor @JsonInclude(JsonInclude.Include.NON_NULL)
+class ResultMessage {
+    private Severity severity;    // REQUIRED
+    private String code;          // REQUIRED
+    private String message;
+    private List<ResultParameter> parameters;
+}
+
+enum Severity {
+    INFO, WARNING, ERROR
+}
+
+@Data @Builder @NoArgsConstructor @AllArgsConstructor @JsonInclude(JsonInclude.Include.NON_NULL)
+class ResultParameter {
+    private String paramName;     // REQUIRED
+    private String paramValue;    // REQUIRED
+}
+
+// ================================ SERVICE ================================
+@Service
+class ResultMessageService {
+    
+    public ResultMessage successMessage(String operation) {
+        return ResultMessage.builder()
+            .severity(Severity.INFO)
+            .code("MSG001")
+            .message(operation + " completed successfully")
+            .build();
+    }
+    
+    public ResultMessage errorMessage(String operation, String paramValue) {
+        return ResultMessage.builder()
+            .severity(Severity.ERROR)
+            .code("MSG500")
+            .message("Failed to process " + operation)
+            .parameters(List.of(
+                ResultParameter.builder()
+                    .paramName("operation")
+                    .paramValue(operation)
+                    .build(),
+                ResultParameter.builder()
+                    .paramName("target")
+                    .paramValue(paramValue)
+                    .build()
+            ))
+            .build();
+    }
+}
+
+// ================================ CONTROLLER ================================
+@RestController
+@RequestMapping("/api/messages")
+class ResultMessageController {
+    
+    private final ResultMessageService service;
+
+    public ResultMessageController(ResultMessageService service) {
+        this.service = service;
+    }
+
+    @PostMapping("/success/{operation}")
+    public ResponseEntity<ResultMessage> success(@PathVariable String operation) {
+        return ResponseEntity.ok(service.successMessage(operation));
+    }
+
+    @PostMapping("/error/{operation}/{target}")
+    public ResponseEntity<ResultMessage> error(@PathVariable String operation, 
+                                             @PathVariable String target) {
+        return ResponseEntity.ok(service.errorMessage(operation, target));
+    }
+
+    @GetMapping("/example")
+    public ResponseEntity<ResultMessage> example() {
+        return ResponseEntity.ok(
+            ResultMessage.builder()
+                .severity(Severity.WARNING)
+                .code("MSG200")
+                .message("Partial processing completed")
+                .parameters(List.of(
+                    ResultParameter.builder()
+                        .paramName("processed")
+                        .paramValue("50%")
+                        .build(),
+                    ResultParameter.builder()
+                        .paramName("pending")
+                        .paramValue("2 items")
+                        .build()
+                ))
+                .build()
+        );
+    }
+}

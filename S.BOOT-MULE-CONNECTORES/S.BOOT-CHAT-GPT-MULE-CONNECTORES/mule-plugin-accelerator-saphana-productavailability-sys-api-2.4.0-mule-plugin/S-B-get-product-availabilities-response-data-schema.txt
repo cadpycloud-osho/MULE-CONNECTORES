@@ -1,0 +1,107 @@
+package com.example.demo.model;
+
+import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.io.Serializable;
+import java.time.OffsetDateTime;
+
+/**
+ * Represents the availability of product for location.
+ */
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+@JsonInclude(JsonInclude.Include.NON_NULL)
+public class ProductAvailability implements Serializable {
+
+    private static final long serialVersionUID = 1L;
+
+    /**
+     * Required (can be null as per schema anyOf string/null but field must exist)
+     */
+    private String id;
+
+    /**
+     * Required
+     */
+    @NotBlank(message = "productId is required")
+    private String productId;
+
+    private String productName;
+    private String externalId;
+    private String variantId;
+    private String locationId;
+    private String locationName;
+
+    private LocationType locationType;
+
+    /**
+     * Nullable integer
+     */
+    private Integer quantityInStock;
+
+    @Valid
+    private AuditInfo auditInfo;
+
+
+    /**
+     * Enum for location type
+     */
+    public enum LocationType {
+        STORE,
+        WAREHOUSE,
+        PARTNER
+    }
+
+
+    /**
+     * Defines standard system audit fields available for most types.
+     */
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public static class AuditInfo implements Serializable {
+
+        private static final long serialVersionUID = 1L;
+
+        /**
+         * Required (nullable allowed by schema)
+         */
+        @NotNull(message = "isDeleted is required")
+        private Boolean isDeleted;
+
+        /**
+         * Required
+         */
+        @NotBlank(message = "createdBy is required")
+        private String createdBy;
+
+        /**
+         * Required
+         */
+        @NotBlank(message = "updatedBy is required")
+        private String updatedBy;
+
+        /**
+         * Required (nullable allowed)
+         */
+        @NotNull(message = "updatedDate is required")
+        @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss.SSSX")
+        private OffsetDateTime updatedDate;
+
+        /**
+         * Required (nullable allowed)
+         */
+        @NotNull(message = "createdDate is required")
+        @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss.SSSX")
+        private OffsetDateTime createdDate;
+    }
+}

@@ -1,0 +1,80 @@
+package com.example.eventtrigger;
+
+import lombok.Data;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.annotation.Bean;
+
+import java.util.Map;
+
+@SpringBootApplication
+public class EventTriggerApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(EventTriggerApplication.class, args);
+    }
+
+    // ================= CAMEL ROUTE =================
+
+    @Bean
+    public RouteBuilder eventTriggerRoute() {
+        return new RouteBuilder() {
+            @Override
+            public void configure() {
+
+                restConfiguration()
+                        .component("servlet")
+                        .bindingMode(RestBindingMode.json);
+
+                rest("/api/event-trigger")
+                        .post()
+                            .type(EventTriggerRequest.class)
+                            .outType(EventTriggerRequest.class)
+                            .to("direct:processEvent")
+
+                        .get("/test")
+                            .to("direct:testRoute");
+
+                from("direct:processEvent")
+                        .log("Received Event Trigger Request: ${body}")
+                        .setBody(simple("${body}"));
+
+                from("direct:testRoute")
+                        .setBody(constant("Event Trigger Camel Application Running"));
+            }
+        };
+    }
+
+    // ================= MODEL =================
+
+    @Data
+    public static class EventTriggerRequest {
+
+        private String ContactKey;
+        private String EventDefinitionKey;
+        private Map<String, Object> Data;
+    }
+}
+
+
+
+
+Required Maven Dependencies:
+
+<dependency>
+    <groupId>org.apache.camel.springboot</groupId>
+    <artifactId>camel-spring-boot-starter</artifactId>
+</dependency>
+
+<dependency>
+    <groupId>org.apache.camel.springboot</groupId>
+    <artifactId>camel-servlet-starter</artifactId>
+</dependency>
+
+<dependency>
+    <groupId>org.apache.camel</groupId>
+    <artifactId>camel-jackson</artifactId>
+</dependency>
+

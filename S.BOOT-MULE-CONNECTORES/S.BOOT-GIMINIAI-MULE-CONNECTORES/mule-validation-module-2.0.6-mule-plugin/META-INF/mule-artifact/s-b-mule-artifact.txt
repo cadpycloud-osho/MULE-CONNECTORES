@@ -1,0 +1,63 @@
+import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.context.support.ResourceBundleMessageSource;
+import java.util.Collections;
+
+/**
+ * This class serves as the Spring Boot equivalent of the Mule Extension Descriptor.
+ * It handles the "classLoaderModelLoaderDescriptor" logic by defining exported 
+ * resources and managing the bean lifecycle for the Validation API.
+ */
+@AutoConfiguration
+@Configuration
+@ConditionalOnClass(name = "org.mule.extension.validation.api.ValidationExtension") // Mimics the "id": "java" loader
+public class ValidationModuleAutoConfiguration {
+
+    // Mimics "version": "2.0.6" via a constant if needed for metadata
+    public static final String VERSION = "2.0.6";
+
+    /**
+     * Equivalent to "exportedResources". 
+     * Configures the MessageSource to load the validation-messages properties file.
+     */
+    @Bean
+    public ResourceBundleMessageSource validationMessageSource() {
+        ResourceBundleMessageSource messageSource = new ResourceBundleMessageSource();
+        // Path mapped from "/META-INF/org/mule/runtime/core/i18n/validation-messages.properties"
+        messageSource.setBasenames("org/mule/runtime/core/i18n/validation-messages");
+        messageSource.setDefaultEncoding("UTF-8");
+        return messageSource;
+    }
+
+    /**
+     * Mimics the "extensionModelLoaderDescriptor" for the ValidationExtension type.
+     * In Spring, we simply instantiate the component so it's available in the context.
+     */
+    @Bean
+    public ValidationExtensionDescriptor validationExtensionDescriptor() {
+        return new ValidationExtensionDescriptor(
+            "Validation", 
+            VERSION, 
+            "4.4.0" // Mimics minMuleVersion
+        );
+    }
+
+    // Static helper class to hold the metadata defined in the JSON
+    public static class ValidationExtensionDescriptor {
+        private final String name;
+        private final String version;
+        private final String minRuntimeVersion;
+
+        public ValidationExtensionDescriptor(String name, String version, String minRuntimeVersion) {
+            this.name = name;
+            this.version = version;
+            this.minRuntimeVersion = minRuntimeVersion;
+        }
+
+        public String getName() { return name; }
+        public String getVersion() { return version; }
+        public String getMinRuntimeVersion() { return minRuntimeVersion; }
+    }
+}

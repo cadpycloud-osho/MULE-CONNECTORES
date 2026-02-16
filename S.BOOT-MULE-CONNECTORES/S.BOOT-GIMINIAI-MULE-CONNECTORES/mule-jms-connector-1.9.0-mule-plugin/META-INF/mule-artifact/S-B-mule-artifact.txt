@@ -1,0 +1,107 @@
+package org.mule.extensions.jms;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.jms.annotation.EnableJms;
+import org.springframework.jms.annotation.JmsListener;
+import org.springframework.jms.core.JmsTemplate;
+import org.springframework.jms.config.DefaultJmsListenerContainerFactory;
+import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
+import jakarta.jms.ConnectionFactory;
+import jakarta.jms.Queue;
+import java.util.List;
+
+/**
+ * Metadata Conversion:
+ * Name: JMS Connector
+ * Version: 1.9.0
+ * Replaces: org.mule.extensions.jms.internal.JmsConnector
+ */
+@SpringBootApplication
+@EnableJms
+public class JmsConnectorApplication {
+    public static void main(String[] args) {
+        SpringApplication.run(JmsConnectorApplication.class, args);
+    }
+}
+
+/**
+ * Replaces: extensionModelLoaderDescriptor
+ * Internal component representing the JMS Connector lifecycle.
+ */
+@Component
+class JmsConnector {
+    private final String type = "org.mule.extensions.jms.internal.JmsConnector";
+    private final String version = "1.9.0";
+
+    public JmsConnector() {
+        System.out.println("JMS Connector (Spring JMS) initialized: " + version);
+    }
+}
+
+/**
+ * Replaces:
+ * - org.mule.extensions.jms.api.connection.caching
+ * - org.mule.extensions.jms.api.connection.factory.activemq
+ * - org.mule.extensions.jms.api.config
+ */
+@Configuration
+class JmsConfig {
+
+    @Bean
+    public DefaultJmsListenerContainerFactory jmsListenerContainerFactory(ConnectionFactory connectionFactory) {
+        DefaultJmsListenerContainerFactory factory = new DefaultJmsListenerContainerFactory();
+        factory.setConnectionFactory(connectionFactory);
+        // Replaces org.mule.extensions.jms.api.ack (Session Acknowledge)
+        factory.setSessionAcknowledgeMode(jakarta.jms.Session.AUTO_ACKNOWLEDGE);
+        factory.setConcurrency("3-10");
+        return factory;
+    }
+
+    @Bean
+    public List<String> exportedPackages() {
+        return List.of(
+            "org.mule.extensions.jms.api",
+            "org.mule.extensions.jms.api.message",
+            "org.mule.extensions.jms.api.destination",
+            "org.mule.extensions.jms.api.connection"
+        );
+    }
+}
+
+/**
+ * Replaces: <jms:publish>
+ * Service for outbound messaging and message building.
+ */
+@Service
+class JmsPublishService {
+
+    private final JmsTemplate jmsTemplate;
+
+    public JmsPublishService(JmsTemplate jmsTemplate) {
+        this.jmsTemplate = jmsTemplate;
+    }
+
+    public void sendMessage(String destination, String message) {
+        // Equivalent to <jms:publish destination="..."/>
+        jmsTemplate.convertAndSend(destination, message);
+        System.out.println("Published message to " + destination);
+    }
+}
+
+/**
+ * Replaces: <jms:listener>
+ * Handles inbound JMS messages from queues or topics.
+ */
+@Component
+class JmsInboundListener {
+
+    @JmsListener(destination = "mule.inbound.queue")
+    public void onMessage(String message) {
+        // Equivalent to the Source logic in the JMS Connector
+        System.out.println("Received JMS Message: " + message);
+    }
+}

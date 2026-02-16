@@ -1,0 +1,80 @@
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.stereotype.Service;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.client.RestTemplate;
+
+/* * 1. SPRING BOOT APPLICATION ENTRY POINT
+ */
+@SpringBootApplication
+public class WorkdayIntegrationApplication {
+    public static void main(String[] args) {
+        SpringApplication.run(WorkdayIntegrationApplication.class, args);
+    }
+}
+
+/* * 2. CONFIGURATION (Equivalent to the "WorkdayConnector" definition)
+ */
+@Configuration
+class WorkdayConfig {
+    @Bean
+    public RestTemplate restTemplate() {
+        return new RestTemplate();
+    }
+}
+
+/* * 3. SERVICE LAYER (The logic previously handled by the Mule Extension)
+ */
+@Service
+class WorkdayService {
+    private final RestTemplate restTemplate;
+    
+    // Replace with your actual Workday Tenant URL
+    private final String WORKDAY_API_URL = "https://wd3-impl-services1.workday.com/ccx/service/tenant_name/Human_Resources/v41.0";
+
+    public WorkdayService(RestTemplate restTemplate) {
+        this.restTemplate = restTemplate;
+    }
+
+    public String getWorkerData(String workerId) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.TEXT_XML);
+        // Add Workday Authentication headers here (Basic or OAuth2)
+
+        String soapRequest = 
+            "<soapenv:Envelope xmlns:soapenv=\"http://schemas.xmlsoap.org/soap/envelope/\" xmlns:bsvc=\"urn:com.workday/bsvc\">" +
+            "   <soapenv:Header/>" +
+            "   <soapenv:Body>" +
+            "      <bsvc:Get_Workers_Request bsvc:version=\"v41.0\">" +
+            "         <bsvc:Request_References><bsvc:Worker_Reference><bsvc:ID bsvc:type=\"Employee_ID\">" + workerId + "</bsvc:ID></bsvc:Worker_Reference></bsvc:Request_References>" +
+            "      </bsvc:Get_Workers_Request>" +
+            "   </soapenv:Body>" +
+            "</soapenv:Envelope>";
+
+        HttpEntity<String> entity = new HttpEntity<>(soapRequest, headers);
+        return restTemplate.postForObject(WORKDAY_API_URL, entity, String.class);
+    }
+}
+
+/* * 4. REST CONTROLLER (To expose the functionality)
+ */
+@RestController
+class WorkdayController {
+    private final WorkdayService workdayService;
+
+    public WorkdayController(WorkdayService workdayService) {
+        this.workdayService = workdayService;
+    }
+
+    @GetMapping("/worker")
+    public String fetchWorker(@RequestParam String id) {
+        return workdayService.getWorkerData(id);
+    }
+}

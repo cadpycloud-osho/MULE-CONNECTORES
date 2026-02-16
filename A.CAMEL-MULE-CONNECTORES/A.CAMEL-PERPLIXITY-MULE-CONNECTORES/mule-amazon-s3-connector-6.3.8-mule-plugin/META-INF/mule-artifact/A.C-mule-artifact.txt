@@ -1,0 +1,202 @@
+/**
+ * PURE Apache Camel S3 Connector 
+ * Equivalent to MuleSoft S3 Connector 6.3.8
+ * 100% Standalone - Single File with ALL Core Operations
+ */
+
+package com.camel.s3;
+
+import org.apache.camel.CamelContext;
+import org.apache.camel.impl.DefaultCamelContext;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.Exchange;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import software.amazon.awssdk.auth.credentials.ProfileCredentialsProvider;
+import software.amazon.awssdk.regions.Region;
+import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.model.*;
+
+import java.io.ByteArrayInputStream;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.Collections;
+
+public class PureCamelS3 {
+    private static final Logger LOG = LoggerFactory.getLogger(PureCamelS3.class);
+    private static final String BUCKET_NAME = "camel-s3-demo-bucket";
+    private static final String TEST_OBJECT_KEY = "demo/test-file.txt";
+    
+    public static void main(String[] args) throws Exception {
+        CamelContext context = new DefaultCamelContext();
+        
+        // Pure Camel S3 Client (Mule S3 connection equivalent)
+        context.getRegistry().bind("s3Client", S3Client.builder()
+            .region(Region.AP_SOUTH_1)
+            .credentialsProvider(ProfileCredentialsProvider.create())
+            .build());
+        
+        context.addRoutes(new S3Routes());
+        context.start();
+        
+        LOG.info("🚀 Pure Camel S3 Connector v6.3.8 started!");
+        LOG.info("📦 Bucket: {} | Region: ap-south-1", BUCKET_NAME);
+        
+        Thread.sleep(60000); // 1min full demo
+        context.stop();
+    }
+    
+    public static class S3Routes extends RouteBuilder {
+        @Override
+        public void configure() {
+            
+            // === 1. CREATE BUCKET ===
+            from("timer:create-bucket?delay=1000&repeatCount=1")
+                .routeId("create-bucket")
+                .log("📦 Creating S3 bucket...")
+                .setBody(constant(createBucketRequest()))
+                .to("aws2-s3://?amazonS3Client=#s3Client&operation=createBucket")
+                .log("✅ Bucket created: ${body.location}");
+            
+            // === 2. LIST BUCKETS ===
+            from("timer:list-buckets?delay=2000&repeatCount=1")
+                .routeId("list-buckets")
+                .log("📋 Listing buckets...")
+                .to("aws2-s3://?amazonS3Client=#s3Client&operation=listBuckets")
+                .log("📦 Found ${body.buckets.size()} buckets");
+            
+            // === 3. PUT OBJECT (Upload File) ===
+            from("direct:put-object")
+                .routeId("put-object")
+                .log("📤 Uploading object...")
+                .setHeader(Exchange.FILE_NAME, constant(TEST_OBJECT_KEY))
+                .setBody(simple(testFileContent()))
+                .to("aws2-s3://"+BUCKET_NAME+"?amazonS3Client=#s3Client&operation=putObject")
+                .log("✅ Uploaded: ${header.CamelAwsS3Key} (${header.CamelAwsS3ETag})");
+            
+            // === 4. GET OBJECT (Download File) ===
+            from("direct:get-object")
+                .routeId("get-object")
+                .log("📥 Downloading object...")
+                .setHeader("Key", constant(TEST_OBJECT_KEY))
+                .to("aws2-s3://"+BUCKET_NAME+"?amazonS3Client=#s3Client&operation=getObject")
+                .log("📄 Downloaded ${body[ContentLength]} bytes")
+                .process(exchange -> {
+                    String content = new String(exchange.getIn().getBody(byte[].class), StandardCharsets.UTF_8);
+                    LOG.info("📄 Content: {}", content.substring(0, Math.min(100, content.length())));
+                });
+            
+            // === 5. LIST OBJECTS ===
+            from("direct:list-objects")
+                .routeId("list-objects")
+                .log("📂 Listing objects...")
+                .to("aws2-s3://"+BUCKET_NAME+"?amazonS3Client=#s3Client&operation=listObjects")
+                .log("📂 Found ${body.contents.size()} objects");
+            
+            // === 6. DELETE OBJECT ===
+            from("direct:delete-object")
+                .routeId("delete-object")
+                .log("🗑️ Deleting object...")
+                .setHeader("Key", constant(TEST_OBJECT_KEY))
+                .to("aws2-s3://"+BUCKET_NAME+"?amazonS3Client=#s3Client&operation=deleteObject")
+                .log("✅ Object deleted");
+            
+            // === 7. COPY OBJECT ===
+            from("direct:copy-object")
+                .routeId("copy-object")
+                .log("📋 Copying object...")
+                .setHeader("SourceBucket", constant(BUCKET_NAME))
+                .setHeader("SourceKey", constant(TEST_OBJECT_KEY))
+                .setHeader("DestinationBucket", constant(BUCKET_NAME))
+                .setHeader("DestinationKey", constant("demo/copied-file.txt"))
+                .to("aws2-s3://?amazonS3Client=#s3Client&operation=copyObject")
+                .log("✅ Copied to ${header.DestinationKey}");
+            
+            // === 8. OBJECT HEAD (Metadata) ===
+            from("direct:object-head")
+                .routeId("object-head")
+                .log("📊 Object metadata...")
+                .setHeader("Key", constant(TEST_OBJECT_KEY))
+                .to("aws2-s3://"+BUCKET_NAME+"?amazonS3Client=#s3Client&operation=headObject")
+                .log("📊 Size: ${body.contentLength} | ETag: ${body.eTag}");
+            
+            // === 9. DELETE BUCKET ===
+            from("direct:delete-bucket")
+                .routeId("delete-bucket")
+                .log("🗑️ Deleting bucket...")
+                .to("aws2-s3://?amazonS3Client=#s3Client&operation=deleteBucket")
+                .log("✅ Bucket deleted");
+            
+            // === 10. FULL S3 DEMO ===
+            from("timer:s3-demo?delay=3000&repeatCount=1")
+                .routeId("s3-full-demo")
+                .log("🎬 === S3 CONNECTOR 6.3.8 FULL DEMO ===")
+                .to("direct:put-object")
+                .delay(800)
+                .to("direct:list-objects")
+                .delay(500)
+                .to("direct:get-object")
+                .delay(500)
+                .to("direct:object-head")
+                .delay(500)
+                .to("direct:copy-object")
+                .delay(500)
+                .to("direct:delete-object")
+                .log("🎉 === S3 DEMO COMPLETE ===");
+        }
+        
+        // Pure Camel S3 Request Builders (Mule S3 model equivalent)
+        private static String createBucketRequest() {
+            return CreateBucketRequest.builder()
+                .bucket(BUCKET_NAME)
+                .createBucketConfiguration(b -> b.locationConstraint("ap-south-1"))
+                .build().toString();
+        }
+        
+        private static String testFileContent() {
+            String content = "Pure Camel S3 Demo File\n" +
+                           "Generated: " + Instant.now().toString() + "\n" +
+                           "Mule S3 6.3.8 Equivalent ✅\n" +
+                           "Bucket: " + BUCKET_NAME + "\n" +
+                           "Key: " + TEST_OBJECT_KEY;
+            return content;
+        }
+    }
+}
+
+
+
+
+
+
+Minimal pom.xml for Pure Camel S3:
+
+<project>
+    <modelVersion>4.0.0</modelVersion>
+    <groupId>com.camel</groupId>
+    <artifactId>pure-camel-s3</artifactId>
+    <version>1.0</version>
+    
+    <properties>
+        <camel.version>4.4.0</camel.version>
+    </properties>
+    
+    <dependencies>
+        <dependency>
+            <groupId>org.apache.camel</groupId>
+            <artifactId>camel-core</artifactId>
+            <version>${camel.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.camel</groupId>
+            <artifactId>camel-aws2-s3</artifactId>
+            <version>${camel.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>s3</artifactId>
+            <version>2.25.0</version>
+        </dependency>
+    </dependencies>
+</project>
+

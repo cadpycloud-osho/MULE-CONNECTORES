@@ -1,0 +1,23 @@
+package com.example.api.model;
+
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonValue;
+
+public enum ExecutionMode {
+
+    AUTO,
+    ALWAYS,
+    NEVER;
+
+    // Ensures case-insensitive deserialization (optional but recommended)
+    @JsonCreator
+    public static ExecutionMode fromValue(String value) {
+        return ExecutionMode.valueOf(value.toUpperCase());
+    }
+
+    // Ensures enum is serialized as string
+    @JsonValue
+    public String toValue() {
+        return name();
+    }
+}

@@ -1,0 +1,56 @@
+package com.example.keyword;
+
+import lombok.Data;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.annotation.Bean;
+
+@SpringBootApplication
+public class KeywordApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(KeywordApplication.class, args);
+    }
+
+    // ================= CAMEL ROUTE =================
+
+    @Bean
+    public RouteBuilder keywordRoute() {
+        return new RouteBuilder() {
+            @Override
+            public void configure() {
+
+                restConfiguration()
+                        .component("servlet")
+                        .bindingMode(RestBindingMode.json);
+
+                rest("/api/keyword")
+                        .post()
+                            .type(KeywordRequest.class)
+                            .outType(KeywordRequest.class)
+                            .to("direct:processKeyword")
+
+                        .get("/test")
+                            .to("direct:testRoute");
+
+                from("direct:processKeyword")
+                        .log("Received Keyword ID: ${body.keywordId}")
+                        .setBody(simple("${body}"));
+
+                from("direct:testRoute")
+                        .setBody(constant("Keyword Camel Application Running"));
+            }
+        };
+    }
+
+    // ================= MODEL =================
+
+    @Data
+    public static class KeywordRequest {
+
+        // Required field from schema
+        private String keywordId;
+    }
+}

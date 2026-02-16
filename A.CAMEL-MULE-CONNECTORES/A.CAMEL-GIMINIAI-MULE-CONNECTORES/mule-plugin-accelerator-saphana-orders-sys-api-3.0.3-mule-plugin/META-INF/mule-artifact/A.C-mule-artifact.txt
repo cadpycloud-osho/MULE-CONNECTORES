@@ -1,0 +1,154 @@
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.dataformat.JsonLibrary;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import java.util.List;
+
+/**
+ * SAP S/4HANA Orders System API - Apache Camel Implementation
+ * * This file consolidates the logic for:
+ * - Create Order (POST)
+ * - Update Order (PUT/PATCH)
+ * - Get Order/Orders (GET)
+ * - Health Check (Ping)
+ */
+public class SapS4HanaOrdersSystemApi extends RouteBuilder {
+
+    @Override
+    public void configure() throws Exception {
+
+        // --- Global Exception Handling ---
+        onException(Exception.class)
+            .handled(true)
+            .log("Error in SAP Order System API: ${exception.message}")
+            .setHeader("Content-Type", constant("application/json"))
+            .setBody(simple("{\"status\": \"ERROR\", \"api\": \"Accelerator SAP S/4HANA Orders System API\", \"message\": \"${exception.message}\"}"));
+
+        // --- Route: Create Order ---
+        from("direct:createOrder")
+            .routeId("sap-create-order")
+            .unmarshal().json(JsonLibrary.Jackson, Order.class)
+            .process(exchange -> validateRequiredFields(exchange.getIn().getBody(Order.class)))
+            .log("Creating Order in SAP S/4HANA: ${body.orderNumber}")
+            // Transformation to Array response as per 'create-order-response' schema
+            .process(exchange -> {
+                Order order = exchange.getIn().getBody(Order.class);
+                exchange.getIn().setBody(new Order[] { order });
+            })
+            .marshal().json(JsonLibrary.Jackson);
+
+        // --- Route: Update Order ---
+        from("direct:updateOrder")
+            .routeId("sap-update-order")
+            .unmarshal().json(JsonLibrary.Jackson, Order.class)
+            .process(exchange -> validateRequiredFields(exchange.getIn().getBody(Order.class)))
+            .log("Updating Order ${body.orderNumber} in SAP S/4HANA")
+            .marshal().json(JsonLibrary.Jackson);
+
+        // --- Route: Get All Orders ---
+        from("direct:getOrders")
+            .routeId("sap-get-orders")
+            .log("Fetching orders from SAP...")
+            // Logic to fetch from SAP OData/IDOC would go here
+            .marshal().json(JsonLibrary.Jackson);
+
+        // --- Route: Health Check (Ping) ---
+        from("direct:getPing")
+            .routeId("sap-ping-check")
+            .process(exchange -> {
+                PingResponse ping = new PingResponse();
+                ping.setStatus("OK");
+                ping.setApiName("Accelerator SAP S/4HANA Orders System API");
+                ping.setApiVersion("1.0.0");
+                ping.setTimestamp(java.time.Instant.now().toString());
+                exchange.getIn().setBody(ping);
+            })
+            .marshal().json(JsonLibrary.Jackson);
+    }
+
+    /**
+     * Validates mandatory fields from the SAP Order Schema
+     */
+    private void validateRequiredFields(Order order) {
+        if (order.getId() == null || order.getOrderNumber() == null || order.getRequestedStartDate() == null) {
+            throw new IllegalArgumentException("Validation Failed: id, orderNumber, and requestedStartDate are mandatory.");
+        }
+    }
+
+    // --- DATA MODELS (POJOs) ---
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class Order {
+        private String id;
+        private String name;
+        private String description;
+        private String orderNumber;
+        private String requestedStartDate;
+        private String salesOrderType;
+        private String salesOrderStatus;
+        private String orderurrency; // Matched to SAP schema spelling
+        private List<SalesOrderProduct> orderLineItems;
+        private Address billToAddress;
+        private Address shipToAddress;
+        private AuditInfo auditInfo;
+
+        // Getters and Setters
+        public String getId() { return id; }
+        public void setId(String id) { this.id = id; }
+        public String getOrderNumber() { return orderNumber; }
+        public void setOrderNumber(String num) { this.orderNumber = num; }
+        public String getRequestedStartDate() { return requestedStartDate; }
+        public void setRequestedStartDate(String date) { this.requestedStartDate = date; }
+        public List<SalesOrderProduct> getOrderLineItems() { return orderLineItems; }
+        public void setOrderLineItems(List<SalesOrderProduct> items) { this.orderLineItems = items; }
+        public String getOrderurrency() { return orderurrency; }
+        public void setOrderurrency(String cur) { this.orderurrency = cur; }
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class SalesOrderProduct {
+        private String id;
+        private String description;
+        private Double orderedQuantity;
+        private Double unitPriceAmount;
+        private Double totalPriceAmount;
+        private String orderProductNumber;
+        private String quantityOrderedUOM;
+        private Double totalPrice;
+
+        public String getOrderProductNumber() { return orderProductNumber; }
+        public void setOrderProductNumber(String opn) { this.orderProductNumber = opn; }
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class Address {
+        private String addressLine1;
+        private String cityName;
+        private String stateProvinceCode;
+        private String countryCode;
+        private String postalCodeText;
+
+        public String getAddressLine1() { return addressLine1; }
+        public void setAddressLine1(String a1) { this.addressLine1 = a1; }
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class PingResponse {
+        private String status;
+        private String apiName;
+        private String apiVersion;
+        private String timestamp;
+        
+        public void setStatus(String s) { this.status = s; }
+        public void setApiName(String n) { this.apiName = n; }
+        public void setApiVersion(String v) { this.apiVersion = v; }
+        public void setTimestamp(String t) { this.timestamp = t; }
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class AuditInfo {
+        private String createdDate;
+        private String createdBy;
+        private String updatedDate;
+        private Boolean isDeleted;
+    }
+}

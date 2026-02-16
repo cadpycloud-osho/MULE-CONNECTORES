@@ -1,0 +1,76 @@
+package com.example.demo.model;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.io.Serializable;
+import java.util.List;
+
+/**
+ * Represents a single message to be included in API responses.
+ */
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+@JsonInclude(JsonInclude.Include.NON_NULL)
+public class ResultMessage implements Serializable {
+
+    private static final long serialVersionUID = 1L;
+
+    /**
+     * Required
+     */
+    @NotNull(message = "severity is required")
+    private Severity severity;
+
+    /**
+     * Required
+     */
+    @NotBlank(message = "code is required")
+    private String code;
+
+    private String message;
+
+    @Valid
+    private List<ResultParameter> parameters;
+
+
+    /**
+     * Severity enum
+     */
+    public enum Severity {
+        INFO,
+        WARNING,
+        ERROR
+    }
+
+
+    /**
+     * Represents name/value parameter pair
+     */
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public static class ResultParameter implements Serializable {
+
+        private static final long serialVersionUID = 1L;
+
+        /**
+         * Required
+         */
+        @NotBlank(message = "paramName is required")
+        private String paramName;
+
+        /**
+         * Required
+         */
+        @NotBlank(message = "paramValue is required")
+        private String paramValue;
+    }
+}

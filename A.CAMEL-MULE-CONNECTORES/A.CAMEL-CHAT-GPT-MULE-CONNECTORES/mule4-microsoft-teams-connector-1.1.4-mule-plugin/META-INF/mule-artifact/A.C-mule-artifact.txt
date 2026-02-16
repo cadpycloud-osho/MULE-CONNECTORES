@@ -1,0 +1,82 @@
+package com.example.camelteams;
+
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.stereotype.Component;
+
+@SpringBootApplication
+public class CamelMicrosoftTeamsApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(CamelMicrosoftTeamsApplication.class, args);
+    }
+
+    // ============================================================
+    // CAMEL ROUTE
+    // ============================================================
+
+    @Component
+    public static class TeamsRoute extends RouteBuilder {
+
+        // Replace with your real values
+        private static final String TENANT_ID = "your-tenant-id";
+        private static final String CLIENT_ID = "your-client-id";
+        private static final String CLIENT_SECRET = "your-client-secret";
+        private static final String TEAM_ID = "your-team-id";
+        private static final String CHANNEL_ID = "your-channel-id";
+
+        @Override
+        public void configure() {
+
+            restConfiguration()
+                    .component("servlet")
+                    .bindingMode(RestBindingMode.json);
+
+            // REST endpoint to trigger Teams message
+            rest("/teams")
+                    .post("/send")
+                    .to("direct:sendToTeams");
+
+            // ====================================================
+            // Route: Send Message to Microsoft Teams
+            // ====================================================
+
+            from("direct:sendToTeams")
+                    .routeId("send-message-to-teams")
+
+                    // Step 1: Get OAuth2 Token
+                    .setHeader("Content-Type", constant("application/x-www-form-urlencoded"))
+                    .setBody(simple(
+                            "client_id=" + CLIENT_ID +
+                            "&scope=https%3A%2F%2Fgraph.microsoft.com%2F.default" +
+                            "&client_secret=" + CLIENT_SECRET +
+                            "&grant_type=client_credentials"
+                    ))
+                    .toD("https://login.microsoftonline.com/" + TENANT_ID + "/oauth2/v2.0/token")
+
+                    .unmarshal().json()
+                    .setHeader("Authorization", simple("Bearer ${body[access_token]}"))
+
+                    // Step 2: Prepare Teams Message Payload
+                    .setHeader("Content-Type", constant("application/json"))
+                    .setBody(simple("""
+                        {
+                          "body": {
+                            "content": "Message sent from Apache Camel!"
+                          }
+                        }
+                        """))
+
+                    // Step 3: Call Microsoft Graph API
+                    .toD("https://graph.microsoft.com/v1.0/teams/"
+                            + TEAM_ID
+                            + "/channels/"
+                            + CHANNEL_ID
+                            + "/messages")
+
+                    .log("Message successfully sent to Microsoft Teams");
+        }
+    }
+}

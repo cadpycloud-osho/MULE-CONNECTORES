@@ -1,0 +1,73 @@
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RestController;
+
+import javax.validation.Valid;
+import javax.validation.constraints.DecimalMin;
+import javax.validation.constraints.Digits;
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Map;
+
+@SpringBootApplication
+public class BillingDocumentApplication {
+    public static void main(String[] args) {
+        SpringApplication.run(BillingDocumentApplication.class, args);
+    }
+}
+
+@Validated
+@RestController
+class BillingController {
+
+    @PostMapping("/billing-documents")
+    public ResponseEntity<BillingDocument> createBillingDocument(@Valid @RequestBody BillingDocument document) {
+        // Process the billing document
+        return ResponseEntity.ok(document);
+    }
+}
+
+class BillingDocument {
+    private String billingId;
+    private String customerId;
+    
+    @DecimalMin(value = "0.0")
+    @Digits(integer = 12, fraction = 2)
+    private BigDecimal netValue;
+    
+    @DecimalMin(value = "0.0")
+    @Digits(integer = 12, fraction = 2)
+    private BigDecimal taxValue;
+    
+    @DecimalMin(value = "0.0")
+    @Digits(integer = 12, fraction = 2)
+    private BigDecimal grossValue;
+    
+    private List<String> billingDocumentItems;
+
+    // Default constructor
+    public BillingDocument() {}
+
+    // Getters and setters
+    public String getBillingId() { return billingId; }
+    public void setBillingId(String billingId) { this.billingId = billingId; }
+
+    public String getCustomerId() { return customerId; }
+    public void setCustomerId(String customerId) { this.customerId = customerId; }
+
+    public BigDecimal getNetValue() { return netValue; }
+    public void setNetValue(BigDecimal netValue) { this.netValue = netValue; }
+
+    public BigDecimal getTaxValue() { return taxValue; }
+    public void setTaxValue(BigDecimal taxValue) { this.taxValue = taxValue; }
+
+    public BigDecimal getGrossValue() { return grossValue; }
+    public void setGrossValue(BigDecimal grossValue) { this.grossValue = grossValue; }
+
+    public List<String> getBillingDocumentItems() { return billingDocumentItems; }
+    public void setBillingDocumentItems(List<String> billingDocumentItems) { this.billingDocumentItems = billingDocumentItems; }
+}

@@ -1,0 +1,123 @@
+package com.example.camel.jms;
+
+import org.apache.activemq.ActiveMQConnectionFactory;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.component.jms.JmsComponent;
+import org.apache.camel.main.Main;
+
+import javax.jms.ConnectionFactory;
+
+public class CamelJmsConnectorApp {
+
+    public static void main(String[] args) throws Exception {
+
+        Main main = new Main();
+
+        // ================= JMS CONNECTION FACTORY =================
+        ConnectionFactory connectionFactory =
+                new ActiveMQConnectionFactory("tcp://localhost:61616");
+
+        // Bind JMS component
+        main.bind("jms", JmsComponent.jmsComponentAutoAcknowledge(connectionFactory));
+
+        main.configure().addRoutesBuilder(new RouteBuilder() {
+
+            @Override
+            public void configure() {
+
+                // ================= GLOBAL ERROR HANDLER =================
+                onException(Exception.class)
+                        .handled(true)
+                        .log("JMS ERROR: ${exception.message}");
+
+                // ========================================================
+                // 1️⃣ QUEUE CONSUMER (Equivalent to Mule JMS Listener)
+                // ========================================================
+                from("jms:queue:orders.queue")
+                        .routeId("jms-queue-consumer")
+                        .log("Received from Queue: ${body}")
+                        .to("direct:processOrder");
+
+                // ========================================================
+                // 2️⃣ QUEUE PRODUCER (Equivalent to Mule JMS Publish)
+                // ========================================================
+                from("direct:sendToQueue")
+                        .routeId("jms-queue-producer")
+                        .log("Sending to Queue: ${body}")
+                        .to("jms:queue:orders.queue");
+
+                // ========================================================
+                // 3️⃣ TOPIC SUBSCRIBER
+                // ========================================================
+                from("jms:topic:notifications.topic")
+                        .routeId("jms-topic-subscriber")
+                        .log("Received from Topic: ${body}");
+
+                // ========================================================
+                // 4️⃣ TOPIC PUBLISHER
+                // ========================================================
+                from("direct:publishTopic")
+                        .routeId("jms-topic-publisher")
+                        .to("jms:topic:notifications.topic");
+
+                // ========================================================
+                // 5️⃣ TRANSACTIONAL QUEUE (Equivalent to Mule TX)
+                // ========================================================
+                from("jms:queue:tx.queue?transacted=true")
+                        .routeId("jms-transaction-route")
+                        .log("Transactional message: ${body}")
+                        .process(exchange -> {
+                            String body = exchange.getIn().getBody(String.class);
+                            if (body.contains("fail")) {
+                                throw new RuntimeException("Simulated failure");
+                            }
+                        });
+
+                // ========================================================
+                // 6️⃣ CLIENT ACKNOWLEDGE MODE
+                // ========================================================
+                from("jms:queue:client.ack.queue?acknowledgementModeName=CLIENT_ACKNOWLEDGE")
+                        .routeId("jms-client-ack-route")
+                        .log("Client ACK message: ${body}");
+
+                // ========================================================
+                // BUSINESS PROCESSOR
+                // ========================================================
+                from("direct:processOrder")
+                        .routeId("order-processor")
+                        .log("Processing order: ${body}");
+            }
+        });
+
+        main.start();
+
+        // ================= SEND TEST MESSAGE =================
+        main.getCamelContext()
+                .createProducerTemplate()
+                .sendBody("direct:sendToQueue", "Test Order 1001");
+
+        Thread.sleep(30000);
+        main.stop();
+    }
+}
+
+
+Required Maven Dependencies:
+
+<dependency>
+    <groupId>org.apache.camel</groupId>
+    <artifactId>camel-main</artifactId>
+    <version>4.4.0</version>
+</dependency>
+
+<dependency>
+    <groupId>org.apache.camel</groupId>
+    <artifactId>camel-jms</artifactId>
+    <version>4.4.0</version>
+</dependency>
+
+<dependency>
+    <groupId>org.apache.activemq</groupId>
+    <artifactId>activemq-client</artifactId>
+    <version>5.18.2</version>
+</dependency>

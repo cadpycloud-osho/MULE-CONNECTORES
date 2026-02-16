@@ -1,0 +1,70 @@
+import org.apache.camel.CamelContext;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.impl.DefaultCamelContext;
+import org.apache.camel.model.dataformat.JsonLibrary;
+import java.io.Serializable;
+import java.time.OffsetDateTime;
+
+/**
+ * Single-file implementation for Product Availability tracking.
+ * Handles inventory updates and routes based on location type.
+ */
+public class ProductAvailabilityApp {
+
+    public static void main(String[] args) throws Exception {
+        CamelContext context = new DefaultCamelContext();
+
+        context.addRoutes(new RouteBuilder() {
+            @Override
+            public void configure() throws Exception {
+                // Route to unmarshal and filter out deleted inventory records
+                from("direct:updateAvailability")
+                    .unmarshal().json(JsonLibrary.Jackson, ProductAvailability.class)
+                    .filter(simple("${body.auditInfo.isDeleted} == false"))
+                    .log("Checking stock for Product: ${body.productName} at ${body.locationName}")
+                    .choice()
+                        .when(simple("${body.locationType} == 'WAREHOUSE'"))
+                            .to("direct:processWarehouseStock")
+                        .when(simple("${body.locationType} == 'STORE'"))
+                            .to("direct:processStoreStock")
+                        .otherwise()
+                            .log("Partner inventory update received.")
+                    .end();
+
+                from("direct:processWarehouseStock")
+                    .log("Bulk update for Warehouse ID: ${body.locationId} - Qty: ${body.quantityInStock}");
+            }
+        });
+
+        context.start();
+        Thread.sleep(1000);
+        context.stop();
+    }
+
+    // --- DATA MODELS ---
+
+    public static class ProductAvailability implements Serializable {
+        public String id;
+        public String productId;
+        public String productName;
+        public String externalId;
+        public String variantId;
+        public String locationId;
+        public String locationName;
+        public LocationType locationType;
+        public Integer quantityInStock;
+        public AuditInfo auditInfo;
+    }
+
+    public static class AuditInfo implements Serializable {
+        public String createdBy;
+        public String updatedBy;
+        public String createdDate; // ISO-8601 string
+        public String updatedDate;
+        public Boolean isDeleted;
+    }
+
+    public enum LocationType {
+        STORE, WAREHOUSE, PARTNER
+    }
+}

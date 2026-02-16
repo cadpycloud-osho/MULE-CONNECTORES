@@ -1,0 +1,75 @@
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.component.jackson.JacksonDataFormat;
+import java.util.List;
+import java.util.Date;
+
+/**
+ * Apache Camel Route and POJO Mapping for PingResponse Schema
+ */
+public class PingResponseRoute extends RouteBuilder {
+
+    @Override
+    public void configure() throws Exception {
+        
+        // Configure Jackson for the PingResponse object
+        JacksonDataFormat pingFormat = new JacksonDataFormat(PingResponse.class);
+
+        // Health Check / Ping Route
+        from("direct:checkApiStatus")
+            .unmarshal(pingFormat)
+            .log("API: ${body.apiName} (v${body.apiVersion}) Status: ${body.status}")
+            .choice()
+                .when(simple("${body.status} != 'OK'"))
+                    .log("Alert: API status is ${body.status} at ${body.timestamp}")
+                    .split(simple("${body.dependencies}"))
+                        .log("Dependency Check -> ${body.name}: ${body.status}")
+                    .end()
+                .otherwise()
+                    .log("System health check passed.")
+            .end();
+    }
+
+    // --- DATA MODELS (POJOs) ---
+
+    public static class PingResponse {
+        // Required Fields
+        private Status status;
+        private String apiName;
+        private String apiVersion;
+        private String timestamp; // Using String to match date-time format unmarshalling
+        
+        // Optional Fields
+        private List<PingStatus> dependencies;
+
+        // Getters and Setters
+        public Status getStatus() { return status; }
+        public void setStatus(Status status) { this.status = status; }
+        public String getApiName() { return apiName; }
+        public void setApiName(String apiName) { this.apiName = apiName; }
+        public String getApiVersion() { return apiVersion; }
+        public void setApiVersion(String apiVersion) { this.apiVersion = apiVersion; }
+        public String getTimestamp() { return timestamp; }
+        public void setTimestamp(String timestamp) { this.timestamp = timestamp; }
+        public List<PingStatus> getDependencies() { return dependencies; }
+        public void setDependencies(List<PingStatus> dependencies) { this.dependencies = dependencies; }
+    }
+
+    public enum Status {
+        OK, DEGRADED, OFFLINE
+    }
+
+    public static class PingStatus {
+        private String name;
+        private DependencyStatus status;
+
+        // Getters and Setters
+        public String getName() { return name; }
+        public void setName(String name) { this.name = name; }
+        public DependencyStatus getStatus() { return status; }
+        public void setStatus(DependencyStatus status) { this.status = status; }
+    }
+
+    public enum DependencyStatus {
+        UP, DOWN, ERROR
+    }
+}

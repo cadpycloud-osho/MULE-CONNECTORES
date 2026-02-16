@@ -1,0 +1,202 @@
+/**
+ * PURE Apache Camel DynamoDB Connector 
+ * NO Spring Boot, NO external DI - 100% Standalone Camel Main
+ * Equivalent to MuleSoft DynamoDB Connector 1.5.1
+ */
+
+package com.camel.dynamodb;
+
+import org.apache.camel.CamelContext;
+import org.apache.camel.impl.DefaultCamelContext;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.component.aws2.ddb.Ddb2Constants;
+import org.apache.camel.component.aws2.ddb.Ddb2Operations;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import software.amazon.awssdk.auth.credentials.ProfileCredentialsProvider;
+import software.amazon.awssdk.regions.Region;
+import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
+import software.amazon.awssdk.services.dynamodb.model.*;
+
+import java.util.HashMap;
+import java.util.Map;
+
+public class PureCamelDynamoDB {
+    private static final Logger LOG = LoggerFactory.getLogger(PureCamelDynamoDB.class);
+    
+    public static void main(String[] args) throws Exception {
+        CamelContext context = new DefaultCamelContext();
+        
+        // Pure Camel AWS2 DDB Client Bean
+        context.getRegistry().bind("ddbClient", DynamoDbClient.builder()
+            .region(Region.AP_SOUTH_1)
+            .credentialsProvider(ProfileCredentialsProvider.create())
+            .build());
+        
+        context.addRoutes(new DynamoDBRoutes());
+        context.start();
+        
+        LOG.info("🚀 Pure Camel DynamoDB Connector started!");
+        LOG.info("Press Ctrl+C to stop...");
+        
+        // Keep running
+        Thread.sleep(60000); // 1 minute demo
+        context.stop();
+    }
+    
+    public static class DynamoDBRoutes extends RouteBuilder {
+        @Override
+        public void configure() {
+            
+            // === 1. CREATE TABLE ===
+            from("timer:table-create?delay=2000&repeatCount=1")
+                .routeId("create-table")
+                .log("📊 Creating DynamoDB table...")
+                .setBody(constant(createTableRequest()))
+                .to("aws2-ddb://DynamoTestTable?"
+                    + "amazonDdb2Client=#ddbClient&proxyHost=localhost&proxyPort=8080")
+                .log("✅ Table created: ${body.tableDescription.tableArn}");
+            
+            // === 2. PUT ITEM ===
+            from("direct:put-item")
+                .routeId("put-item")
+                .log("➕ Inserting item...")
+                .setHeader(Ddb2Constants.OPERATION).constant(Ddb2Operations.PutItem)
+                .setBody(simple(putItemRequest()))
+                .to("aws2-ddb://DynamoTestTable?amazonDdb2Client=#ddbClient")
+                .log("✅ Item inserted: ${header.CamelAwsDdbAttributes}");
+            
+            // === 3. GET ITEM ===
+            from("direct:get-item")
+                .routeId("get-item")
+                .log("🔍 Fetching item...")
+                .setHeader(Ddb2Constants.OPERATION).constant(Ddb2Operations.GetItem)
+                .setHeader("Key").simple(getItemKey())
+                .to("aws2-ddb://DynamoTestTable?amazonDdb2Client=#ddbClient")
+                .log("📄 Item: ${body[Item]}");
+            
+            // === 4. QUERY ===
+            from("direct:query")
+                .routeId("query")
+                .log("🔎 Querying...")
+                .setHeader(Ddb2Constants.OPERATION).constant(Ddb2Operations.Query)
+                .setHeader("KeyConditionExpression").constant("#id = :idVal")
+                .setHeader("ExpressionAttributeNames.#id").constant("id")
+                .setHeader("ExpressionAttributeNames.:idVal").constant("{'S':'123'}")
+                .to("aws2-ddb://DynamoTestTable?amazonDdb2Client=#ddbClient")
+                .log("🔍 Query found ${body[Count]} items");
+            
+            // === 5. SCAN ===
+            from("direct:scan")
+                .routeId("scan")
+                .log("📋 Scanning table...")
+                .setHeader(Ddb2Constants.OPERATION).constant(Ddb2Operations.Scan)
+                .to("aws2-ddb://DynamoTestTable?amazonDdb2Client=#ddbClient")
+                .log("📊 Scan: ${body[Count]} items");
+            
+            // === 6. UPDATE ITEM ===
+            from("direct:update")
+                .routeId("update")
+                .log("✏️ Updating item...")
+                .setHeader(Ddb2Constants.OPERATION).constant(Ddb2Operations.UpdateItem)
+                .setHeader("Key").simple(updateKey())
+                .setHeader("UpdateExpression").constant("SET #status = :newStatus")
+                .setHeader("ExpressionAttributeNames.#status").constant("status")
+                .setHeader("ExpressionAttributeValues.:newStatus").constant("{'S':'Updated'}")
+                .to("aws2-ddb://DynamoTestTable?amazonDdb2Client=#ddbClient")
+                .log("✅ Item updated");
+            
+            // === 7. DELETE ITEM ===
+            from("direct:delete")
+                .routeId("delete")
+                .log("🗑️ Deleting item...")
+                .setHeader(Ddb2Constants.OPERATION).constant(Ddb2Operations.DeleteItem)
+                .setHeader("Key").simple(deleteKey())
+                .to("aws2-ddb://DynamoTestTable?amazonDdb2Client=#ddbClient")
+                .log("✅ Item deleted");
+            
+            // === 8. FULL DEMO SEQUENCE ===
+            from("timer:demo?delay=5000&repeatCount=1")
+                .routeId("full-demo")
+                .log("🎬 Starting COMPLETE DynamoDB Demo...")
+                .to("direct:put-item")
+                .delay(1000)
+                .to("direct:get-item")
+                .delay(500)
+                .to("direct:query")
+                .delay(500)
+                .to("direct:scan")
+                .delay(500)
+                .to("direct:update")
+                .delay(500)
+                .to("direct:delete")
+                .log("🎉 COMPLETE DEMO SUCCESSFUL!");
+        }
+        
+        // Pure Camel request builders (Mule model equivalent)
+        private static String createTableRequest() {
+            return CreateTableRequest.builder()
+                .tableName("DynamoTestTable")
+                .attributeDefinitions(
+                    AttributeDefinition.builder().attributeName("id").attributeType("S").build()
+                )
+                .keySchema(KeySchemaElement.builder()
+                    .attributeName("id").keyType(KeyType.HASH).build())
+                .provisionedThroughput(ProvisionedThroughput.builder()
+                    .readCapacityUnits(5L).writeCapacityUnits(5L).build())
+                .build().toString();
+        }
+        
+        private static String putItemRequest() {
+            Map<String, AttributeValue> item = new HashMap<>();
+            item.put("id", AttributeValue.builder().s("123").build());
+            item.put("name", AttributeValue.builder().s("Camel DynamoDB Test").build());
+            item.put("status", AttributeValue.builder().s("Active").build());
+            item.put("timestamp", AttributeValue.builder().n("1234567890").build());
+            
+            return PutItemRequest.builder().tableName("DynamoTestTable").item(item).build().toString();
+        }
+        
+        private static String getItemKey() {
+            Map<String, AttributeValue> key = new HashMap<>();
+            key.put("id", AttributeValue.builder().s("123").build());
+            return key.toString();
+        }
+        
+        private static String updateKey() {
+            Map<String, AttributeValue> key = new HashMap<>();
+            key.put("id", AttributeValue.builder().s("123").build());
+            return key.toString();
+        }
+        
+        private static String deleteKey() {
+            Map<String, AttributeValue> key = new HashMap<>();
+            key.put("id", AttributeValue.builder().s("123").build());
+            return key.toString();
+        }
+    }
+}
+
+
+
+
+Minimal pom.xml:
+
+<dependencies>
+    <dependency>
+        <groupId>org.apache.camel</groupId>
+        <artifactId>camel-core</artifactId>
+        <version>4.4.0</version>
+    </dependency>
+    <dependency>
+        <groupId>org.apache.camel</groupId>
+        <artifactId>camel-aws2-ddb</artifactId>
+        <version>4.4.0</version>
+    </dependency>
+    <dependency>
+        <groupId>software.amazon.awssdk</groupId>
+        <artifactId>dynamodb</artifactId>
+        <version>2.25.0</version>
+    </dependency>
+</dependencies>
+

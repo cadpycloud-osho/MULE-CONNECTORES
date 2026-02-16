@@ -1,0 +1,124 @@
+package com.example.camel.ec2;
+
+import org.apache.camel.CamelContext;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.component.aws2.ec2.EC2Constants;
+import org.apache.camel.component.aws2.ec2.EC2Component;
+import org.apache.camel.impl.DefaultCamelContext;
+import org.apache.camel.main.Main;
+
+import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
+import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
+import software.amazon.awssdk.regions.Region;
+import software.amazon.awssdk.services.ec2.Ec2Client;
+import software.amazon.awssdk.services.ec2.model.*;
+
+import java.util.List;
+
+public class CamelEC2App {
+
+    public static void main(String[] args) throws Exception {
+
+        // ================= AWS CONFIG =================
+        AwsBasicCredentials credentials = AwsBasicCredentials.create(
+                "YOUR_ACCESS_KEY",
+                "YOUR_SECRET_KEY"
+        );
+
+        Ec2Client ec2Client = Ec2Client.builder()
+                .region(Region.AP_SOUTH_1) // Change region if needed
+                .credentialsProvider(StaticCredentialsProvider.create(credentials))
+                .build();
+
+        // ================= CAMEL MAIN =================
+        Main main = new Main();
+
+        main.configure().addRoutesBuilder(new RouteBuilder() {
+            @Override
+            public void configure() {
+
+                // Register EC2 component
+                EC2Component ec2Component = new EC2Component();
+                ec2Component.getConfiguration().setAmazonEc2Client(ec2Client);
+                getContext().addComponent("aws2-ec2", ec2Component);
+
+                // ================= DESCRIBE INSTANCES =================
+                from("direct:describeInstances")
+                        .process(exchange -> {
+                            exchange.getIn().setHeader(EC2Constants.OPERATION, "describeInstances");
+                        })
+                        .to("aws2-ec2://dummy")
+                        .process(exchange -> {
+                            DescribeInstancesResponse response =
+                                    exchange.getMessage().getBody(DescribeInstancesResponse.class);
+
+                            for (Reservation reservation : response.reservations()) {
+                                for (Instance instance : reservation.instances()) {
+                                    System.out.println("Instance ID: " + instance.instanceId());
+                                    System.out.println("State: " + instance.state().nameAsString());
+                                    System.out.println("Type: " + instance.instanceTypeAsString());
+                                    System.out.println("--------------------------------");
+                                }
+                            }
+                        });
+
+                // ================= START INSTANCE =================
+                from("direct:startInstance")
+                        .process(exchange -> {
+                            StartInstancesRequest request = StartInstancesRequest.builder()
+                                    .instanceIds("i-1234567890abcdef0") // Replace with real ID
+                                    .build();
+
+                            exchange.getIn().setHeader(EC2Constants.OPERATION, "startInstances");
+                            exchange.getIn().setBody(request);
+                        })
+                        .to("aws2-ec2://dummy");
+
+                // ================= STOP INSTANCE =================
+                from("direct:stopInstance")
+                        .process(exchange -> {
+                            StopInstancesRequest request = StopInstancesRequest.builder()
+                                    .instanceIds("i-1234567890abcdef0") // Replace with real ID
+                                    .build();
+
+                            exchange.getIn().setHeader(EC2Constants.OPERATION, "stopInstances");
+                            exchange.getIn().setBody(request);
+                        })
+                        .to("aws2-ec2://dummy");
+            }
+        });
+
+        // Start Camel
+        main.start();
+
+        CamelContext context = main.getCamelContext();
+
+        // Trigger EC2 operations
+        context.createProducerTemplate().sendBody("direct:describeInstances", null);
+
+        // Uncomment to test start/stop
+        // context.createProducerTemplate().sendBody("direct:startInstance", null);
+        // context.createProducerTemplate().sendBody("direct:stopInstance", null);
+
+        Thread.sleep(5000);
+        main.stop();
+    }
+}
+
+
+
+
+Required Maven Dependencies:
+
+<dependency>
+    <groupId>org.apache.camel</groupId>
+    <artifactId>camel-main</artifactId>
+    <version>4.4.0</version>
+</dependency>
+
+<dependency>
+    <groupId>org.apache.camel</groupId>
+    <artifactId>camel-aws2-ec2</artifactId>
+    <version>4.4.0</version>
+</dependency>
+

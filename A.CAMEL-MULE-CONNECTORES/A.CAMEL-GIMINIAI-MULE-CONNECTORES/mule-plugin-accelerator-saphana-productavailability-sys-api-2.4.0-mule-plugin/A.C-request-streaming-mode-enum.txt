@@ -1,0 +1,52 @@
+import org.apache.camel.CamelContext;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.impl.DefaultCamelContext;
+import org.apache.camel.model.dataformat.JsonLibrary;
+import java.io.Serializable;
+
+/**
+ * Single-file implementation for a Global Strategy Enum.
+ * Maps the JSON Enum to a Java Enum and routes logic accordingly.
+ */
+public class strategyConfigApp {
+
+    public static void main(String[] args) throws Exception {
+        CamelContext context = new DefaultCamelContext();
+
+        context.addRoutes(new RouteBuilder() {
+            @Override
+            public void configure() throws Exception {
+                // Main Route: Unmarshal the Enum and route based on its value
+                from("direct:applyConfiguration")
+                    .unmarshal().json(JsonLibrary.Jackson, ProcessingStrategy.class)
+                    .log("Configuration Received: ${body}")
+                    .choice()
+                        .when(body().isEqualTo(ProcessingStrategy.ALWAYS))
+                            .log("Strategy: Force execution regardless of state.")
+                            .to("direct:forceProcess")
+                        .when(body().isEqualTo(ProcessingStrategy.NEVER))
+                            .log("Strategy: Execution disabled.")
+                            .stop()
+                        .otherwise()
+                            .log("Strategy: Adaptive processing based on system load.")
+                            .to("direct:autoProcess")
+                    .end();
+            }
+        });
+
+        context.start();
+        Thread.sleep(1000);
+        context.stop();
+    }
+
+    // --- DATA MODEL ---
+
+    /**
+     * Direct mapping of the JSON Schema 'enum' values.
+     */
+    public enum ProcessingStrategy implements Serializable {
+        AUTO,
+        ALWAYS,
+        NEVER
+    }
+}

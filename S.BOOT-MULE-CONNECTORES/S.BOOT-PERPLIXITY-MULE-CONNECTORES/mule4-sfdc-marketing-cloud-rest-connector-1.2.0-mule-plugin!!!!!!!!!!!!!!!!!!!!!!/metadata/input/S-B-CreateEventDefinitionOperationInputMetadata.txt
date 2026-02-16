@@ -1,0 +1,108 @@
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import lombok.AccessLevel;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.util.List;
+import java.util.Map;
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor(access = AccessLevel.PRIVATE)
+@JsonIgnoreProperties(ignoreUnknown = true)
+public class EventSchemaDefinition {
+    private EventSchema schema;
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor(access = AccessLevel.PRIVATE)
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class EventSchema {
+        private String type;
+        private String name;
+        private String description;
+        private String mode;
+        private String eventDefinitionKey;
+        private String sourceApplicationExtensionId;
+        private String iconUrl;
+        private Boolean isVisibleInPicker;
+        private String category;
+        private EventArguments arguments;
+        private Object configuration;
+        private Object metaData;
+        private String dataExtensionId;
+        private String dataExtensionName;
+        private String filterDefinitionTemplate;
+        private EventSchemaDetail schema;
+        private EventSchedule schedule;
+        private Map<String, Object> additionalProperties;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor(access = AccessLevel.PRIVATE)
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class EventSchemaDetail {
+        private String sendableCustomObjectField;
+        private String sendableSubscriberField;
+        private List<EventSchemaField> fields;
+        private Map<String, Object> additionalProperties;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor(access = AccessLevel.PRIVATE)
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class EventSchemaField {
+        private String name;
+        private String dataType;
+        private String maxLength;
+        private Boolean isNullable;
+        private String defaultValue;
+        private Map<String, Object> additionalProperties;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor(access = AccessLevel.PRIVATE)
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class EventArguments {
+        private String criteria;
+        private Map<String, Object> additionalProperties;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor(access = AccessLevel.PRIVATE)
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class EventSchedule {
+        private String startDateTime;
+        private String endDateTime;
+        private Integer occurrences;
+        private String endType;
+        private String frequency;
+        private String recurrencePattern;
+        private Integer interval;
+        private Boolean sunday;
+        private Boolean monday;
+        private Boolean tuesday;
+        private Boolean wednesday;
+        private Boolean thursday;
+        private Boolean friday;
+        private Boolean saturday;
+        private Integer scheduledDay;
+        private String scheduledDayOfWeek;
+        private String scheduledWeek;
+        private String scheduledMonth;
+        private String timezone;
+        private Map<String, Object> additionalProperties;
+    }
+}

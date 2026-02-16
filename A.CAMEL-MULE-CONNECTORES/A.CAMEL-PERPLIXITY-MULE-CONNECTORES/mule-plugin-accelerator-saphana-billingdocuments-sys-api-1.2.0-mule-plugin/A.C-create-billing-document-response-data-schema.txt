@@ -1,0 +1,253 @@
+import org.apache.camel.Exchange;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.impl.DefaultCamelContext;
+import org.apache.camel.component.jackson.JacksonDataFormat;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import java.util.List;
+import java.util.Map;
+
+@JsonIgnoreProperties(ignoreUnknown = true)
+public class BasicResponseSchema {
+    
+    @JsonProperty("$schema")
+    private String schemaVersion;
+    
+    @JsonProperty("$ref")
+    private String rootRef;
+    
+    @JsonProperty("definitions")
+    private Definitions definitions;
+
+    // Schema Definitions
+    public static class Definitions {
+        @JsonProperty("BasicResponse") private BasicResponse basicResponse;
+        @JsonProperty("ResponseStatus") private ResponseStatus responseStatus;
+        @JsonProperty("ResultMessage") private ResultMessage resultMessage;
+        @JsonProperty("ResultParameter") private ResultParameter resultParameter;
+        
+        public BasicResponse getBasicResponse() { return basicResponse; }
+        public ResponseStatus getResponseStatus() { return responseStatus; }
+    }
+
+    public static class BasicResponse {
+        @JsonProperty("required") private List<String> required;
+        @JsonProperty("properties") private Map<String, Object> properties;
+        public List<String> getRequired() { return required; }
+    }
+
+    public static class ResponseStatus {
+        @JsonProperty("enum") private List<String> enumValues;
+        public List<String> getEnumValues() { return enumValues; }
+    }
+
+    public static class ResultMessage {
+        @JsonProperty("required") private List<String> required;
+        public List<String> getRequired() { return required; }
+    }
+
+    // Runtime Data Classes
+    public static class ResponseData {
+        @JsonProperty("responseStatus") private String responseStatus;
+        @JsonProperty("resultMessages") private List<ResultMessageData> resultMessages;
+        
+        public static class ResultMessageData {
+            @JsonProperty("severity") private String severity;
+            @JsonProperty("code") private String code;
+            @JsonProperty("message") private String message;
+            @JsonProperty("parameters") private List<ResultParameterData> parameters;
+            
+            public static class ResultParameterData {
+                @JsonProperty("paramName") private String paramName;
+                @JsonProperty("paramValue") private String paramValue;
+            }
+        }
+        
+        public boolean isSuccess() { return "SUCCESS".equals(responseStatus); }
+    }
+}
+
+class ResponseSchemaProcessor implements org.apache.camel.Processor {
+    @Override
+    public void process(Exchange exchange) throws Exception {
+        BasicResponseSchema schema = exchange.getIn().getBody(BasicResponseSchema.class);
+        
+        System.out.println("\n=== API Response Schema v2 Analysis ===");
+        System.out.println("🔹 Root: BasicResponse");
+        System.out.println("✅ MANDATORY: responseStatus ∈ {SUCCESS, WARNING, ERROR}");
+        System.out.println("📋 Messages: resultMessages[]");
+        System.out.println("  → REQUIRED: severity ∈ {INFO, WARNING, ERROR}, code");
+        System.out.println("  → OPTIONAL: message, parameters[]");
+        
+        exchange.getIn().setHeader("api.statusEnum", "SUCCESS,WARNING,ERROR");
+    }
+}
+
+class ResponseValidatorProcessor implements org.apache.camel.Processor {
+    @Override
+    public void process(Exchange exchange) throws Exception {
+        BasicResponseSchema.ResponseData response = exchange.getIn().getBody(BasicResponseSchema.ResponseData.class);
+        
+        System.out.println("\n🎯 Response Validation Results:");
+        System.out.printf("Status: %s %s%n", 
+            response.isSuccess() ? "✅" : "❌", response.responseStatus);
+        
+        if (response.resultMessages != null && !response.resultMessages.isEmpty()) {
+            System.out.println("Messages:");
+            for (var msg : response.resultMessages) {
+                String icon = switch (msg.severity) {
+                    case "INFO" -> "ℹ️";
+                    case "WARNING" -> "⚠️";
+                    case "ERROR" -> "❌";
+                    default -> "📄";
+                };
+                System.out.printf("  %s [%s] %s%n", icon, msg.code, msg.message);
+                
+                if (msg.parameters != null) {
+                    for (var param : msg.parameters) {
+                        System.out.printf("    %s=%s%n", param.paramName, param.paramValue);
+                    }
+                }
+            }
+        }
+        
+        // Set processing flags
+        exchange.getIn().setHeader("response.success", response.isSuccess());
+        exchange.getIn().setHeader("message.count", response.resultMessages != null ? response.resultMessages.size() : 0);
+    }
+}
+
+class ApiResponseRoute extends RouteBuilder {
+    @Override
+    public void configure() {
+        JacksonDataFormat schemaFormat = new JacksonDataFormat(BasicResponseSchema.class);
+        JacksonDataFormat dataFormat = new JacksonDataFormat(BasicResponseSchema.ResponseData.class);
+        
+        from("direct:analyzeSchema")
+            .routeId("schema-analyzer")
+            .unmarshal(schemaFormat)
+            .process(new ResponseSchemaProcessor())
+            .to("log:schema");
+            
+        from("direct:validateResponse")
+            .routeId("response-validator")
+            .unmarshal(dataFormat)
+            .process(new ResponseValidatorProcessor())
+            .choice()
+                .when(header("response.success").isEqualTo(true))
+                    .to("log:success")
+                .otherwise()
+                    .to("log:errors")
+            .end();
+    }
+}
+
+public class ApiResponseCamelApp {
+    public static void main(String[] args) throws Exception {
+        DefaultCamelContext context = new DefaultCamelContext();
+        context.addRoutes(new ApiResponseRoute());
+        context.start();
+        
+        System.out.println("🚀 API Response Schema Processor Ready");
+        
+        // Test 1: Schema Analysis
+        String schemaJson = """
+        {
+          "$schema": "http://json-schema.org/draft-04/schema#",
+          "$ref": "#/definitions/BasicResponse",
+          "definitions": {
+            "BasicResponse": {
+              "type": "object",
+              "additionalProperties": true,
+              "required": ["responseStatus"],
+              "properties": {
+                "responseStatus": {"$ref": "#/definitions/ResponseStatus"},
+                "resultMessages": {"items": {"$ref": "#/definitions/ResultMessage"},"type": "array"}
+              }
+            },
+            "ResponseStatus": {"enum": ["SUCCESS","WARNING","ERROR"],"type": "string"},
+            "ResultMessage": {
+              "type": "object",
+              "additionalProperties": true,
+              "required": ["severity","code"],
+              "properties": {
+                "severity": {"enum": ["INFO","WARNING","ERROR"],"type": "string"},
+                "code": {"type": "string"},
+                "message": {"type": "string"},
+                "parameters": {"items": {"$ref": "#/definitions/ResultParameter"},"type": "array"}
+              }
+            },
+            "ResultParameter": {
+              "type": "object",
+              "additionalProperties": true,
+              "required": ["paramName","paramValue"],
+              "properties": {"paramName": {"type": "string"},"paramValue": {"type": "string"}}
+            }
+          }
+        }
+        """;
+
+        // Test 2: SUCCESS Response
+        String successResponse = """
+        {
+          "responseStatus": "SUCCESS",
+          "resultMessages": [
+            {
+              "severity": "INFO",
+              "code": "API_1001",
+              "message": "5 records processed successfully",
+              "parameters": [
+                {"paramName": "processed", "paramValue": "5"},
+                {"paramName": "duration", "paramValue": "1.2s"}
+              ]
+            }
+          ]
+        }
+        """;
+
+        // Test 3: ERROR Response  
+        String errorResponse = """
+        {
+          "responseStatus": "ERROR",
+          "resultMessages": [
+            {
+              "severity": "ERROR", 
+              "code": "API_5001",
+              "message": "Database connection timeout",
+              "parameters": [{"paramName": "endpoint", "paramValue": "jdbc:oracle://prod"}]
+            },
+            {
+              "severity": "WARNING",
+              "code": "API_2002", 
+              "message": "Partial data loss detected"
+            }
+          ]
+        }
+        """;
+
+        context.createProducerTemplate().sendBody("direct:analyzeSchema", schemaJson);
+        context.createProducerTemplate().sendBody("direct:validateResponse", successResponse);
+        context.createProducerTemplate().sendBody("direct:validateResponse", errorResponse);
+        
+        Thread.sleep(3000);
+        context.stop();
+    }
+}
+
+
+Maven Dependencies:
+
+
+<dependencies>
+    <dependency>
+        <groupId>org.apache.camel</groupId>
+        <artifactId>camel-core</artifactId>
+        <version>4.8.0</version>
+    </dependency>
+    <dependency>
+        <groupId>org.apache.camel</groupId>
+        <artifactId>camel-jackson</artifactId>
+        <version>4.8.0</version>
+    </dependency>
+</dependencies>
+

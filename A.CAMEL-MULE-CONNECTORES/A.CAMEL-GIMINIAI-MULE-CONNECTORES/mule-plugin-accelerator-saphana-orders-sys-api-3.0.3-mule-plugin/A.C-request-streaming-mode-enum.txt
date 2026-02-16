@@ -1,0 +1,164 @@
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.dataformat.JsonLibrary;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import java.util.List;
+
+/**
+ * Integrated Apache Camel Order Management & System API
+ * Derived from provided JSON Schemas
+ */
+public class OrderManagementService extends RouteBuilder {
+
+    @Override
+    public void configure() throws Exception {
+        
+        // --- Global Error Handling ---
+        onException(Exception.class)
+            .handled(true)
+            .log("Error processing operation: ${exception.message}")
+            .setBody(simple("{\"error\": \"${exception.message}\"}"))
+            .setHeader("Content-Type", constant("application/json"));
+
+        // --- Route: Create Order ---
+        // Consumes Order Request and returns an array of Orders
+        from("direct:createOrder")
+            .routeId("create-order-route")
+            .unmarshal().json(JsonLibrary.Jackson, Order.class)
+            .process(exchange -> {
+                Order order = exchange.getIn().getBody(Order.class);
+                // Schema Validation: Required fields check
+                if (order.getId() == null || order.getOrderNumber() == null || order.getRequestedStartDate() == null) {
+                    throw new IllegalArgumentException("Missing required fields: id, orderNumber, requestedStartDate");
+                }
+            })
+            // Response schema mandates an array of Order objects
+            .process(exchange -> {
+                Order order = exchange.getIn().getBody(Order.class);
+                exchange.getIn().setBody(new Order[] { order });
+            })
+            .marshal().json(JsonLibrary.Jackson);
+
+        // --- Route: Get All Orders ---
+        // Returns an array of Order objects
+        from("direct:getOrders")
+            .routeId("get-all-orders-route")
+            .marshal().json(JsonLibrary.Jackson);
+
+        // --- Route: Get Order By ID ---
+        // Returns a single Order object
+        from("direct:getOrderById")
+            .routeId("get-order-by-id-route")
+            .marshal().json(JsonLibrary.Jackson);
+
+        // --- Route: System Health Check (Ping) ---
+        // Returns the status of the API and its dependencies
+        from("direct:getPing")
+            .routeId("get-ping-route")
+            .process(exchange -> {
+                PingResponse ping = new PingResponse();
+                ping.setStatus("OK");
+                ping.setApiName("order-management-api");
+                ping.setApiVersion("1.0.0");
+                ping.setTimestamp(java.time.Instant.now().toString());
+                exchange.getIn().setBody(ping);
+            })
+            .marshal().json(JsonLibrary.Jackson);
+    }
+
+    // --- DATA MODELS (POJOs) MAPPED TO SCHEMA DEFINITIONS ---
+
+    // Order Model
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class Order {
+        private String id; // Required
+        private String name;
+        private String description;
+        private String orderNumber; // Required
+        private String requestedStartDate; // Required
+        private String salesOrderType;
+        private String salesOrderStatus;
+        private String orderCurrency;
+        private List<SalesOrderProduct> orderLineItems;
+        private Address billToAddress;
+        private Address shipToAddress;
+        private AuditInfo auditInfo;
+
+        // Getters and Setters
+        public String getId() { return id; }
+        public void setId(String id) { this.id = id; }
+        public String getOrderNumber() { return orderNumber; }
+        public void setOrderNumber(String orderNumber) { this.orderNumber = orderNumber; }
+        public String getRequestedStartDate() { return requestedStartDate; }
+        public void setRequestedStartDate(String date) { this.requestedStartDate = date; }
+        public String getSalesOrderStatus() { return salesOrderStatus; }
+        public void setSalesOrderStatus(String status) { this.salesOrderStatus = status; }
+        public List<SalesOrderProduct> getOrderLineItems() { return orderLineItems; }
+        public void setOrderLineItems(List<SalesOrderProduct> items) { this.orderLineItems = items; }
+    }
+
+    // Product Model
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class SalesOrderProduct {
+        private String id;
+        private String description;
+        private Double orderedQuantity;
+        private Double unitPriceAmount;
+        private Double totalPriceAmount;
+        private String orderProductNumber;
+        private String orderedQuantityUnitOfMeasure;
+        private Double totalPrice;
+
+        // Getters and Setters
+        public String getOrderProductNumber() { return orderProductNumber; }
+        public void setOrderProductNumber(String opn) { this.orderProductNumber = opn; }
+    }
+
+    // Address Model
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class Address {
+        private String addressLine1; // Required
+        private String addressLine2;
+        private String cityName;
+        private String stateProvinceCode;
+        private String countryCode;
+        private String postalCodeText;
+
+        public String getAddressLine1() { return addressLine1; }
+        public void setAddressLine1(String a1) { this.addressLine1 = a1; }
+    }
+
+    // Health Check Response Model
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class PingResponse {
+        private String status; // Required
+        private String apiName; // Required
+        private String apiVersion; // Required
+        private String timestamp; // Required
+        private List<PingStatus> dependencies;
+
+        // Getters and Setters
+        public String getStatus() { return status; }
+        public void setStatus(String status) { this.status = status; }
+        public String getApiName() { return apiName; }
+        public void setApiName(String apiName) { this.apiName = apiName; }
+        public String getApiVersion() { return apiVersion; }
+        public void setApiVersion(String apiVersion) { this.apiVersion = apiVersion; }
+        public String getTimestamp() { return timestamp; }
+        public void setTimestamp(String timestamp) { this.timestamp = timestamp; }
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class PingStatus {
+        private String name;
+        private String status;
+    }
+
+    // Audit Info Model
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class AuditInfo {
+        private String createdDate;
+        private String createdBy;
+        private String updatedDate;
+        private Boolean isDeleted;
+    }
+}

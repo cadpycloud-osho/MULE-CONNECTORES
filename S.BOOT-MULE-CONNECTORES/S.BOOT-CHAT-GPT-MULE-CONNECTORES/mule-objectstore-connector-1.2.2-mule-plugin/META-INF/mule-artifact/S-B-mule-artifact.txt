@@ -1,0 +1,145 @@
+package com.example.objectstore;
+
+import org.springframework.context.annotation.Configuration;
+import org.springframework.stereotype.Service;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.http.ResponseEntity;
+
+import java.time.Instant;
+import java.util.Map;
+import java.util.concurrent.*;
+
+/**
+ * Pure Spring Boot ObjectStore Connector
+ * Converted from Mule ObjectStore Connector (v1.2.2)
+ */
+
+@Configuration
+public class ObjectStoreConnector {
+
+    /**
+     * Internal Stored Object Wrapper (for TTL support)
+     */
+    static class StoredObject {
+        private final Object value;
+        private final Instant expiry;
+
+        public StoredObject(Object value, Long ttlSeconds) {
+            this.value = value;
+            this.expiry = (ttlSeconds != null)
+                    ? Instant.now().plusSeconds(ttlSeconds)
+                    : null;
+        }
+
+        public Object getValue() {
+            return value;
+        }
+
+        public boolean isExpired() {
+            return expiry != null && Instant.now().isAfter(expiry);
+        }
+    }
+
+    /**
+     * Object Store Service
+     */
+    @Service
+    public static class ObjectStoreService {
+
+        private final ConcurrentHashMap<String, StoredObject> store =
+                new ConcurrentHashMap<>();
+
+        // Put with optional TTL
+        public void put(String key, Object value, Long ttlSeconds) {
+            store.put(key, new StoredObject(value, ttlSeconds));
+        }
+
+        // Get
+        public Object get(String key) {
+            StoredObject stored = store.get(key);
+
+            if (stored == null) return null;
+
+            if (stored.isExpired()) {
+                store.remove(key);
+                return null;
+            }
+
+            return stored.getValue();
+        }
+
+        // Remove
+        public void remove(String key) {
+            store.remove(key);
+        }
+
+        // Contains
+        public boolean contains(String key) {
+            return get(key) != null;
+        }
+
+        // Clear All
+        public void clear() {
+            store.clear();
+        }
+
+        // Size
+        public int size() {
+            return store.size();
+        }
+    }
+
+    /**
+     * REST Controller for Testing
+     */
+    @RestController
+    @RequestMapping("/api/objectstore")
+    public static class ObjectStoreController {
+
+        private final ObjectStoreService service;
+
+        public ObjectStoreController(ObjectStoreService service) {
+            this.service = service;
+        }
+
+        @PostMapping("/{key}")
+        public ResponseEntity<String> put(
+                @PathVariable String key,
+                @RequestBody Object value,
+                @RequestParam(required = false) Long ttl) {
+
+            service.put(key, value, ttl);
+            return ResponseEntity.ok("Stored successfully");
+        }
+
+        @GetMapping("/{key}")
+        public ResponseEntity<Object> get(@PathVariable String key) {
+            Object value = service.get(key);
+            return value != null ?
+                    ResponseEntity.ok(value) :
+                    ResponseEntity.notFound().build();
+        }
+
+        @DeleteMapping("/{key}")
+        public ResponseEntity<String> remove(@PathVariable String key) {
+            service.remove(key);
+            return ResponseEntity.ok("Removed successfully");
+        }
+
+        @GetMapping("/contains/{key}")
+        public ResponseEntity<Boolean> contains(@PathVariable String key) {
+            return ResponseEntity.ok(service.contains(key));
+        }
+
+        @DeleteMapping("/clear")
+        public ResponseEntity<String> clear() {
+            service.clear();
+            return ResponseEntity.ok("Store cleared");
+        }
+
+        @GetMapping("/size")
+        public ResponseEntity<Integer> size() {
+            return ResponseEntity.ok(service.size());
+        }
+    }
+}

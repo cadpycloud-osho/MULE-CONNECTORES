@@ -1,0 +1,191 @@
+package com.example.camel;
+
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.dataformat.JsonLibrary;
+import org.apache.camel.component.jackson.JacksonDataFormat;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.everit.json.schema.Schema;
+import org.everit.json.schema.loader.SchemaLoader;
+import org.json.JSONObject;
+import org.json.JSONTokener;
+import org.apache.camel.Exchange;
+import org.apache.camel.Processor;
+import org.springframework.stereotype.Component;
+
+import java.io.InputStream;
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Map;
+
+@Component
+public class OrderProcessingRoute extends RouteBuilder {
+
+    @Override
+    public void configure() throws Exception {
+
+        // Load JSON Schema for validation
+        JacksonDataFormat orderDataFormat = new JacksonDataFormat(Order.class);
+        
+        restConfiguration()
+            .component("servlet")
+            .bindingMode(RestBindingMode.json);
+
+        // Main order processing route
+        from("rest:post:/orders")
+            .routeId("createOrderRoute")
+            
+            // Step 1: Validate JSON against schema
+            .process(exchange -> {
+                String jsonBody = exchange.getIn().getBody(String.class);
+                InputStream schemaStream = getContext()
+                    .getClassResolver()
+                    .loadResourceAsStream("create-order-request-data-schema.json");
+                
+                JSONObject rawSchema = new JSONObject(new JSONTokener(schemaStream));
+                Schema schema = SchemaLoader.load(rawSchema);
+                schema.validate(new JSONObject(jsonBody));
+            })[file:1]
+            
+            // Step 2: Unmarshal to Order object
+            .unmarshal(orderDataFormat)
+            
+            // Step 3: Business validation and enrichment
+            .process(new OrderValidatorProcessor())
+            
+            // Step 4: Calculate totals
+            .process(new OrderCalculatorProcessor())
+            
+            // Step 5: Log order details
+            .log("Processing order ${body.orderNumber}: Total=${body.totalWithTaxAmount}")
+            
+            // Step 6: Send to order management system (mock)
+            .to("direct:orderManagement")
+            
+            // Step 7: Return success response
+            .setBody(simple("${body}"))
+            .status(201);
+
+        // Order Management System route
+        from("direct:orderManagement")
+            .routeId("orderManagementRoute")
+            .choice()
+                .when(simple("${body.salesOrderStatus} == 'CREATED'"))
+                    .to("http://order-mgmt.example.com/api/orders?httpMethod=POST")
+                .when(simple("${body.salesOrderStatus} == 'ACTIVATED'"))
+                    .to("http://order-mgmt.example.com/api/orders/activate")
+                .otherwise()
+                    .to("log:unknownOrderStatus");
+    }
+}
+
+// Order POJO classes based on your schema[file:1]
+class Order {
+    public String id;
+    public String name;
+    public String description;
+    public String orderNumber;
+    public String requestedStartDate;
+    public String salesOrderType;
+    public String salesOrderStatus;
+    public String orderCurrency;
+    public List<SalesOrderProduct> orderLineItems;
+    public BigDecimal totalWithTaxAmount;
+    public BillToAddress billToAddress;
+    public ShipToAddress shipToAddress;
+    // ... other fields from schema
+}
+
+class SalesOrderProduct {
+    public String id;
+    public String description;
+    public BigDecimal orderedQuantity;
+    public BigDecimal unitPriceAmount;
+    public BigDecimal totalPriceAmount;
+    public String orderProductNumber;
+    public String orderedQuantityUnitOfMeasure;
+}
+
+class BillToAddress {
+    public String addressLine1;
+    public String cityName;
+    public String stateProvinceCode;
+    public String countryCode;
+    public String postalCodeText;
+}
+
+class ShipToAddress {
+    public String addressLine1;
+    public String cityName;
+    public String stateProvinceCode;
+    public String countryCode;
+    public String postalCodeText;
+}
+
+// Custom processors
+class OrderValidatorProcessor implements Processor {
+    @Override
+    public void process(Exchange exchange) {
+        Order order = exchange.getIn().getBody(Order.class);
+        
+        // Validate required fields[file:1]
+        if (order.orderNumber == null || order.requestedStartDate == null) {
+            throw new IllegalArgumentException("orderNumber and requestedStartDate are required");
+        }
+        
+        // Validate line items
+        if (order.orderLineItems != null) {
+            for (SalesOrderProduct item : order.orderLineItems) {
+                if (item.orderedQuantity == null || item.totalPriceAmount == null) {
+                    throw new IllegalArgumentException("Line item quantities and prices required");
+                }
+            }
+        }
+        
+        exchange.getIn().setBody(order);
+    }
+}
+
+class OrderCalculatorProcessor implements Processor {
+    @Override
+    public void process(Exchange exchange) {
+        Order order = exchange.getIn().getBody(Order.class);
+        
+        // Calculate order totals based on schema logic[file:1]
+        BigDecimal totalAmount = BigDecimal.ZERO;
+        BigDecimal totalTax = BigDecimal.ZERO;
+        
+        if (order.orderLineItems != null) {
+            for (SalesOrderProduct item : order.orderLineItems) {
+                totalAmount = totalAmount.add(item.totalPriceAmount);
+                // Simplified tax calculation (10%)
+                BigDecimal itemTax = item.totalPriceAmount.multiply(new BigDecimal("0.10"));
+                totalTax = totalTax.add(itemTax);
+            }
+        }
+        
+        order.totalWithTaxAmount = totalAmount.add(totalTax);
+        exchange.getIn().setBody(order);
+    }
+}
+
+
+Maven Dependencies Required:
+
+<dependencies>
+    <dependency>
+        <groupId>org.apache.camel.springboot</groupId>
+        <artifactId>camel-spring-boot-starter</artifactId>
+        <version>4.4.0</version>
+    </dependency>
+    <dependency>
+        <groupId>org.apache.camel</groupId>
+        <artifactId>camel-jackson-starter</artifactId>
+        <version>4.4.0</version>
+    </dependency>
+    <dependency>
+        <groupId>org.everit.json</groupId>
+        <artifactId>org.everit.json.schema</artifactId>
+        <version>1.14.2</version>
+    </dependency>
+</dependencies>
+

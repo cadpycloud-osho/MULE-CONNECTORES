@@ -1,0 +1,208 @@
+package com.example.product.model;
+
+import lombok.*;
+import jakarta.validation.constraints.*;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.util.List;
+
+/**
+ * Converted from get-product-response-data-schema.json
+ */
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+public class ProductExt {
+
+    // ===== Required Fields =====
+    @NotBlank
+    private String name;
+
+    @NotBlank
+    private String longDescription;
+
+    private String id; // nullable
+
+    @NotBlank
+    private String productStatus;
+
+    @NotBlank
+    private String description;
+
+    @NotBlank
+    private String productSKU;
+
+    // ===== Basic Fields =====
+    private String quantityScheduleType;
+    private String disposalType;
+    private String revenueScheduleType;
+    private String revenueInstallmentPeriod;
+    private String manufacturerName;
+    private String brandGrade;
+    private String modelNumber;
+    private String versionNumber;
+    private String priceChargeType;
+    private String lotIdentifier;
+    private String glAccountCode;
+    private String externalSourceRecord;
+    private String type;
+    private String displayUrl;
+
+    // ===== Numeric Nullable =====
+    private Integer minimumAdvertisementAmount;
+    private Integer rewardProgramPointsCount;
+    private Integer quantityInstallmentCount;
+    private Integer validForPeriodCount;
+    private Integer mSRPAmount;
+    private Integer stockLedgerValuationAmount;
+    private Integer revenueInstallmentCount;
+    private Integer standardWarrantyLengthMonth;
+
+    // ===== Boolean Nullable =====
+    private Boolean isSellable;
+    private Boolean isReturnable;
+    private Boolean allowPartialRefund;
+    private Boolean isWorkerDiscountAllowed;
+    private Boolean isAutoProvisionable;
+    private Boolean isCouponRedemptionAllowed;
+    private Boolean isSellableIndependently;
+    private Boolean isIntellectualPropertyProtected;
+    private Boolean requiresInvididualUnitPricing;
+    private Boolean canUseRevenueSchedule;
+    private Boolean canUseQuantitySchedule;
+    private Boolean isInstallable;
+    private Boolean isRainCheckAllowed;
+    private Boolean isMultipleCouponsAllowed;
+    private Boolean isPartnerDiscountAllowed;
+    private Boolean isSellableWithoutPrice;
+    private Boolean isDynamicBundle;
+    private Boolean isQualityVerificationRequired;
+    private Boolean isFoodstampPaymentAllowed;
+
+    // ===== Date Fields =====
+    private LocalDate validFromDate;
+    private LocalDate validToDate;
+
+    // ===== Collections =====
+    private List<String> masterProduct;
+    private List<String> primarySalesChannel;
+
+    private List<Object> primaryProductCategory;
+    private List<Object> validForPeriodUOM;
+    private List<Object> brand;
+    private List<Object> externalIds;
+
+    // ===== Complex Objects =====
+    private ProductCategory productCategory;
+    private ProductCatalog productCatalog;
+    private PriceBookEntry priceBookEntry;
+    private AuditInfo auditInfo;
+
+    // ============================================================
+    // =================== NESTED CLASSES =========================
+    // ============================================================
+
+    @Data
+    public static class ProductCategory {
+        @NotBlank
+        private String id;
+
+        @NotBlank
+        private String name;
+
+        @NotNull
+        private LocalDate activeFromDate;
+
+        private LocalDate activeToDate;
+        private List<String> parentCategory;
+        private List<Object> productCatalog;
+        private AuditInfo auditInfo;
+    }
+
+    @Data
+    public static class ProductCatalog {
+        @NotBlank
+        private String id;
+
+        @NotBlank
+        private String name;
+
+        @NotNull
+        private LocalDate activeFromDate;
+
+        private LocalDate activeToDate;
+        private AuditInfo auditInfo;
+    }
+
+    @Data
+    public static class PriceBookEntry {
+        @NotBlank
+        private String id;
+
+        private Integer minRequiredQuantity;
+        private Integer unitListPrice;
+        private Integer minRequiredOrderValue;
+        private Integer maxRequiredOrderValue;
+        private Integer servicePeriodCount;
+
+        private Boolean isActive;
+        private Boolean useStandardPrice;
+
+        private List<String> product;
+        private AuditInfo auditInfo;
+    }
+
+    @Data
+    public static class AuditInfo {
+        private OffsetDateTime createdDate;
+        private String createdBy;
+        private OffsetDateTime updatedDate;
+        private String updatedBy;
+        private Boolean isDeleted;
+    }
+
+    @Data
+    public static class UnitOfMeasure {
+        @NotBlank
+        private String id;
+        @NotBlank
+        private String name;
+        @NotBlank
+        private String pluralName;
+    }
+
+    @Data
+    public static class Brand {
+        @NotBlank
+        private String id;
+        @NotBlank
+        private String name;
+        private String brandGrade;
+        private AuditInfo auditInfo;
+    }
+
+    @Data
+    public static class ExternalId {
+        @NotBlank
+        private String id;
+        @NotBlank
+        private String externalId;
+
+        private List<Object> externalIdType;
+        private Status status;
+        private OffsetDateTime statusLastChangedDate;
+
+        public enum Status {
+            VALID,
+            INVALID
+        }
+    }
+
+    @Data
+    public static class ExternalIdType {
+        @NotBlank
+        private String id;
+        @NotBlank
+        private String name;
+    }
+}

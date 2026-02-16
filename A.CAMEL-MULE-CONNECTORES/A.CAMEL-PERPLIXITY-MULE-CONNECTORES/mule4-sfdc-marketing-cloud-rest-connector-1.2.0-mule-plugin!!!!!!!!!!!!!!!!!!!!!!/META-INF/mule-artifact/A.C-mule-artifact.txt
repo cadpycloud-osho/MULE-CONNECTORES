@@ -1,0 +1,195 @@
+package com.example.channel;
+
+import lombok.Data;
+import org.apache.camel.Exchange;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.apache.camel.main.SimpleMain;
+import org.apache.camel.validator.jsonschema.JsonSchemaValidator;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.util.List;
+import java.util.Map;
+
+public class SfmcConnectorMetadataCamelApp {
+    private static final Logger log = LoggerFactory.getLogger(SfmcConnectorMetadataCamelApp.class);
+
+    public static void main(String[] args) throws Exception {
+        SimpleMain main = new SimpleMain();
+        main.configure().addRoutesBuilder(new SfmcConnectorMetadataRouteBuilder());
+        main.run(args);
+    }
+
+    // ================= ROUTE BUILDER =================
+    public static class SfmcConnectorMetadataRouteBuilder extends RouteBuilder {
+        @Override
+        public void configure() {
+            restConfiguration()
+                .component("servlet")
+                .host("0.0.0.0")
+                .port(8080)
+                .bindingMode(RestBindingMode.json);
+
+            // Test endpoint
+            rest("/api")
+                .get("/test")
+                .route()
+                .transform(constant("SFMC Connector Metadata API Running"))
+                .log("Test endpoint called");
+
+            // Connector metadata validation endpoint
+            rest("/api/sfmc-connector-metadata/validate")
+                .post()
+                .consumes("application/json")
+                .route()
+                .routeId("sfmc-connector-metadata-validate")
+                .log("Validating SFMC Connector Metadata")
+                .to("direct:validateSfmcConnectorMetadata")
+                .choice()
+                    .when(header(Exchange.VALIDATION_RESULT).isEqualTo(true))
+                        .setHeader("CamelHttpResponseCode", constant(200))
+                        .setBody(simple("VALID SFMC Connector - ${body.name} v${body.extensionModelLoaderDescriptor.attributes.version}"))
+                        .log("SFMC Connector Metadata VALID")
+                    .otherwise()
+                        .setHeader("CamelHttpResponseCode", constant(400))
+                        .setBody(simple("SFMC Connector validation failed"))
+                        .log("SFMC Connector validation FAILED");
+
+            // Main Connector Metadata endpoint
+            rest("/api/sfmc-connector-metadata")
+                .post()
+                .type(SfmcConnectorMetadata.class)
+                .outType(SfmcConnectorMetadata.class)
+                .route()
+                .routeId("sfmc-connector-metadata-main")
+                .log("Processing SFMC Connector: ${body.name}")
+                .log("  Version: ${body.extensionModelLoaderDescriptor.attributes.version}")
+                .log("  Required: ${body.requiredProduct}, Min Mule: ${body.minMuleVersion}")
+                .to("direct:validateSfmcConnectorMetadata")
+                .choice()
+                    .when(header(Exchange.VALIDATION_RESULT).isEqualTo(true))
+                        .log("✓ SFMC Connector Metadata processed")
+                        .setHeader("CamelHttpResponseCode", constant(200))
+                        .setBody(exchange -> exchange.getIn().getBody(SfmcConnectorMetadata.class))
+                    .otherwise()
+                        .setHeader("CamelHttpResponseCode", constant(400))
+                        .setBody(simple("Invalid SFMC Connector Metadata"))
+                        .log("✗ SFMC Connector validation FAILED");
+
+            from("direct:validateSfmcConnectorMetadata")
+                .routeId("validate-sfmc-connector-metadata")
+                .to("direct:loadSfmcConnectorSchema")
+                .setHeader(JsonSchemaValidator.SCHEMA, simple("${body}"))
+                .to("validator:json-schema")
+                .log("SFMC Connector Metadata schema validation completed");
+        }
+
+        private String getSfmcConnectorMetadataSchema() {
+            return """
+                {
+                  "$schema": "http://json-schema.org/draft-04/schema#",
+                  "type": "object",
+                  "properties": {
+                    "extensionModelLoaderDescriptor": {
+                      "type": "object",
+                      "properties": {
+                        "id": {"type": "string"},
+                        "attributes": {
+                          "type": "object",
+                          "properties": {
+                            "type": {"type": "string"},
+                            "version": {"type": "string"}
+                          }
+                        }
+                      }
+                    },
+                    "license": {
+                      "type": "object",
+                      "properties": {
+                        "allowsEvaluation": {"type": "boolean"}
+                      }
+                    },
+                    "name": {"type": "string"},
+                    "requiredProduct": {"type": "string"},
+                    "classLoaderModelLoaderDescriptor": {
+                      "type": "object",
+                      "properties": {
+                        "id": {"type": "string"},
+                        "attributes": {
+                          "type": "object",
+                          "properties": {
+                            "privilegedExportedPackages": {"type": "array", "items": {"type": "string"}},
+                            "privilegedArtifactIds": {"type": "array", "items": {"type": "string"}},
+                            "exportedPackages": {"type": "array", "items": {"type": "string"}},
+                            "exportedResources": {"type": "array", "items": {"type": "string"}}
+                          }
+                        }
+                      }
+                    },
+                    "bundleDescriptorLoader": {
+                      "type": "object",
+                      "properties": {
+                        "id": {"type": "string"},
+                        "attributes": {"type": "object"}
+                      }
+                    },
+                    "minMuleVersion": {"type": "string"}
+                  }
+                }
+                """;
+        }
+
+        from("direct:loadSfmcConnectorSchema")
+            .setBody(constant(getSfmcConnectorMetadataSchema()));
+    }
+
+    // ================= MODEL CLASSES =================
+    @Data
+    public static class SfmcConnectorMetadata {
+        private ExtensionModelLoaderDescriptor extensionModelLoaderDescriptor;
+        private License license;
+        private String name;
+        private String requiredProduct;
+        private ClassLoaderModelLoaderDescriptor classLoaderModelLoaderDescriptor;
+        private BundleDescriptorLoader bundleDescriptorLoader;
+        private String minMuleVersion;
+    }
+
+    @Data
+    public static class ExtensionModelLoaderDescriptor {
+        private String id;
+        private Attributes attributes;
+    }
+
+    @Data
+    public static class Attributes {
+        private String type;
+        private String version;
+    }
+
+    @Data
+    public static class License {
+        private Boolean allowsEvaluation;
+    }
+
+    @Data
+    public static class ClassLoaderModelLoaderDescriptor {
+        private String id;
+        private ClAttributes attributes;
+    }
+
+    @Data
+    public static class ClAttributes {
+        private List<String> privilegedExportedPackages;
+        private List<String> privilegedArtifactIds;
+        private List<String> exportedPackages;
+        private List<String> exportedResources;
+    }
+
+    @Data
+    public static class BundleDescriptorLoader {
+        private String id;
+        private Map<String, Object> attributes;
+    }
+}

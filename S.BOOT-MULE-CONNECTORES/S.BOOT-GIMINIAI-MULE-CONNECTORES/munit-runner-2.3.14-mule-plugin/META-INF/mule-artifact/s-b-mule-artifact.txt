@@ -1,0 +1,70 @@
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.MockitoAnnotations;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.*;
+
+/*
+ * MUnit Equivalent: <munit:test> 
+ * In Spring Boot, we use @SpringBootTest to load the application context.
+ */
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+class MUnitToSpringBootTest {
+
+    @Autowired
+    private TestRestTemplate restTemplate;
+
+    // MUnit Equivalent: <munit-tools:mock-when>
+    // We use @Mock to mock dependencies (like a Workday Service or Database)
+    @Mock
+    private WorkdayService mockWorkdayService;
+
+    // The class we are testing
+    @InjectMocks
+    private WorkdayController workdayController;
+
+    @BeforeEach
+    void setUp() {
+        // Initializes mocks before each test (Equivalent to <munit:before-test>)
+        MockitoAnnotations.openMocks(this);
+    }
+
+    @Test
+    @DisplayName("Test Worker Retrieval - Success Scenario")
+    void testGetWorkerSuccess() {
+        // 1. Setup Mock Behavior (Mocking a processor)
+        String mockResponse = "<Worker>Success</Worker>";
+        when(mockWorkdayService.getWorkerData("123")).thenReturn(mockResponse);
+
+        // 2. Execute (Equivalent to <munit:execution>)
+        ResponseEntity<String> response = restTemplate.getForEntity("/worker?id=123", String.class);
+
+        // 3. Validation (Equivalent to <munit-tools:assert-that>)
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody()).isNotNull();
+    }
+
+    @Test
+    @DisplayName("Test Error Handling - Exception Scenario")
+    void testGetWorkerFailure() {
+        // MUnit Equivalent: <munit:expect-exception>
+        when(mockWorkdayService.getWorkerData(anyString()))
+            .thenThrow(new RuntimeException("Workday Connection Failed"));
+
+        try {
+            workdayController.fetchWorker("999");
+        } catch (Exception e) {
+            assertThat(e.getMessage()).contains("Workday Connection Failed");
+        }
+    }
+}

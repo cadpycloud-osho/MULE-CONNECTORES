@@ -1,0 +1,101 @@
+package com.example;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.Arrays;
+import java.util.List;
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+@JsonInclude(JsonInclude.Include.NON_NULL)
+class ResultMessage {
+    
+    Severity severity;
+    
+    String code;
+    
+    String message;
+    
+    List<ResultParameter> parameters;
+}
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+class ResultParameter {
+    
+    String paramName;
+    
+    String paramValue;
+}
+
+enum Severity {
+    INFO, WARNING, ERROR
+}
+
+@RestController
+@RequestMapping("/api/messages")
+class ResultMessageController {
+    
+    @GetMapping("/info")
+    ResponseEntity<ResultMessage> getInfoMessage() {
+        return ResponseEntity.ok(ResultMessage.builder()
+                .severity(Severity.INFO)
+                .code("INFO_001")
+                .message("Operation completed successfully")
+                .parameters(Arrays.asList(
+                    ResultParameter.builder().paramName("userId").paramValue("12345").build(),
+                    ResultParameter.builder().paramName("action").paramValue("login").build()
+                ))
+                .build());
+    }
+    
+    @GetMapping("/warning")
+    ResponseEntity<ResultMessage> getWarningMessage() {
+        return ResponseEntity.ok(ResultMessage.builder()
+                .severity(Severity.WARNING)
+                .code("WARN_002")
+                .message("Low balance detected")
+                .parameters(Arrays.asList(
+                    ResultParameter.builder().paramName("accountId").paramValue("ACC789").build(),
+                    ResultParameter.builder().paramName("balance").paramValue("$10.50").build()
+                ))
+                .build());
+    }
+    
+    @GetMapping("/error")
+    ResponseEntity<ResultMessage> getErrorMessage() {
+        return ResponseEntity.ok(ResultMessage.builder()
+                .severity(Severity.ERROR)
+                .code("ERR_500")
+                .message("Database connection failed")
+                .parameters(Arrays.asList(
+                    ResultParameter.builder().paramName("service").paramValue("DB").build(),
+                    ResultParameter.builder().paramName("attempt").paramValue("3").build()
+                ))
+                .build());
+    }
+    
+    @PostMapping("/custom")
+    ResponseEntity<ResultMessage> createCustomMessage(@RequestBody ResultMessage message) {
+        return ResponseEntity.ok(message);
+    }
+}
+
+@SpringBootApplication
+public class ResultMessageApplication {
+    public static void main(String[] args) {
+        SpringApplication.run(ResultMessageApplication.class, args);
+    }
+}

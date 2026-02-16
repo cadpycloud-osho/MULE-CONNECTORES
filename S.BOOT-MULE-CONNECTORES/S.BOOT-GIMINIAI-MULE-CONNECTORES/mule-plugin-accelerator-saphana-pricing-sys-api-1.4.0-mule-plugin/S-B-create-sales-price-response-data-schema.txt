@@ -1,0 +1,117 @@
+import com.fasterxml.jackson.annotation.JsonProperty;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import lombok.AllArgsConstructor;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.http.ResponseEntity;
+import java.time.OffsetDateTime;
+import java.util.List;
+
+// --- DTO MODELS ---
+
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+class AuditInfo {
+    @JsonProperty("createdDate")
+    private OffsetDateTime createdDate;
+
+    @JsonProperty("createdBy")
+    private String createdBy;
+
+    @JsonProperty("updatedDate")
+    private OffsetDateTime updatedDate;
+
+    @JsonProperty("updatedBy")
+    private String updatedBy;
+
+    @JsonProperty("isDeleted")
+    private Boolean isDeleted;
+}
+
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+class PriceBookEntryExt {
+    @JsonProperty("id")
+    private String id;
+
+    @JsonProperty("quoteId")
+    private String quoteId;
+
+    @JsonProperty("minRequiredQuantity")
+    private Integer minRequiredQuantity;
+
+    @JsonProperty("productId")
+    private String productId;
+
+    @JsonProperty("unitListPrice")
+    private Integer unitListPrice;
+
+    @JsonProperty("product")
+    private List<String> product;
+
+    @JsonProperty("customerId")
+    private String customerId;
+
+    @JsonProperty("minRequiredOrderValue")
+    private Integer minRequiredOrderValue;
+
+    @JsonProperty("productName")
+    private String productName;
+
+    @JsonProperty("isActive")
+    private Boolean isActive;
+
+    @JsonProperty("maxRequiredOrderValue")
+    private Integer maxRequiredOrderValue;
+
+    @JsonProperty("quantity")
+    private Integer quantity;
+
+    @JsonProperty("useStandardPrice")
+    private Boolean useStandardPrice;
+
+    @JsonProperty("quantityUOM")
+    private String quantityUOM;
+
+    @JsonProperty("servicePeriodCount")
+    private Integer servicePeriodCount;
+
+    @JsonProperty("netUnitPrice")
+    private String netUnitPrice;
+
+    @JsonProperty("auditInfo")
+    private AuditInfo auditInfo;
+
+    @JsonProperty("currency")
+    private String currency;
+
+    @JsonProperty("taxAmount")
+    private String taxAmount;
+
+    @JsonProperty("additionalDiscount")
+    private String additionalDiscount;
+
+    @JsonProperty("discountValidationResponse")
+    private String discountValidationResponse;
+}
+
+// --- CONTROLLER ---
+
+@RestController
+@RequestMapping("/api/pricebook-entries")
+class PriceBookEntryController {
+
+    @PostMapping
+    public ResponseEntity<List<PriceBookEntryExt>> processEntries(@RequestBody List<PriceBookEntryExt> entries) {
+        // Logic to handle the array of entries defined in your schema
+        return ResponseEntity.ok(entries);
+    }
+
+    @GetMapping
+    public List<PriceBookEntryExt> getAll() {
+        // Mocking a return based on the schema array type
+        return List.of(new PriceBookEntryExt());
+    }
+}

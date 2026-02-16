@@ -1,0 +1,111 @@
+package com.example.camel.apikit;
+
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.main.Main;
+import org.apache.camel.model.rest.RestBindingMode;
+
+public class CamelApiKitEquivalent {
+
+    public static void main(String[] args) throws Exception {
+
+        Main main = new Main();
+
+        main.configure().addRoutesBuilder(new RouteBuilder() {
+
+            @Override
+            public void configure() {
+
+                // ================= GLOBAL ERROR HANDLING =================
+                onException(Exception.class)
+                        .handled(true)
+                        .setHeader("Content-Type", constant("application/json"))
+                        .setBody(simple("""
+                            {
+                              "error": "${exception.message}"
+                            }
+                        """));
+
+                // ================= REST CONFIG =================
+                restConfiguration()
+                        .component("jetty")
+                        .host("0.0.0.0")
+                        .port(8080)
+                        .bindingMode(RestBindingMode.json);
+
+                // ================= REST API ROUTING =================
+                rest("/users")
+                        .get()
+                            .route()
+                            .setBody(constant("""
+                                [
+                                  { "id": 1, "name": "John" },
+                                  { "id": 2, "name": "Jane" }
+                                ]
+                            """))
+                            .endRest()
+
+                        .get("/{id}")
+                            .route()
+                            .setBody(simple("""
+                                {
+                                  "id": "${header.id}",
+                                  "name": "User ${header.id}"
+                                }
+                            """))
+                            .endRest()
+
+                        .post()
+                            .route()
+                            .setHeader("Content-Type", constant("application/json"))
+                            .setBody(simple("""
+                                {
+                                  "message": "User created",
+                                  "payload": ${body}
+                                }
+                            """))
+                            .endRest()
+
+                        .delete("/{id}")
+                            .route()
+                            .setBody(simple("""
+                                {
+                                  "message": "User ${header.id} deleted"
+                                }
+                            """))
+                            .endRest();
+
+                // ================= HEALTH CHECK =================
+                from("jetty:http://0.0.0.0:8080/health")
+                        .setBody(constant("Camel APIKit Replacement Running"));
+            }
+        });
+
+        main.run();
+    }
+}
+
+
+
+
+
+
+Required Maven Dependencies:
+
+<dependency>
+    <groupId>org.apache.camel</groupId>
+    <artifactId>camel-main</artifactId>
+    <version>4.4.0</version>
+</dependency>
+
+<dependency>
+    <groupId>org.apache.camel</groupId>
+    <artifactId>camel-jetty</artifactId>
+    <version>4.4.0</version>
+</dependency>
+
+<dependency>
+    <groupId>org.apache.camel</groupId>
+    <artifactId>camel-rest</artifactId>
+    <version>4.4.0</version>
+</dependency>
+

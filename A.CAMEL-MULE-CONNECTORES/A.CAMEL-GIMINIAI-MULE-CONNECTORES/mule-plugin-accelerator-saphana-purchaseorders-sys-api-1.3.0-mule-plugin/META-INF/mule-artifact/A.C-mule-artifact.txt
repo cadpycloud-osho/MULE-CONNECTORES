@@ -1,0 +1,61 @@
+import org.apache.camel.CamelContext;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.impl.DefaultCamelContext;
+import org.apache.camel.model.dataformat.JsonLibrary;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import java.io.Serializable;
+import java.util.Map;
+
+/**
+ * Single-file implementation for processing Mule Artifact Descriptors.
+ * Includes the Camel route and the hierarchical POJO structure.
+ */
+public class MuleArtifactCamelApp {
+
+    public static void main(String[] args) throws Exception {
+        CamelContext context = new DefaultCamelContext();
+
+        context.addRoutes(new RouteBuilder() {
+            @Override
+            public void configure() throws Exception {
+                // Route to unmarshal the artifact descriptor and validate version
+                from("direct:processArtifact")
+                    .unmarshal().json(JsonLibrary.Jackson, ArtifactDescriptor.class)
+                    .log("Processing Artifact: ${body.name} (Min Mule Version: ${body.minMuleVersion})")
+                    .choice()
+                        .when(simple("${body.requiredProduct} == 'MULE'"))
+                            .log("Valid Mule product detected. Loading resource: ${body.extensionModelLoaderDescriptor.attributes[resource-xml]}")
+                        .otherwise()
+                            .log("Unknown product type: ${body.requiredProduct}")
+                    .end()
+                    .to("mock:artifactLoaded");
+            }
+        });
+
+        context.start();
+        Thread.sleep(1000);
+        context.stop();
+    }
+
+    // --- DATA MODELS ---
+
+    public static class ArtifactDescriptor implements Serializable {
+        public ExtensionDescriptor extensionModelLoaderDescriptor;
+        public String name;
+        public String requiredProduct;
+        public LoaderDescriptor classLoaderModelLoaderDescriptor;
+        public LoaderDescriptor bundleDescriptorLoader;
+        public String minMuleVersion;
+    }
+
+    public static class ExtensionDescriptor implements Serializable {
+        public String id;
+        public Map<String, Object> attributes; 
+        // Attributes contains "validate-xml" (Boolean) and "resource-xml" (String)
+    }
+
+    public static class LoaderDescriptor implements Serializable {
+        public String id;
+        public Map<String, Object> attributes;
+    }
+}

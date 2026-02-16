@@ -1,0 +1,71 @@
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.beans.factory.annotation.Value;
+import software.amazon.awssdk.auth.credentials.DefaultCredentialsProvider;
+import software.amazon.awssdk.regions.Region;
+import software.amazon.awssdk.services.sqs.SqsClient;
+
+/*
+ * This configuration replaces the Mule SQS Connector v5.11.11.
+ * It provides the SqsClient bean used for all queue operations.
+ */
+
+@Configuration
+public class AmazonSQSConfig {
+
+    @Value("${aws.region:us-east-1}")
+    private String region;
+
+    @Bean
+    public SqsClient sqsClient() {
+        return SqsClient.builder()
+                .region(Region.of(region))
+                .credentialsProvider(DefaultCredentialsProvider.create())
+                .build();
+    }
+}
+
+// Example Usage: Sending and Receiving Messages
+/*
+import org.springframework.stereotype.Service;
+import software.amazon.awssdk.services.sqs.model.*;
+
+@Service
+public class SQSService {
+    private final SqsClient sqsClient;
+
+    public SQSService(SqsClient sqsClient) {
+        this.sqsClient = sqsClient;
+    }
+
+    public void sendMessage(String queueUrl, String messageBody) {
+        SendMessageRequest sendMsgRequest = SendMessageRequest.builder()
+                .queueUrl(queueUrl)
+                .messageBody(messageBody)
+                .build();
+        sqsClient.sendMessage(sendMsgRequest);
+    }
+
+    public void receiveMessages(String queueUrl) {
+        ReceiveMessageRequest receiveRequest = ReceiveMessageRequest.builder()
+                .queueUrl(queueUrl)
+                .maxNumberOfMessages(10)
+                .waitTimeSeconds(20) // Long Polling
+                .build();
+
+        sqsClient.receiveMessage(receiveRequest).messages().forEach(message -> {
+            System.out.println("Message: " + message.body());
+            
+            // Delete message after processing (standard SQS behavior)
+            DeleteMessageRequest deleteRequest = DeleteMessageRequest.builder()
+                    .queueUrl(queueUrl)
+                    .receiptHandle(message.receiptHandle())
+                    .build();
+            sqsClient.deleteMessage(deleteRequest);
+        });
+    }
+}
+*/
+
+
+

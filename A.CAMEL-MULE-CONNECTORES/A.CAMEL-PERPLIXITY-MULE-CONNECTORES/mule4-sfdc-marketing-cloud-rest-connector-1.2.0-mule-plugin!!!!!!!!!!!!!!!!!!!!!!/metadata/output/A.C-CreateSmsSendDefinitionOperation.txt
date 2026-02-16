@@ -1,0 +1,170 @@
+package com.example.channel;
+
+import lombok.Data;
+import org.apache.camel.Exchange;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.apache.camel.main.SimpleMain;
+import org.apache.camel.validator.jsonschema.JsonSchemaValidator;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.util.Map;
+
+public class SmsTemplateResponseCamelApp {
+    private static final Logger log = LoggerFactory.getLogger(SmsTemplateResponseCamelApp.class);
+
+    public static void main(String[] args) throws Exception {
+        SimpleMain main = new SimpleMain();
+        main.configure().addRoutesBuilder(new SmsTemplateResponseRouteBuilder());
+        main.run(args);
+    }
+
+    // ================= ROUTE BUILDER =================
+    public static class SmsTemplateResponseRouteBuilder extends RouteBuilder {
+        @Override
+        public void configure() {
+            // Configure REST DSL
+            restConfiguration()
+                .component("servlet")
+                .host("0.0.0.0")
+                .port(8080)
+                .bindingMode(RestBindingMode.json);
+
+            // Test endpoint
+            rest("/api")
+                .get("/test")
+                .route()
+                .transform(constant("SMS Template Response API Running"))
+                .log("Test endpoint called");
+
+            // Template response validation endpoint
+            rest("/api/sms-template-response/validate")
+                .post()
+                .consumes("application/json")
+                .route()
+                .routeId("sms-template-response-validate")
+                .log("Validating SMS Template Response")
+                .to("direct:validateSmsTemplateResponse")
+                .choice()
+                    .when(header(Exchange.VALIDATION_RESULT).isEqualTo(true))
+                        .setHeader("CamelHttpResponseCode", constant(200))
+                        .setBody(simple("VALID SMS Template Response - ${body.name} (${body.definitionKey})"))
+                        .log("SMS Template Response VALID")
+                    .otherwise()
+                        .setHeader("CamelHttpResponseCode", constant(400))
+                        .setBody(simple("SMS Template Response validation failed: ${header.CamelValidationException}"))
+                        .log("SMS Template Response validation FAILED");
+
+            // Main SMS Template Response endpoint
+            rest("/api/sms-template-response")
+                .post()
+                .type(SmsTemplateResponse.class)
+                .outType(SmsTemplateResponse.class)
+                .route()
+                .routeId("sms-template-response-main")
+                .log("Processing SMS Template Response: ${body.name}")
+                .log("  DefinitionKey: ${body.definitionKey}, Status: ${body.status}")
+                .log("  ShortCode: ${body.subscriptions.shortCode}, Keyword: ${body.subscriptions.keyword}")
+                .to("direct:validateSmsTemplateResponse")
+                .choice()
+                    .when(header(Exchange.VALIDATION_RESULT).isEqualTo(true))
+                        .log("✓ SMS Template Response processed - Message: ${body.content.message}")
+                        .setHeader("CamelHttpResponseCode", constant(200))
+                        .setBody(exchange -> exchange.getIn().getBody(SmsTemplateResponse.class))
+                    .otherwise()
+                        .setHeader("CamelHttpResponseCode", constant(400))
+                        .setBody(simple("Invalid SMS Template Response: ${header.CamelValidationException}"))
+                        .log("✗ SMS Template Response validation FAILED");
+
+            // Response validation route
+            from("direct:validateSmsTemplateResponse")
+                .routeId("validate-sms-template-response")
+                .to("direct:loadSmsTemplateResponseSchema")
+                .setHeader(JsonSchemaValidator.SCHEMA, simple("${body}"))
+                .to("validator:json-schema")
+                .log("SMS Template Response schema validation completed");
+        }
+
+        private String getSmsTemplateResponseSchema() {
+            // Your SMS Template Response JSON Schema embedded
+            return """
+                {
+                  "$schema": "http://json-schema.org/draft-04/schema#",
+                  "$ref": "#/definitions/schema",
+                  "definitions": {
+                    "schema": {
+                      "additionalProperties": true,
+                      "type": "object",
+                      "required": ["content","createdDate","definitionId","definitionKey","description","modifiedDate","name","requestId","status","subscriptions"],
+                      "properties": {
+                        "content": {"$ref": "#/definitions/content"},
+                        "createdDate": {"type": "string"},
+                        "definitionId": {"type": "string"},
+                        "definitionKey": {"type": "string"},
+                        "description": {"type": "string"},
+                        "modifiedDate": {"type": "string"},
+                        "name": {"type": "string"},
+                        "requestId": {"type": "string"},
+                        "status": {"type": "string"},
+                        "subscriptions": {"$ref": "#/definitions/subscriptions"}
+                      }
+                    },
+                    "content": {
+                      "additionalProperties": true,
+                      "type": "object",
+                      "required": ["message"],
+                      "properties": {
+                        "message": {"type": "string"}
+                      }
+                    },
+                    "subscriptions": {
+                      "additionalProperties": true,
+                      "type": "object",
+                      "required": ["autoAddSubscriber","keyword","shortCode"],
+                      "properties": {
+                        "autoAddSubscriber": {"type": "boolean"},
+                        "countryCode": {"type": "string"},
+                        "keyword": {"type": "string"},
+                        "shortCode": {"type": "string"},
+                        "updateSubscriber": {"type": "boolean"}
+                      }
+                    }
+                  }
+                }
+                """;
+        }
+
+        from("direct:loadSmsTemplateResponseSchema")
+            .setBody(constant(getSmsTemplateResponseSchema()));
+    }
+
+    // ================= MODEL CLASSES =================
+    @Data
+    public static class SmsTemplateResponse {
+        private Content content;
+        private String createdDate;
+        private String definitionId;
+        private String definitionKey;
+        private String description;
+        private String modifiedDate;
+        private String name;
+        private String requestId;
+        private String status;
+        private Subscriptions subscriptions;
+    }
+
+    @Data
+    public static class Content {
+        private String message;
+    }
+
+    @Data
+    public static class Subscriptions {
+        private Boolean autoAddSubscriber;
+        private String countryCode;
+        private String keyword;
+        private String shortCode;
+        private Boolean updateSubscriber;
+    }
+}

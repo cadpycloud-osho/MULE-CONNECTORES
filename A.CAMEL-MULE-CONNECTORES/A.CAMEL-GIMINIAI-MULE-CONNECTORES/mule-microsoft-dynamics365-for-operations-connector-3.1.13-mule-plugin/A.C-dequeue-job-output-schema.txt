@@ -1,0 +1,81 @@
+import org.apache.camel.CamelContext;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.impl.DefaultCamelContext;
+import org.apache.camel.model.dataformat.JsonLibrary;
+import java.util.Date;
+
+/**
+ * Single-file Apache Camel implementation for processing the provided JSON Schema.
+ * Includes the POJO definition and the Route configuration.
+ */
+public class CamelJsonProcessor {
+
+    public static void main(String[] args) throws Exception {
+        CamelContext context = new DefaultCamelContext();
+
+        context.addRoutes(new RouteBuilder() {
+            @Override
+            public void configure() throws Exception {
+                // Route: Consumes JSON, converts to POJO, and logs details
+                from("direct:start")
+                    .unmarshal().json(JsonLibrary.Jackson, FileProcessMessage.class)
+                    .log("Processing CorrelationId: ${body.correlationId}")
+                    .log("Download Status: ${body.isDownLoadFileExist}")
+                    .choice()
+                        .when(simple("${body.fileDownLoadErrorMessage} != null"))
+                            .log("Error detected: ${body.fileDownLoadErrorMessage}")
+                        .otherwise()
+                            .log("File location: ${body.downloadLocation}")
+                    .end();
+            }
+        });
+
+        context.start();
+        
+        // Example Usage: Sending a mock JSON payload to the route
+        String mockJson = "{\n" +
+                "  \"CorrelationId\": \"12345\",\n" +
+                "  \"PopReceipt\": \"ABC-999\",\n" +
+                "  \"DownloadLocation\": \"/tmp/downloads/file.txt\",\n" +
+                "  \"IsDownLoadFileExist\": true,\n" +
+                "  \"FileDownLoadErrorMessage\": null,\n" +
+                "  \"LastDequeueDateTime\": \"2026-02-15T12:00:00Z\"\n" +
+                "}";
+
+        context.createProducerTemplate().sendBody("direct:start", mockJson);
+
+        Thread.sleep(2000);
+        context.stop();
+    }
+
+    /**
+     * POJO mapped to the JSON Schema
+     */
+    public static class FileProcessMessage {
+        private String CorrelationId;
+        private String PopReceipt;
+        private String DownloadLocation;
+        private boolean IsDownLoadFileExist;
+        private String FileDownLoadErrorMessage;
+        private Object LastDequeueDateTime; // Object used as schema didn't specify type
+
+        // Getters and Setters
+        public String getCorrelationId() { return CorrelationId; }
+        public void setCorrelationId(String correlationId) { CorrelationId = correlationId; }
+
+        public String getPopReceipt() { return PopReceipt; }
+        public void setPopReceipt(String popReceipt) { PopReceipt = popReceipt; }
+
+        public String getDownloadLocation() { return DownloadLocation; }
+        public void setDownloadLocation(String downloadLocation) { DownloadLocation = downloadLocation; }
+
+        public boolean isIsDownLoadFileExist() { return IsDownLoadFileExist; }
+        public void setIsDownLoadFileExist(boolean downLoadFileExist) { IsDownLoadFileExist = downLoadFileExist; }
+
+        public String getFileDownLoadErrorMessage() { return FileDownLoadErrorMessage; }
+        public void setFileDownLoadErrorMessage(String fileDownLoadErrorMessage) { FileDownLoadErrorMessage = fileDownLoadErrorMessage; }
+
+        public Object getLastDequeueDateTime() { return LastDequeueDateTime; }
+        public void setLastDequeueDateTime(Object lastDequeueDateTime) { LastDequeueDateTime = lastDequeueDateTime; }
+    }
+}

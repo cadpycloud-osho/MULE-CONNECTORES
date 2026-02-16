@@ -1,0 +1,86 @@
+package com.example.errorresponse;
+
+import lombok.Data;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.annotation.Bean;
+
+import java.util.List;
+
+@SpringBootApplication
+public class ErrorResponseApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(ErrorResponseApplication.class, args);
+    }
+
+    // ================= CAMEL ROUTE =================
+
+    @Bean
+    public RouteBuilder errorResponseRoute() {
+        return new RouteBuilder() {
+            @Override
+            public void configure() {
+
+                restConfiguration()
+                        .component("servlet")
+                        .bindingMode(RestBindingMode.json);
+
+                rest("/api/error-response")
+                        .post("/process")
+                            .type(ErrorResponse.class)
+                            .outType(ErrorResponse.class)
+                            .to("direct:processErrorResponse")
+
+                        .get("/health")
+                            .to("direct:healthCheck");
+
+                from("direct:processErrorResponse")
+                        .log("Processing requestId: ${body.requestId}")
+                        .process(exchange -> {
+
+                            ErrorResponse body =
+                                    exchange.getIn().getBody(ErrorResponse.class);
+
+                            // Required validation
+                            if (body.getErrorcode() == null ||
+                                body.getRequestId() == null ||
+                                body.getResponses() == null ||
+                                body.getResponses().isEmpty()) {
+
+                                throw new IllegalArgumentException(
+                                        "errorcode, requestId and responses are required");
+                            }
+
+                            for (ResponseItem item : body.getResponses()) {
+                                if (item.getMessageKey() == null) {
+                                    throw new IllegalArgumentException(
+                                            "messageKey is required in each response");
+                                }
+                            }
+
+                            exchange.getMessage().setBody(body);
+                        });
+
+                from("direct:healthCheck")
+                        .setBody(constant("Error Response API Running"));
+            }
+        };
+    }
+
+    // ================= MODEL =================
+
+    @Data
+    public static class ErrorResponse {
+        private Double errorcode;  // JSON type: number
+        private String requestId;
+        private List<ResponseItem> responses;
+    }
+
+    @Data
+    public static class ResponseItem {
+        private String messageKey;
+    }
+}

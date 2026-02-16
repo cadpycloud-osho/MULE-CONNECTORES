@@ -1,0 +1,97 @@
+package org.mule.extension.email;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.javamail.JavaMailSenderImpl;
+import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
+import java.util.List;
+import java.util.Properties;
+
+/**
+ * Metadata Conversion:
+ * Name: Email Connector
+ * Version: 1.7.3
+ * Target: Spring Boot Starter Mail
+ */
+@SpringBootApplication
+public class EmailConnectorApplication {
+    public static void main(String[] args) {
+        SpringApplication.run(EmailConnectorApplication.class, args);
+    }
+}
+
+/**
+ * Replaces: extensionModelLoaderDescriptor
+ * Logic representing the internal EmailConnector initialization.
+ */
+@Component
+class EmailConnector {
+    private final String type = "org.mule.extension.email.internal.EmailConnector";
+    private final String version = "1.7.3";
+
+    public EmailConnector() {
+        System.out.println("Started " + type + " [" + version + "]");
+    }
+}
+
+/**
+ * Replaces: classLoaderModelLoaderDescriptor & exportedPackages
+ * Configures the JavaMailSender, which is the Spring equivalent of the Mule Email Connector config.
+ */
+@Configuration
+class EmailConfiguration {
+
+    @Bean
+    public JavaMailSender javaMailSender() {
+        JavaMailSenderImpl mailSender = new JavaMailSenderImpl();
+        mailSender.setHost("smtp.example.com");
+        mailSender.setPort(587);
+        mailSender.setUsername("user@example.com");
+        mailSender.setPassword("password");
+
+        Properties props = mailSender.getJavaMailProperties();
+        props.put("mail.transport.protocol", "smtp");
+        props.put("mail.smtp.auth", "true");
+        props.put("mail.smtp.starttls.enable", "true");
+        
+        return mailSender;
+    }
+
+    @Bean
+    public List<String> exportedPackages() {
+        return List.of(
+            "org.mule.extension.email.api",
+            "org.mule.extension.email.api.attachment",
+            "org.mule.extension.email.api.attributes",
+            "org.mule.extension.email.api.exception"
+        );
+    }
+}
+
+/**
+ * Service layer representing the "Operations" (Send, List, Expunge) 
+ * provided by the original Mule Email extension.
+ */
+@Service
+class EmailOperationsService {
+
+    private final JavaMailSender mailSender;
+
+    public EmailOperationsService(JavaMailSender mailSender) {
+        this.mailSender = mailSender;
+    }
+
+    public void sendEmail(String to, String subject, String body) {
+        // Equivalent to the <email:send> operation in Mule
+        System.out.println("Sending email to: " + to + " with subject: " + subject);
+    }
+
+    public void listEmails() {
+        // Equivalent to the <email:list-imap> or <email:list-pop3> operations
+        System.out.println("Retrieving messages from inbox...");
+    }
+}

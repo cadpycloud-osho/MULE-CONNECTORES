@@ -1,0 +1,58 @@
+import org.apache.camel.CamelContext;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.impl.DefaultCamelContext;
+
+/**
+ * Pure Apache Camel implementation replacing the MuleSoft Microsoft Teams Connector.
+ * This file contains both the Route logic and the configuration setup.
+ */
+public class MicrosoftTeamsCamelRoute extends RouteBuilder {
+
+    public static void main(String[] args) throws Exception {
+        CamelContext context = new DefaultCamelContext();
+        context.addRoutes(new MicrosoftTeamsCamelRoute());
+        context.start();
+        Thread.sleep(5000);
+        context.stop();
+    }
+
+    @Override
+    public void configure() throws Exception {
+        
+        // Configuration Properties (Equivalent to Mule Connector Configuration)
+        // In Camel, these are usually passed as URI parameters or via a Component bean.
+        String tenantId = "{{teams.tenantId}}";
+        String clientId = "{{teams.clientId}}";
+        String clientSecret = "{{teams.clientSecret}}";
+
+        // 1. CONSUMING MESSAGES (Replacing a Mule 'On New Message' Source)
+        // Camel uses the 'msteams' component (from camel-microsoft-teams)
+        from("microsoft-teams:chat/messages" +
+                "?tenantId=" + tenantId +
+                "&clientId=" + clientId +
+                "&clientSecret=" + clientSecret)
+            .routeId("TeamsToCamelRoute")
+            .log("New Message Received from Teams: ${body}")
+            .to("direct:processBusinessLogic");
+
+        // 2. SENDING MESSAGES (Replacing a Mule 'Send Message' Operation)
+        from("direct:sendMessageToTeams")
+            .routeId("SendToTeamsRoute")
+            // Set headers required by the Camel Microsoft Teams component
+            .setHeader("CamelMicrosoftTeamsChatId", constant("19:some-chat-id@thread.v2"))
+            .setBody(constant("Hello from Apache Camel!"))
+            .to("microsoft-teams:chat/messages" +
+                "?tenantId=" + tenantId +
+                "&clientId=" + clientId +
+                "&clientSecret=" + clientSecret)
+            .log("Message successfully sent to Teams.");
+    }
+}
+
+
+Dependency Management:
+
+<dependency>
+    <groupId>org.apache.camel</groupId>
+    <artifactId>camel-microsoft-teams</artifactId>
+    <version>4.x.x</version> </dependency>

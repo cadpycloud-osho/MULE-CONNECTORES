@@ -1,0 +1,101 @@
+import org.apache.camel.CamelContext;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.impl.DefaultCamelContext;
+import org.apache.camel.model.dataformat.JsonLibrary;
+import java.io.Serializable;
+import java.util.List;
+
+/**
+ * Single file implementation for the Bulk PurchaseOrderExt JSON Schema.
+ * Processes an array of PurchaseOrderExt objects.
+ */
+public class BulkPurchaseOrderApp {
+
+    public static void main(String[] args) throws Exception {
+        CamelContext context = new DefaultCamelContext();
+
+        context.addRoutes(new RouteBuilder() {
+            @Override
+            public void configure() throws Exception {
+                // Route to unmarshal an array of POs and process them individually
+                from("direct:processBulkOrders")
+                    .unmarshal().json(JsonLibrary.Jackson, PurchaseOrderExt[].class)
+                    .split(body())
+                        .log("Processing PO Number: ${body.purchaseOrderNumber}")
+                        .to("direct:individualPOHandler")
+                    .end();
+
+                from("direct:individualPOHandler")
+                    .filter(simple("${body.auditInfo.isDeleted} == false"))
+                        .log("   Validating PO: ${body.id}")
+                        // Logic for downstream systems goes here
+                    .end();
+            }
+        });
+
+        context.start();
+        Thread.sleep(2000);
+        context.stop();
+    }
+
+    // --- DATA MODELS ---
+
+    public static class PurchaseOrderExt implements Serializable {
+        public String id;
+        public List<Object> orderLineItemsExt; // anyOf: [String, PurchaseOrderItemExt]
+        public String currency;
+        public String nativeId;
+        public String companyCode;
+        public String purchaseOrderNumber;
+        public String paymentTerms;
+        public String purchaseOrderDate; 
+        public String supplierId;
+        public String purchasingOrganization;
+        public Boolean exported;
+        public List<Object> orderLineItems;    // anyOf: [String, PurchaseOrderItem]
+        public List<Object> externalIds;       // anyOf: [String, ExternalId]
+        public AuditInfo auditInfo;
+    }
+
+    public static class PurchaseOrderItemExt implements Serializable {
+        public String id;
+        public String plant;
+        public String unit;
+        public String currency;
+        public String name;
+        public String code;
+        public Double unitPrice;
+        public Integer quantity;
+        public AuditInfo auditInfo;
+    }
+
+    public static class PurchaseOrderItem implements Serializable {
+        public String id;
+        public String name;
+        public String code;
+        public Double unitPrice;
+        public Integer quantity;
+        public AuditInfo auditInfo;
+    }
+
+    public static class ExternalId implements Serializable {
+        public String id;
+        public String externalId;
+        public List<Object> externalIdType; // anyOf: [String, ExternalIdType]
+        public String status;               // enum: [VALID, INVALID]
+        public String statusLastChangedDate;
+    }
+
+    public static class ExternalIdType implements Serializable {
+        public String id;
+        public String name;
+    }
+
+    public static class AuditInfo implements Serializable {
+        public String createdDate;
+        public String createdBy;
+        public String updatedDate;
+        public String updatedBy;
+        public Boolean isDeleted;
+    }
+}

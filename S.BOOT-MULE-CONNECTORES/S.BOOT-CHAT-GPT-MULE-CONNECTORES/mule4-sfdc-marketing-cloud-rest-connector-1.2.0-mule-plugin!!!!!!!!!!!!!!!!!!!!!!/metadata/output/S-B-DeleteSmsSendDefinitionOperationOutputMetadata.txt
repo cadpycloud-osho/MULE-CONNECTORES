@@ -1,0 +1,70 @@
+package com.example.delete;
+
+import com.fasterxml.jackson.annotation.JsonAnyGetter;
+import com.fasterxml.jackson.annotation.JsonAnySetter;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import lombok.Data;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.HashMap;
+import java.util.Map;
+
+@SpringBootApplication
+public class DeleteApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(DeleteApplication.class, args);
+    }
+
+    // ================= CONTROLLER =================
+
+    @RestController
+    @RequestMapping("/api/delete")
+    public static class DeleteController {
+
+        @PostMapping
+        public ResponseEntity<DeleteResponse> handleDelete(
+                @Valid @RequestBody DeleteResponse request) {
+            return ResponseEntity.ok(request);
+        }
+
+        @GetMapping("/health")
+        public String health() {
+            return "Delete Service Running";
+        }
+    }
+
+    // ================= MODEL =================
+
+    @Data
+    public static class DeleteResponse {
+
+        @NotBlank
+        private String deletedDefinitionKey;
+
+        @NotBlank
+        private String message;
+
+        @NotBlank
+        private String requestId;
+
+        // Supports additionalProperties: true
+        @JsonIgnore
+        private Map<String, Object> additionalProperties = new HashMap<>();
+
+        @JsonAnySetter
+        public void setAdditionalProperty(String key, Object value) {
+            additionalProperties.put(key, value);
+        }
+
+        @JsonAnyGetter
+        public Map<String, Object> getAdditionalProperties() {
+            return additionalProperties;
+        }
+    }
+}

@@ -1,0 +1,146 @@
+package com.example.s3;
+
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.stereotype.Service;
+
+import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
+import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
+import software.amazon.awssdk.core.sync.RequestBody;
+import software.amazon.awssdk.regions.Region;
+import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.model.*;
+
+import java.io.InputStream;
+import java.util.List;
+
+/**
+ * Pure Spring Boot Amazon S3 Connector
+ * Converted from Mule S3 Extension JSON
+ */
+@Configuration
+@EnableConfigurationProperties(S3Connector.S3Properties.class)
+public class S3Connector {
+
+    /**
+     * Configuration Properties (Equivalent to Mule JSON Descriptor)
+     */
+    @ConfigurationProperties(prefix = "cadpy.connector.s3")
+    public static class S3Properties {
+
+        private String name = "Amazon S3";
+        private String version = "6.3.8";
+        private String minVersion = "4.3.0";
+        private boolean allowsEvaluation = true;
+
+        private String region;
+        private String accessKey;
+        private String secretKey;
+
+        public String getName() { return name; }
+        public void setName(String name) { this.name = name; }
+
+        public String getVersion() { return version; }
+        public void setVersion(String version) { this.version = version; }
+
+        public String getMinVersion() { return minVersion; }
+        public void setMinVersion(String minVersion) { this.minVersion = minVersion; }
+
+        public boolean isAllowsEvaluation() { return allowsEvaluation; }
+        public void setAllowsEvaluation(boolean allowsEvaluation) {
+            this.allowsEvaluation = allowsEvaluation;
+        }
+
+        public String getRegion() { return region; }
+        public void setRegion(String region) { this.region = region; }
+
+        public String getAccessKey() { return accessKey; }
+        public void setAccessKey(String accessKey) { this.accessKey = accessKey; }
+
+        public String getSecretKey() { return secretKey; }
+        public void setSecretKey(String secretKey) { this.secretKey = secretKey; }
+    }
+
+    /**
+     * S3 Client Bean
+     */
+    @Bean
+    public S3Client s3Client(S3Properties properties) {
+
+        AwsBasicCredentials credentials = AwsBasicCredentials.create(
+                properties.getAccessKey(),
+                properties.getSecretKey()
+        );
+
+        return S3Client.builder()
+                .region(Region.of(properties.getRegion()))
+                .credentialsProvider(StaticCredentialsProvider.create(credentials))
+                .build();
+    }
+
+    /**
+     * S3 Service Operations
+     */
+    @Service
+    public static class S3Service {
+
+        private final S3Client s3Client;
+
+        public S3Service(S3Client s3Client) {
+            this.s3Client = s3Client;
+        }
+
+        public String createBucket(String bucketName) {
+            s3Client.createBucket(CreateBucketRequest.builder()
+                    .bucket(bucketName)
+                    .build());
+            return "Bucket created: " + bucketName;
+        }
+
+        public String uploadObject(String bucketName, String key, InputStream inputStream, long contentLength) {
+            s3Client.putObject(
+                    PutObjectRequest.builder()
+                            .bucket(bucketName)
+                            .key(key)
+                            .build(),
+                    RequestBody.fromInputStream(inputStream, contentLength)
+            );
+            return "File uploaded: " + key;
+        }
+
+        public ResponseInputStream<GetObjectResponse> downloadObject(String bucketName, String key) {
+            return s3Client.getObject(GetObjectRequest.builder()
+                    .bucket(bucketName)
+                    .key(key)
+                    .build());
+        }
+
+        public List<S3Object> listObjects(String bucketName) {
+            ListObjectsV2Response response = s3Client.listObjectsV2(
+                    ListObjectsV2Request.builder()
+                            .bucket(bucketName)
+                            .build()
+            );
+            return response.contents();
+        }
+
+        public String deleteObject(String bucketName, String key) {
+            s3Client.deleteObject(DeleteObjectRequest.builder()
+                    .bucket(bucketName)
+                    .key(key)
+                    .build());
+            return "Object deleted: " + key;
+        }
+    }
+}
+
+
+Required Maven Dependency
+
+<dependency>
+    <groupId>software.amazon.awssdk</groupId>
+    <artifactId>s3</artifactId>
+</dependency>
+

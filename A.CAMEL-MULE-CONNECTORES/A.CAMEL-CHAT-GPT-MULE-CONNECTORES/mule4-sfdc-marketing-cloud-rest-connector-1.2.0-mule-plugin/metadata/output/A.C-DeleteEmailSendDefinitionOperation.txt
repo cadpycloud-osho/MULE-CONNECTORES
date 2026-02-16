@@ -1,0 +1,73 @@
+package com.example.definition;
+
+import lombok.Data;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.annotation.Bean;
+
+@SpringBootApplication
+public class DeleteDefinitionApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(DeleteDefinitionApplication.class, args);
+    }
+
+    // ================= CAMEL ROUTE =================
+
+    @Bean
+    public RouteBuilder deleteDefinitionRoute() {
+        return new RouteBuilder() {
+            @Override
+            public void configure() {
+
+                restConfiguration()
+                        .component("servlet")
+                        .bindingMode(RestBindingMode.json);
+
+                rest("/api/definition")
+                        .delete("/{definitionKey}")
+                            .outType(DeleteDefinitionResponse.class)
+                            .to("direct:deleteDefinition")
+
+                        .get("/test")
+                            .to("direct:testRoute");
+
+                from("direct:deleteDefinition")
+                        .log("Deleting Definition Key: ${header.definitionKey}")
+                        .process(exchange -> {
+
+                            String definitionKey =
+                                    exchange.getIn().getHeader("definitionKey", String.class);
+
+                            DeleteDefinitionResponse response =
+                                    new DeleteDefinitionResponse();
+
+                            response.setMessage("Definition deleted successfully");
+                            response.setRequestId(java.util.UUID.randomUUID().toString());
+                            response.setDeletedDefinitionKey(definitionKey);
+
+                            exchange.getMessage().setBody(response);
+                        });
+
+                from("direct:testRoute")
+                        .setBody(constant("Delete Definition API Running"));
+            }
+        };
+    }
+
+    // ================= MODEL =================
+
+    @Data
+    public static class DeleteDefinitionResponse {
+
+        // Required fields
+        private String message;
+        private String requestId;
+        private String deletedDefinitionKey;
+
+        // Optional
+        private Object journey;
+    }
+}

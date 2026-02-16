@@ -1,0 +1,102 @@
+package com.mulesoft.connector.dynamics;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
+import org.springframework.web.reactive.function.client.WebClient;
+import org.springframework.web.reactive.function.client.ClientRequest;
+import org.springframework.web.reactive.function.client.ExchangeFilterFunction;
+import reactor.core.publisher.Mono;
+
+/**
+ * Metadata Conversion:
+ * Name: Microsoft Dynamics 365 For Operations
+ * Version: 3.1.13 (Mule EE)
+ * Target: Spring Boot with OData/OAuth2 Integration
+ */
+@SpringBootApplication
+public class Dynamics365Application {
+    public static void main(String[] args) {
+        SpringApplication.run(Dynamics365Application.class, args);
+    }
+}
+
+/**
+ * Replaces: extensionModelLoaderDescriptor
+ * Represents the internal DynamicsForOperationsConnector logic.
+ */
+@Component
+class DynamicsConnectorMetadata {
+    private final String type = "com.mulesoft.connector.microsoftdynamics365foroperations.internal.extension.DynamicsForOperationsConnector";
+    private final String version = "3.1.13";
+    private final boolean allowsEvaluation = true; // Maps from license attribute
+
+    public DynamicsConnectorMetadata() {
+        System.out.println("Dynamics 365 Connector (v" + version + ") initialized for Spring Boot Context.");
+    }
+}
+
+/**
+ * Configuration for the Dynamics 365 Web API Client.
+ * Replaces the Mule Connection Provider configuration.
+ */
+@Configuration
+class DynamicsConfiguration {
+
+    @Bean
+    public WebClient dynamicsWebClient() {
+        return WebClient.builder()
+                .baseUrl("https://{your-org}.sandbox.operations.dynamics.com/data")
+                .filter(authFilter()) // Adds Bearer token to all requests
+                .build();
+    }
+
+    private ExchangeFilterFunction authFilter() {
+        return (request, next) -> {
+            // Logic to fetch OAuth2 token from Microsoft Identity Platform
+            String token = "MOCKED_BEARER_TOKEN"; 
+            ClientRequest filtered = ClientRequest.from(request)
+                    .header("Authorization", "Bearer " + token)
+                    .build();
+            return next.exchange(filtered);
+        };
+    }
+}
+
+/**
+ * Replaces: Dynamics 365 Operations (Select, Create, Update, Delete)
+ * This service handles OData entity interactions.
+ */
+@Service
+class DynamicsOperationsService {
+
+    private final WebClient webClient;
+
+    public DynamicsOperationsService(WebClient webClient) {
+        this.webClient = webClient;
+    }
+
+    /**
+     * Equivalent to the "List Entities" operation in the Mule Connector.
+     */
+    public Mono<String> getEntities(String entityName) {
+        return webClient.get()
+                .uri("/{entityName}", entityName)
+                .retrieve()
+                .bodyToMono(String.class);
+    }
+
+    /**
+     * Equivalent to the "Execute Action" or "Create Entity" operation.
+     */
+    public Mono<Void> createEntity(String entityName, Object data) {
+        return webClient.post()
+                .uri("/{entityName}", entityName)
+                .bodyValue(data)
+                .retrieve()
+                .bodyToMono(Void.class);
+    }
+}

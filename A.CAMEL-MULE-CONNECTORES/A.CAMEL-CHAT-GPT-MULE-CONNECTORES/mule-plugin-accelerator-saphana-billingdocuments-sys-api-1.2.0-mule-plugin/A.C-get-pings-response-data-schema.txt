@@ -1,0 +1,150 @@
+package com.example.ping;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.*;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+
+import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.List;
+
+@SpringBootApplication
+@Validated
+public class PingApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(PingApplication.class, args);
+    }
+
+    // ===================== CONTROLLER =====================
+
+    @RestController
+    @RequestMapping("/ping")
+    public static class PingController {
+
+        @GetMapping
+        public ResponseEntity<PingResponse> ping() {
+
+            List<PingStatus> dependencies = new ArrayList<>();
+
+            dependencies.add(new PingStatus("DATABASE", Status.UP));
+            dependencies.add(new PingStatus("KAFKA", Status.UP));
+            dependencies.add(new PingStatus("REDIS", Status.UP));
+
+            PingResponse response = new PingResponse(
+                    HealthStatus.OK,
+                    "billing-system-api",
+                    "1.0.0",
+                    OffsetDateTime.now().toString(),
+                    dependencies
+            );
+
+            return ResponseEntity.ok(response);
+        }
+    }
+
+    // ===================== MODELS =====================
+
+    public static class PingResponse {
+
+        private HealthStatus status;
+
+        @NotBlank
+        @Size(max = 128)
+        private String apiName;
+
+        @Size(min = 5, max = 11)
+        private String apiVersion;
+
+        private String timestamp;
+
+        private List<PingStatus> dependencies;
+
+        public PingResponse() {}
+
+        public PingResponse(HealthStatus status,
+                            String apiName,
+                            String apiVersion,
+                            String timestamp,
+                            List<PingStatus> dependencies) {
+            this.status = status;
+            this.apiName = apiName;
+            this.apiVersion = apiVersion;
+            this.timestamp = timestamp;
+            this.dependencies = dependencies;
+        }
+
+        public HealthStatus getStatus() { return status; }
+        public void setStatus(HealthStatus status) { this.status = status; }
+
+        public String getApiName() { return apiName; }
+        public void setApiName(String apiName) { this.apiName = apiName; }
+
+        public String getApiVersion() { return apiVersion; }
+        public void setApiVersion(String apiVersion) { this.apiVersion = apiVersion; }
+
+        public String getTimestamp() { return timestamp; }
+        public void setTimestamp(String timestamp) { this.timestamp = timestamp; }
+
+        public List<PingStatus> getDependencies() { return dependencies; }
+        public void setDependencies(List<PingStatus> dependencies) {
+            this.dependencies = dependencies;
+        }
+    }
+
+    public static class PingStatus {
+
+        @NotBlank
+        private String name;
+
+        private Status status;
+
+        public PingStatus() {}
+
+        public PingStatus(String name, Status status) {
+            this.name = name;
+            this.status = status;
+        }
+
+        public String getName() { return name; }
+        public void setName(String name) { this.name = name; }
+
+        public Status getStatus() { return status; }
+        public void setStatus(Status status) { this.status = status; }
+    }
+
+    // ===================== ENUMS =====================
+
+    public enum HealthStatus {
+        OK,
+        DEGRADED,
+        OFFLINE
+    }
+
+    public enum Status {
+        UP,
+        DOWN,
+        ERROR
+    }
+}
+
+
+Required Dependencies (pom.xml)
+
+<dependency>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-web</artifactId>
+</dependency>
+
+<dependency>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-validation</artifactId>
+</dependency>
+
+

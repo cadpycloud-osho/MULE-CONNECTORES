@@ -1,0 +1,85 @@
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import lombok.AccessLevel;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.util.List;
+import java.util.Map;
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor(access = AccessLevel.PRIVATE)
+@JsonIgnoreProperties(ignoreUnknown = true)
+public class DefinitionResponseSchema {
+    private DefinitionSchema schema;
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor(access = AccessLevel.PRIVATE)
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class DefinitionSchema {
+        private String requestId;
+        private String name;
+        private String definitionKey;
+        private String definitionId;
+        private String description;
+        private String classification;
+        private String status;
+        private String createdDate;
+        private String modifiedDate;
+        private Content content;
+        private Subscriptions subscriptions;
+        private Options options;
+        private Journey journey;
+        private Map<String, Object> additionalProperties;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor(access = AccessLevel.PRIVATE)
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class Content {
+        private String customerKey;
+        private Map<String, Object> additionalProperties;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor(access = AccessLevel.PRIVATE)
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class Subscriptions {
+        private String dataExtension;
+        private String list;
+        private Boolean autoAddSubscriber;
+        private Boolean updateSubscriber;
+        private Map<String, Object> additionalProperties;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor(access = AccessLevel.PRIVATE)
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class Options {
+        private Boolean trackLinks;
+        private List<String> bcc;
+        private List<String> cc;
+        private Map<String, Object> additionalProperties;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor(access = AccessLevel.PRIVATE)
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class Journey {
+        private String interactionKey;
+        private Map<String, Object> additionalProperties;
+    }
+}

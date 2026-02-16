@@ -1,0 +1,355 @@
+package com.example.camel.pricebook;
+
+import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import org.apache.camel.Exchange;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.component.jackson.JacksonDataFormat;
+import org.apache.camel.impl.DefaultCamelContext;
+import org.apache.camel.model.dataformat.JsonLibrary;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.networknt.schema.JsonSchema;
+import com.networknt.schema.JsonSchemaFactory;
+import com.networknt.schema.SpecVersion;
+import com.networknt.schema.ValidationMessage;
+
+import java.time.LocalDateTime;
+import java.util.*;
+import java.util.stream.Collectors;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+
+// ===== NEW: BasicResponse Models (Generated from your 2nd schema) =====
+@Data
+@NoArgsConstructor
+class BasicResponse {
+    @JsonProperty("responseStatus")
+    private ResponseStatus responseStatus = ResponseStatus.SUCCESS;
+    
+    @JsonProperty("resultMessages")
+    private List<ResultMessage> resultMessages = new ArrayList<>();
+    
+    public void addMessage(ResultMessage message) {
+        resultMessages.add(message);
+    }
+    
+    public void addError(String code, String message, String... params) {
+        ResultMessage error = new ResultMessage();
+        error.setSeverity(Severity.ERROR);
+        error.setCode(code);
+        error.setMessage(message);
+        if (params.length > 0) {
+            List<ResultParameter> parameters = Arrays.stream(params)
+                .map(p -> {
+                    ResultParameter param = new ResultParameter();
+                    param.setParamName("param");
+                    param.setParamValue(p);
+                    return param;
+                })
+                .collect(Collectors.toList());
+            error.setParameters(parameters);
+        }
+        addMessage(error);
+        this.responseStatus = ResponseStatus.ERROR;
+    }
+}
+
+enum ResponseStatus {
+    SUCCESS, WARNING, ERROR
+}
+
+enum Severity {
+    INFO, WARNING, ERROR
+}
+
+@Data
+@NoArgsConstructor
+class ResultMessage {
+    @JsonProperty("severity")
+    private Severity severity;
+    
+    @JsonProperty("code")
+    private String code;
+    
+    @JsonProperty("message")
+    private String message;
+    
+    @JsonProperty("parameters")
+    private List<ResultParameter> parameters = new ArrayList<>();
+}
+
+@Data
+@NoArgsConstructor
+class ResultParameter {
+    @JsonProperty("paramName")
+    private String paramName;
+    
+    @JsonProperty("paramValue")
+    private String paramValue;
+}
+
+// ===== Existing PriceBookEntry Models (unchanged) =====
+@Data
+@NoArgsConstructor
+class PriceBookEntry {
+    @JsonProperty("id")
+    private String id;
+    
+    @JsonProperty("minRequiredQuantity")
+    private Integer minRequiredQuantity;
+    
+    @JsonProperty("unitListPrice")
+    private Integer unitListPrice;
+    
+    @JsonProperty("product")
+    private List<String> product;
+    
+    @JsonProperty("minRequiredOrderValue")
+    private Integer minRequiredOrderValue;
+    
+    @JsonProperty("isActive")
+    private Boolean isActive;
+    
+    @JsonProperty("maxRequiredOrderValue")
+    private Integer maxRequiredOrderValue;
+    
+    @JsonProperty("useStandardPrice")
+    private Boolean useStandardPrice;
+    
+    @JsonProperty("servicePeriodCount")
+    private Integer servicePeriodCount;
+    
+    @JsonProperty("auditInfo")
+    private AuditInfo auditInfo;
+}
+
+@Data
+@NoArgsConstructor
+class AuditInfo {
+    @JsonProperty("createdDate")
+    @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss.SSSZ")
+    private LocalDateTime createdDate;
+    
+    @JsonProperty("createdBy")
+    private String createdBy;
+    
+    @JsonProperty("updatedDate")
+    @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss.SSSZ")
+    private LocalDateTime updatedDate;
+    
+    @JsonProperty("updatedBy")
+    private String updatedBy;
+    
+    @JsonProperty("isDeleted")
+    private Boolean isDeleted;
+}
+
+// ===== UPDATED Camel Routes with BasicResponse =====
+@SpringBootApplication
+public class PriceBookCamelApplication {
+    public static void main(String[] args) throws Exception {
+        var context = new DefaultCamelContext();
+        context.addRoutes(new PriceBookRoutes());
+        context.start();
+        System.in.read();
+        context.stop();
+    }
+}
+
+class PriceBookRoutes extends RouteBuilder {
+    
+    private static final String PRICEBOOK_SCHEMA = """
+        { /* Your full PriceBookEntry schema here - paste the complete JSON */ }
+        """;
+    
+    private static final String BASICRESPONSE_SCHEMA = """
+        {
+          "$schema": "http://json-schema.org/draft-04/schema#",
+          "$ref": "#/definitions/BasicResponse"
+        }
+        """; // Your BasicResponse schema above
+    
+    @Override
+    public void configure() {
+        
+        // Main REST endpoint
+        from("rest:post:/pricebook/entries@http://0.0.0.0:8080")
+            .routeId("pricebook-main")
+            .log("📥 Received pricebook entries")
+            
+            // Initialize response
+            .process(exchange -> {
+                BasicResponse response = new BasicResponse();
+                response.addMessage(createInfoMessage("PB001", "Processing started"));
+                exchange.getIn().setBody(response);
+            })
+            
+            // Schema validation
+            .doTry()
+                .process(this::validatePricebookSchema)
+                .doCatch(Exception.class)
+                    .process(this::handleValidationError)
+                .end()
+            
+            // Process entries
+            .choice()
+                .when(header(Exchange.VALIDATION_RESULT).isEqualTo(true))
+                    .to("direct:processEntries")
+                .otherwise()
+                    .setBody(simple("${exchangeProperty.validationResponse}"))
+            .end()
+            
+            // Final response formatting
+            .marshal().json(JsonLibrary.Jackson)
+            .log("📤 Response: ${body}");
+        
+        // Process valid entries
+        from("direct:processEntries")
+            .routeId("process-entries")
+            .unmarshal(new JacksonDataFormat(PriceBookEntry[].class))
+            
+            // Track processed count
+            .process(exchange -> exchange.setProperty("processedCount", 0))
+            
+            .split(body()).parallelProcessing()
+                .process(this::processSingleEntry)
+            .end()
+            
+            // Finalize response
+            .process(exchange -> {
+                BasicResponse response = exchange.getIn().getBody(BasicResponse.class);
+                int count = exchange.getProperty("processedCount", Integer.class);
+                response.addMessage(createInfoMessage("PB002", 
+                    String.format("Successfully processed %d entries", count)));
+                exchange.getIn().setBody(response);
+            });
+        
+        // Single entry processor
+        from("direct:singleEntry")
+            .routeId("single-entry")
+            .process(exchange -> {
+                BasicResponse response = exchange.getProperty("response", BasicResponse.class);
+                PriceBookEntry entry = exchange.getIn().getBody(PriceBookEntry.class);
+                
+                try {
+                    // Business validation
+                    if (entry.getUnitListPrice() != null && entry.getUnitListPrice() < 0) {
+                        response.addError("PB003", "Negative unitListPrice invalid", 
+                            entry.getId(), entry.getUnitListPrice().toString());
+                        return;
+                    }
+                    
+                    if (Boolean.FALSE.equals(entry.getAuditInfo()?.getIsDeleted())) {
+                        int totalValue = (entry.getUnitListPrice() != null ? entry.getUnitListPrice() : 0) 
+                                       * (entry.getMinRequiredQuantity() != null ? entry.getMinRequiredQuantity() : 1);
+                        
+                        response.addMessage(createInfoMessage("PB004", 
+                            "Entry processed successfully", 
+                            new String[]{"id", entry.getId()}, 
+                            new String[]{"totalValue", String.valueOf(totalValue)}));
+                        
+                        exchange.setProperty("processedCount", 
+                            exchange.getProperty("processedCount", Integer.class) + 1);
+                    } else {
+                        response.addMessage(createWarningMessage("PB005", 
+                            "Entry skipped (deleted)", entry.getId()));
+                    }
+                    
+                } catch (Exception e) {
+                    response.addError("PB006", "Processing failed: " + e.getMessage(), entry.getId());
+                }
+            })
+            .to("mock:database");
+    }
+    
+    // ===== Helper Methods =====
+    private void validatePricebookSchema(Exchange exchange) {
+        try {
+            JsonSchemaFactory factory = JsonSchemaFactory.getInstance(SpecVersion.VersionFlag.V4);
+            JsonSchema schema = factory.getSchema(PRICEBOOK_SCHEMA);
+            JsonNode node = exchange.getIn().getBody(JsonNode.class);
+            
+            Set<ValidationMessage> errors = schema.validate(node);
+            if (!errors.isEmpty()) {
+                throw new IllegalArgumentException(errors.stream()
+                    .map(ValidationMessage::getMessage)
+                    .collect(Collectors.joining(", ")));
+            }
+            exchange.setProperty(Exchange.VALIDATION_RESULT, true);
+        } catch (Exception e) {
+            exchange.setProperty(Exchange.VALIDATION_RESULT, false);
+            throw new RuntimeException("Schema validation failed: " + e.getMessage(), e);
+        }
+    }
+    
+    private void handleValidationError(Exchange exchange) {
+        BasicResponse response = exchange.getProperty("response", BasicResponse.class);
+        response.setResponseStatus(ResponseStatus.ERROR);
+        response.addError("PB010", "Schema validation failed", 
+            exchange.getProperty(Exchange.EXCEPTION_CAUGHT, Exception.class).getMessage());
+        exchange.setProperty("validationResponse", response);
+    }
+    
+    private void processSingleEntry(Exchange exchange) {
+        PriceBookEntry entry = exchange.getIn().getBody(PriceBookEntry.class);
+        BasicResponse response = exchange.getProperty("response", BasicResponse.class);
+        exchange.setProperty("response", response);
+        exchange.getIn().setBody(entry);
+        exchange.getIn().setBody(entry);
+    }
+    
+    private static ResultMessage createInfoMessage(String code, String message, String[]... paramPairs) {
+        ResultMessage msg = new ResultMessage();
+        msg.setSeverity(Severity.INFO);
+        msg.setCode(code);
+        msg.setMessage(message);
+        if (paramPairs != null) {
+            msg.setParameters(Arrays.stream(paramPairs)
+                .map(pair -> {
+                    ResultParameter param = new ResultParameter();
+                    param.setParamName(pair[0]);
+                    param.setParamValue(pair[1]);
+                    return param;
+                })
+                .collect(Collectors.toList()));
+        }
+        return msg;
+    }
+    
+    private static ResultMessage createWarningMessage(String code, String message, String... params) {
+        ResultMessage msg = new ResultMessage();
+        msg.setSeverity(Severity.WARNING);
+        msg.setCode(code);
+        msg.setMessage(message);
+        if (params.length > 0) {
+            msg.setParameters(Arrays.stream(params)
+                .map(p -> {
+                    ResultParameter param = new ResultParameter();
+                    param.setParamName("param");
+                    param.setParamValue(p);
+                    return param;
+                })
+                .collect(Collectors.toList()));
+        }
+        return msg;
+    }
+}
+
+
+
+
+
+Maven Dependencies (same as before + lombok):
+
+<dependency>
+    <groupId>org.projectlombok</groupId>
+    <artifactId>lombok</artifactId>
+    <scope>provided</scope>
+</dependency>
+
+
+

@@ -1,0 +1,197 @@
+package com.example.event;
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import lombok.Data;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+import java.util.Map;
+
+@SpringBootApplication
+public class EventDefinitionApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(EventDefinitionApplication.class, args);
+    }
+
+    // ================= CONTROLLER =================
+
+    @RestController
+    @RequestMapping("/api/event-definitions")
+    public static class EventDefinitionController {
+
+        @PostMapping
+        public ResponseEntity<EventDefinition> create(@Valid @RequestBody EventDefinition request) {
+            return ResponseEntity.ok(request);
+        }
+
+        @GetMapping("/health")
+        public String health() {
+            return "Event Definition Service Running";
+        }
+    }
+
+    // ================= ROOT MODEL =================
+
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class EventDefinition {
+
+        @Valid
+        @NotNull
+        private Arguments arguments;
+
+        @NotBlank
+        private String automationId;
+
+        @NotBlank
+        private String category;
+
+        @NotNull
+        private Long createdBy;
+
+        @NotBlank
+        private String createdDate;
+
+        @NotBlank
+        private String dataExtensionId;
+
+        @NotBlank
+        private String dataExtensionName;
+
+        private String description;
+
+        @NotBlank
+        private String eventDefinitionKey;
+
+        @NotBlank
+        private String filterDefinitionId;
+
+        private String filterDefinitionTemplate;
+        private String iconUrl;
+
+        @NotBlank
+        private String id;
+
+        @NotNull
+        private Long interactionCount;
+
+        @NotNull
+        private Boolean isVisibleInPicker;
+
+        @NotNull
+        private Map<String, Object> metaData;
+
+        @NotBlank
+        private String mode;
+
+        @NotNull
+        private Long modifiedBy;
+
+        @NotBlank
+        private String modifiedDate;
+
+        @NotBlank
+        private String name;
+
+        @NotNull
+        private Long publishedInteractionCount;
+
+        @Valid
+        @NotNull
+        private EventSchema schema;
+
+        @NotBlank
+        private String type;
+
+        // supports additionalProperties
+        private Map<String, Object> additionalProperties;
+    }
+
+    // ================= ARGUMENTS =================
+
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class Arguments {
+
+        private String criteria;
+
+        @NotBlank
+        private String dataExtensionId;
+
+        @NotBlank
+        private String eventDefinitionId;
+
+        @NotBlank
+        private String eventDefinitionKey;
+
+        @NotBlank
+        private String serializedObjectType;
+
+        private Map<String, Object> additionalProperties;
+    }
+
+    // ================= EVENT SCHEMA =================
+
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class EventSchema {
+
+        @Valid
+        @NotNull
+        private List<EventSchemaField> fields;
+
+        @NotBlank
+        private String id;
+
+        @NotNull
+        private Boolean isPlatformObject;
+
+        @NotBlank
+        private String name;
+
+        @NotBlank
+        private String sendableCustomObjectField;
+
+        @NotBlank
+        private String sendableSubscriberField;
+
+        private Map<String, Object> additionalProperties;
+    }
+
+    // ================= EVENT SCHEMA FIELD =================
+
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class EventSchemaField {
+
+        @NotBlank
+        private String dataType;
+
+        @NotBlank
+        private String defaultValue;
+
+        @NotNull
+        private Boolean isDevicePreference;
+
+        @NotNull
+        private Boolean isNullable;
+
+        @NotNull
+        private Boolean isPrimaryKey;
+
+        @NotBlank
+        private String maxLength;
+
+        @NotBlank
+        private String name;
+
+        private Map<String, Object> additionalProperties;
+    }
+}

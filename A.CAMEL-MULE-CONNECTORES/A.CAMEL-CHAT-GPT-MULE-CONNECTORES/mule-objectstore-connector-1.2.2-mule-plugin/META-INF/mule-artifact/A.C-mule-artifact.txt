@@ -1,0 +1,112 @@
+package com.example.camel;
+
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.annotation.Bean;
+
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
+@SpringBootApplication
+public class ObjectStoreCamelApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(ObjectStoreCamelApplication.class, args);
+    }
+
+    // ===================== IN-MEMORY OBJECT STORE =====================
+
+    private static final Map<String, Object> objectStore = new ConcurrentHashMap<>();
+
+    // ===================== ROUTES =====================
+
+    @Bean
+    public RouteBuilder objectStoreRoutes() {
+
+        return new RouteBuilder() {
+
+            @Override
+            public void configure() {
+
+                restConfiguration()
+                        .component("servlet")
+                        .bindingMode(RestBindingMode.json);
+
+                // ================= STORE =================
+                rest("/objectstore")
+                        .post("/store/{key}")
+                        .route()
+                        .process(exchange -> {
+                            String key = exchange.getIn().getHeader("key", String.class);
+                            Object value = exchange.getIn().getBody();
+                            objectStore.put(key, value);
+                            exchange.getMessage().setBody("Stored successfully");
+                        })
+                        .endRest();
+
+                // ================= RETRIEVE =================
+                rest("/objectstore")
+                        .get("/retrieve/{key}")
+                        .route()
+                        .process(exchange -> {
+                            String key = exchange.getIn().getHeader("key", String.class);
+                            Object value = objectStore.get(key);
+
+                            if (value == null) {
+                                throw new RuntimeException("Key not found");
+                            }
+
+                            exchange.getMessage().setBody(value);
+                        })
+                        .endRest();
+
+                // ================= REMOVE =================
+                rest("/objectstore")
+                        .delete("/remove/{key}")
+                        .route()
+                        .process(exchange -> {
+                            String key = exchange.getIn().getHeader("key", String.class);
+                            objectStore.remove(key);
+                            exchange.getMessage().setBody("Removed successfully");
+                        })
+                        .endRest();
+
+                // ================= CONTAINS =================
+                rest("/objectstore")
+                        .get("/contains/{key}")
+                        .route()
+                        .process(exchange -> {
+                            String key = exchange.getIn().getHeader("key", String.class);
+                            boolean exists = objectStore.containsKey(key);
+                            exchange.getMessage().setBody(exists);
+                        })
+                        .endRest();
+
+                // ================= CLEAR =================
+                rest("/objectstore")
+                        .delete("/clear")
+                        .route()
+                        .process(exchange -> {
+                            objectStore.clear();
+                            exchange.getMessage().setBody("ObjectStore cleared");
+                        })
+                        .endRest();
+            }
+        };
+    }
+}
+
+Required Dependencies:
+
+<dependency>
+    <groupId>org.apache.camel.springboot</groupId>
+    <artifactId>camel-spring-boot-starter</artifactId>
+</dependency>
+
+<dependency>
+    <groupId>org.apache.camel.springboot</groupId>
+    <artifactId>camel-servlet-starter</artifactId>
+</dependency>
+

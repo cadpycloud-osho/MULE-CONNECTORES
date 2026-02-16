@@ -1,0 +1,104 @@
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RestController;
+
+import javax.validation.Valid;
+import javax.validation.constraints.Max;
+import javax.validation.constraints.Min;
+import javax.validation.constraints.NotNull;
+import java.time.LocalDateTime;
+import java.util.List;
+
+@SpringBootApplication
+public class PingResponseApplication {
+    public static void main(String[] args) {
+        SpringApplication.run(PingResponseApplication.class, args);
+    }
+}
+
+@Validated
+@RestController
+class PingController {
+
+    @GetMapping("/ping")
+    public ResponseEntity<PingResponse> ping() {
+        PingResponse response = new PingResponse();
+        response.setStatus(Status.OK);
+        response.setApiName("Billing API");
+        response.setApiVersion("v1.0.0");
+        response.setTimestamp(LocalDateTime.now());
+        return ResponseEntity.ok(response);
+    }
+
+    @PostMapping("/ping-response")
+    public ResponseEntity<PingResponse> processPingResponse(@Valid @RequestBody PingResponse pingResponse) {
+        return ResponseEntity.ok(pingResponse);
+    }
+}
+
+enum Status {
+    OK, DEGRADED, OFFLINE
+}
+
+enum DependencyStatus {
+    UP, DOWN, ERROR
+}
+
+class PingStatus {
+    @NotNull
+    private String name;
+    
+    @NotNull
+    private DependencyStatus status;
+
+    public PingStatus() {}
+
+    public String getName() { return name; }
+    public void setName(String name) { this.name = name; }
+
+    public DependencyStatus getStatus() { return status; }
+    public void setStatus(DependencyStatus status) { this.status = status; }
+}
+
+class PingResponse {
+    @NotNull
+    private Status status;
+    
+    @NotNull
+    @Max(128)
+    private String apiName;
+    
+    @NotNull
+    @Min(5)
+    @Max(11)
+    private String apiVersion;
+    
+    @NotNull
+    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+    private LocalDateTime timestamp;
+    
+    private List<PingStatus> dependencies;
+
+    public PingResponse() {}
+
+    public Status getStatus() { return status; }
+    public void setStatus(Status status) { this.status = status; }
+
+    public String getApiName() { return apiName; }
+    public void setApiName(String apiName) { this.apiName = apiName; }
+
+    public String getApiVersion() { return apiVersion; }
+    public void setApiVersion(String apiVersion) { this.apiVersion = apiVersion; }
+
+    public LocalDateTime getTimestamp() { return timestamp; }
+    public void setTimestamp(LocalDateTime timestamp) { this.timestamp = timestamp; }
+
+    public List<PingStatus> getDependencies() { return dependencies; }
+    public void setDependencies(List<PingStatus> dependencies) { this.dependencies = dependencies; }
+}

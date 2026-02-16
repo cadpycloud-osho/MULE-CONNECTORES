@@ -1,0 +1,93 @@
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RestController;
+
+import javax.validation.Valid;
+import javax.validation.constraints.NotNull;
+import java.util.List;
+
+@SpringBootApplication
+public class BasicResponseApplication {
+    public static void main(String[] args) {
+        SpringApplication.run(BasicResponseApplication.class, args);
+    }
+}
+
+@Validated
+@RestController
+class BasicResponseController {
+
+    @PostMapping("/basic-response")
+    public ResponseEntity<BasicResponse> processBasicResponse(@Valid @RequestBody BasicResponse response) {
+        return ResponseEntity.ok(response);
+    }
+}
+
+enum ResponseStatus {
+    SUCCESS, WARNING, ERROR
+}
+
+enum Severity {
+    INFO, WARNING, ERROR
+}
+
+class ResultParameter {
+    @NotNull
+    private String paramName;
+    
+    @NotNull
+    private String paramValue;
+
+    public ResultParameter() {}
+
+    public String getParamName() { return paramName; }
+    public void setParamName(String paramName) { this.paramName = paramName; }
+
+    public String getParamValue() { return paramValue; }
+    public void setParamValue(String paramValue) { this.paramValue = paramValue; }
+}
+
+class ResultMessage {
+    @NotNull
+    private Severity severity;
+    
+    @NotNull
+    private String code;
+    
+    private String message;
+    
+    private List<ResultParameter> parameters;
+
+    public ResultMessage() {}
+
+    public Severity getSeverity() { return severity; }
+    public void setSeverity(Severity severity) { this.severity = severity; }
+
+    public String getCode() { return code; }
+    public void setCode(String code) { this.code = code; }
+
+    public String getMessage() { return message; }
+    public void setMessage(String message) { this.message = message; }
+
+    public List<ResultParameter> getParameters() { return parameters; }
+    public void setParameters(List<ResultParameter> parameters) { this.parameters = parameters; }
+}
+
+class BasicResponse {
+    @NotNull
+    private ResponseStatus responseStatus;
+    
+    private List<ResultMessage> resultMessages;
+
+    public BasicResponse() {}
+
+    public ResponseStatus getResponseStatus() { return responseStatus; }
+    public void setResponseStatus(ResponseStatus responseStatus) { this.responseStatus = responseStatus; }
+
+    public List<ResultMessage> getResultMessages() { return resultMessages; }
+    public void setResultMessages(List<ResultMessage> resultMessages) { this.resultMessages = resultMessages; }
+}

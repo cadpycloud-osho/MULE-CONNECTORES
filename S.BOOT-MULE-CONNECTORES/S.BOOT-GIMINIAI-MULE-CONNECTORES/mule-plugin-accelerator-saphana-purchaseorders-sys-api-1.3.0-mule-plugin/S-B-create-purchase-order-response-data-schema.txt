@@ -1,0 +1,88 @@
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import java.util.List;
+
+/**
+ * Main Response Wrapper (BasicResponse)
+ */
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+class BasicResponse {
+    @jakarta.validation.constraints.NotNull
+    private ResponseStatus responseStatus;
+    
+    private List<ResultMessage> resultMessages;
+}
+
+/**
+ * Status Enum for the overall response
+ */
+enum ResponseStatus {
+    SUCCESS, WARNING, ERROR
+}
+
+/**
+ * Detailed diagnostic messages (ResultMessage)
+ */
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+class ResultMessage {
+    @jakarta.validation.constraints.NotNull
+    private Severity severity;
+    
+    @jakarta.validation.constraints.NotNull
+    private String code;
+    
+    private String message;
+    
+    private List<ResultParameter> parameters;
+}
+
+/**
+ * Severity Enum for individual messages
+ */
+enum Severity {
+    INFO, WARNING, ERROR
+}
+
+/**
+ * Key-Value pairs for message details (ResultParameter)
+ */
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+class ResultParameter {
+    @jakarta.validation.constraints.NotNull
+    private String paramName;
+    
+    @jakarta.validation.constraints.NotNull
+    private String paramValue;
+}
+
+/**
+ * Example Usage in a Spring Boot RestController
+ */
+@org.springframework.web.bind.annotation.RestController
+@org.springframework.web.bind.annotation.RequestMapping("/api/responses")
+class ResponseController {
+
+    @org.springframework.web.bind.annotation.GetMapping("/example")
+    public BasicResponse getExampleResponse() {
+        ResultParameter param = new ResultParameter("field", "productId");
+        
+        ResultMessage msg = new ResultMessage(
+            Severity.ERROR, 
+            "VAL-400", 
+            "Invalid product ID", 
+            java.util.Collections.singletonList(param)
+        );
+
+        return new BasicResponse(
+            ResponseStatus.ERROR, 
+            java.util.Collections.singletonList(msg)
+        );
+    }
+}

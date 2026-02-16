@@ -1,0 +1,165 @@
+/**
+ * PURE Apache Camel EC2 Connector 
+ * Equivalent to MuleSoft EC2 Connector 3.0.0
+ * 100% Standalone - Single File Implementation
+ */
+
+package com.camel.ec2;
+
+import org.apache.camel.CamelContext;
+import org.apache.camel.impl.DefaultCamelContext;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.component.aws2.ecs.EC2Constants;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import software.amazon.awssdk.auth.credentials.ProfileCredentialsProvider;
+import software.amazon.awssdk.regions.Region;
+import software.amazon.awssdk.services.ec2.EC2Client;
+import software.amazon.awssdk.services.ec2.model.*;
+
+import java.util.Collections;
+
+public class PureCamelEC2 {
+    private static final Logger LOG = LoggerFactory.getLogger(PureCamelEC2.class);
+    
+    public static void main(String[] args) throws Exception {
+        CamelContext context = new DefaultCamelContext();
+        
+        // Pure Camel AWS2 EC2 Client (Mule connector equivalent)
+        context.getRegistry().bind("ec2Client", EC2Client.builder()
+            .region(Region.AP_SOUTH_1)
+            .credentialsProvider(ProfileCredentialsProvider.create())
+            .build());
+        
+        context.addRoutes(new EC2Routes());
+        context.start();
+        
+        LOG.info("🚀 Pure Camel EC2 Connector v3.0.0 started!");
+        LOG.info("📍 Region: ap-south-1 | Press Ctrl+C to stop...");
+        
+        Thread.sleep(45000); // 45s demo
+        context.stop();
+    }
+    
+    public static class EC2Routes extends RouteBuilder {
+        @Override
+        public void configure() {
+            
+            // === 1. DESCRIBE INSTANCES (Most Common - List/Describe) ===
+            from("timer:describe-instances?delay=2000&repeatCount=1")
+                .routeId("describe-instances")
+                .log("🔍 Describing EC2 instances...")
+                .setBody(constant(describeInstancesRequest()))
+                .to("aws2-ec2://?ec2Client=#ec2Client&operation=describeInstances")
+                .log("📊 Found ${body.reservations.size()} reservations");
+            
+            // === 2. START INSTANCES ===
+            from("direct:start-instances")
+                .routeId("start-instances")
+                .log("▶️ Starting EC2 instances...")
+                .setHeader(EC2Constants.INSTANCE_IDS).constant(Collections.singletonList("i-1234567890abcdef0"))
+                .to("aws2-ec2://?ec2Client=#ec2Client&operation=startInstances")
+                .log("✅ Start requested: ${body.startingInstances}");
+            
+            // === 3. STOP INSTANCES ===
+            from("direct:stop-instances")
+                .routeId("stop-instances")
+                .log("⏹️ Stopping EC2 instances...")
+                .setHeader(EC2Constants.INSTANCE_IDS).constant(Collections.singletonList("i-1234567890abcdef0"))
+                .to("aws2-ec2://?ec2Client=#ec2Client&operation=stopInstances")
+                .log("✅ Stop requested: ${body.stoppingInstances}");
+            
+            // === 4. REBOOT INSTANCES ===
+            from("direct:reboot-instances")
+                .routeId("reboot-instances")
+                .log("🔄 Rebooting instances...")
+                .setHeader(EC2Constants.INSTANCE_IDS).constant(Collections.singletonList("i-1234567890abcdef0"))
+                .to("aws2-ec2://?ec2Client=#ec2Client&operation=rebootInstances")
+                .log("✅ Reboot initiated");
+            
+            // === 5. TERMINATE INSTANCES ===
+            from("direct:terminate-instances")
+                .routeId("terminate-instances")
+                .log("💥 Terminating instances...")
+                .setHeader(EC2Constants.INSTANCE_IDS).constant(Collections.singletonList("i-1234567890abcdef0"))
+                .to("aws2-ec2://?ec2Client=#ec2Client&operation=terminateInstances")
+                .log("✅ Termination requested: ${body.terminatingInstances}");
+            
+            // === 6. CREATE SECURITY GROUP ===
+            from("direct:create-security-group")
+                .routeId("create-security-group")
+                .log("🔒 Creating Security Group...")
+                .setBody(constant(createSecurityGroupRequest()))
+                .to("aws2-ec2://?ec2Client=#ec2Client&operation=createSecurityGroup")
+                .log("✅ SG Created: ${body.groupId}");
+            
+            // === 7. DESCRIBE IMAGES ===
+            from("direct:describe-images")
+                .routeId("describe-images")
+                .log("🖼️ Describing AMIs...")
+                .setBody(constant(describeImagesRequest()))
+                .to("aws2-ec2://?ec2Client=#ec2Client&operation=describeImages")
+                .log("🖼️ Found ${body.images.size()} AMIs");
+            
+            // === 8. DESCRIBE SECURITY GROUPS ===
+            from("direct:describe-security-groups")
+                .routeId("describe-security-groups")
+                .log("🔐 Listing Security Groups...")
+                .setBody(constant(describeSecurityGroupsRequest()))
+                .to("aws2-ec2://?ec2Client=#ec2Client&operation=describeSecurityGroups")
+                .log("🔐 ${body.securityGroups.size()} Security Groups");
+            
+            // === 9. ASSOCIATE ELASTIC IP ===
+            from("direct:associate-elastic-ip")
+                .routeId("associate-elastic-ip")
+                .log("🌐 Associating Elastic IP...")
+                .setBody(constant(associateAddressRequest()))
+                .to("aws2-ec2://?ec2Client=#ec2Client&operation=associateAddress")
+                .log("✅ EIP Associated: ${body.associationId}");
+            
+            // === 10. FULL EC2 DEMO ===
+            from("timer:ec2-demo?delay=5000&repeatCount=1")
+                .routeId("ec2-full-demo")
+                .log("🎬 === EC2 CONNECTOR 3.0.0 FULL DEMO ===")
+                .to("direct:describe-instances")
+                .delay(1000)
+                .to("direct:describe-images")
+                .delay(500)
+                .to("direct:describe-security-groups")
+                .delay(500)
+                .to("direct:create-security-group")
+                .delay(500)
+                .to("direct:associate-elastic-ip")
+                .log("🎉 === EC2 DEMO COMPLETE ===");
+        }
+        
+        // Pure Camel Request Builders (Mule EC2 model equivalent)
+        private static String describeInstancesRequest() {
+            return DescribeInstancesRequest.builder().build().toString();
+        }
+        
+        private static String createSecurityGroupRequest() {
+            return CreateSecurityGroupRequest.builder()
+                .groupName("CamelDemoSG")
+                .description("Security Group created by Pure Camel EC2 Connector")
+                .build().toString();
+        }
+        
+        private static String describeImagesRequest() {
+            return DescribeImagesRequest.builder()
+                .owners("amazon") // Official AMIs
+                .build().toString();
+        }
+        
+        private static String describeSecurityGroupsRequest() {
+            return DescribeSecurityGroupsRequest.builder().build().toString();
+        }
+        
+        private static String associateAddressRequest() {
+            return AssociateAddressRequest.builder()
+                .instanceId("i-1234567890abcdef0")
+                .allocationId("eipalloc-12345678")
+                .build().toString();
+        }
+    }
+}

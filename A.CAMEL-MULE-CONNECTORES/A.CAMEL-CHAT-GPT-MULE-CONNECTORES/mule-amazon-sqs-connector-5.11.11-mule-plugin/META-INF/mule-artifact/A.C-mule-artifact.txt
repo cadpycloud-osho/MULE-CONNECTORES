@@ -1,0 +1,145 @@
+package com.example.camel.sqs;
+
+import org.apache.camel.CamelContext;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.component.aws2.sqs.Sqs2Component;
+import org.apache.camel.component.aws2.sqs.Sqs2Constants;
+import org.apache.camel.main.Main;
+
+import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
+import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
+import software.amazon.awssdk.regions.Region;
+import software.amazon.awssdk.services.sqs.SqsClient;
+import software.amazon.awssdk.services.sqs.model.*;
+
+public class CamelSQSApp {
+
+    public static void main(String[] args) throws Exception {
+
+        // ================= AWS CONFIG =================
+        AwsBasicCredentials credentials = AwsBasicCredentials.create(
+                "YOUR_ACCESS_KEY",
+                "YOUR_SECRET_KEY"
+        );
+
+        SqsClient sqsClient = SqsClient.builder()
+                .region(Region.AP_SOUTH_1) // Change if needed
+                .credentialsProvider(StaticCredentialsProvider.create(credentials))
+                .build();
+
+        // ================= CAMEL MAIN =================
+        Main main = new Main();
+
+        main.configure().addRoutesBuilder(new RouteBuilder() {
+            @Override
+            public void configure() {
+
+                // Register SQS component
+                Sqs2Component sqsComponent = new Sqs2Component();
+                sqsComponent.getConfiguration().setAmazonSQSClient(sqsClient);
+                getContext().addComponent("aws2-sqs", sqsComponent);
+
+                String queueName = "camel-demo-queue";
+
+                // ================= CREATE QUEUE =================
+                from("direct:createQueue")
+                        .process(exchange -> {
+                            CreateQueueRequest request = CreateQueueRequest.builder()
+                                    .queueName(queueName)
+                                    .build();
+
+                            exchange.getIn().setHeader(Sqs2Constants.SQS_OPERATION, "createQueue");
+                            exchange.getIn().setBody(request);
+                        })
+                        .to("aws2-sqs://dummy");
+
+                // ================= SEND MESSAGE =================
+                from("direct:sendMessage")
+                        .setHeader(Sqs2Constants.SQS_OPERATION, constant("sendMessage"))
+                        .setHeader(Sqs2Constants.QUEUE_NAME, constant(queueName))
+                        .setBody(constant("Hello from Apache Camel SQS!"))
+                        .to("aws2-sqs://dummy");
+
+                // ================= RECEIVE MESSAGE =================
+                from("direct:receiveMessage")
+                        .process(exchange -> {
+                            ReceiveMessageRequest request = ReceiveMessageRequest.builder()
+                                    .queueUrl(sqsClient.getQueueUrl(
+                                            GetQueueUrlRequest.builder()
+                                                    .queueName(queueName)
+                                                    .build()
+                                    ).queueUrl())
+                                    .maxNumberOfMessages(5)
+                                    .build();
+
+                            exchange.getIn().setHeader(Sqs2Constants.SQS_OPERATION, "receiveMessage");
+                            exchange.getIn().setBody(request);
+                        })
+                        .to("aws2-sqs://dummy")
+                        .process(exchange -> {
+                            ReceiveMessageResponse response =
+                                    exchange.getMessage().getBody(ReceiveMessageResponse.class);
+
+                            if (response.messages() != null) {
+                                response.messages().forEach(msg -> {
+                                    System.out.println("Received: " + msg.body());
+                                });
+                            }
+                        });
+
+                // ================= DELETE QUEUE =================
+                from("direct:deleteQueue")
+                        .process(exchange -> {
+                            String queueUrl = sqsClient.getQueueUrl(
+                                    GetQueueUrlRequest.builder()
+                                            .queueName(queueName)
+                                            .build()
+                            ).queueUrl();
+
+                            DeleteQueueRequest request = DeleteQueueRequest.builder()
+                                    .queueUrl(queueUrl)
+                                    .build();
+
+                            exchange.getIn().setHeader(Sqs2Constants.SQS_OPERATION, "deleteQueue");
+                            exchange.getIn().setBody(request);
+                        })
+                        .to("aws2-sqs://dummy");
+            }
+        });
+
+        // Start Camel
+        main.start();
+
+        CamelContext context = main.getCamelContext();
+
+        // Trigger operations
+        context.createProducerTemplate().sendBody("direct:createQueue", null);
+        Thread.sleep(2000);
+
+        context.createProducerTemplate().sendBody("direct:sendMessage", null);
+        context.createProducerTemplate().sendBody("direct:receiveMessage", null);
+
+        Thread.sleep(5000);
+
+        // Uncomment if you want to delete the queue
+        // context.createProducerTemplate().sendBody("direct:deleteQueue", null);
+
+        main.stop();
+    }
+}
+
+
+
+Required Maven Dependencies:
+
+<dependency>
+    <groupId>org.apache.camel</groupId>
+    <artifactId>camel-main</artifactId>
+    <version>4.4.0</version>
+</dependency>
+
+<dependency>
+    <groupId>org.apache.camel</groupId>
+    <artifactId>camel-aws2-sqs</artifactId>
+    <version>4.4.0</version>
+</dependency>

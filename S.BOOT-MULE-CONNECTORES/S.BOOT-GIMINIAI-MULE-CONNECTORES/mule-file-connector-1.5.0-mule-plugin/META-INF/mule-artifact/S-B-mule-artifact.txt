@@ -1,0 +1,99 @@
+package org.mule.extension.file;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
+import java.io.IOException;
+import java.nio.file.*;
+import java.util.List;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+/**
+ * Metadata Conversion:
+ * Name: File Connector
+ * Version: 1.5.0
+ * Target: Spring Boot / Java NIO
+ */
+@SpringBootApplication
+public class FileConnectorApplication {
+    public static void main(String[] args) {
+        SpringApplication.run(FileConnectorApplication.class, args);
+    }
+}
+
+/**
+ * Replaces: extensionModelLoaderDescriptor
+ * Initializes the internal FileConnector logic within the Spring Context.
+ */
+@Component
+class FileConnector {
+    private final String type = "org.mule.extension.file.internal.FileConnector";
+    private final String version = "1.5.0";
+
+    public FileConnector() {
+        System.out.println("Initializing " + type + " v" + version);
+    }
+}
+
+/**
+ * Replaces: classLoaderModelLoaderDescriptor & exportedPackages
+ * Defines metadata and system-wide file configurations.
+ */
+@Configuration
+class FileConfiguration {
+
+    @Bean
+    public List<String> exportedPackages() {
+        return List.of(
+            "org.mule.extension.file.api",
+            "org.mule.extension.file.common.api",
+            "org.mule.extension.file.common.api.matcher",
+            "org.mule.extension.file.api.subset"
+        );
+    }
+}
+
+/**
+ * Service layer representing File Operations (Read, Write, List, Move).
+ * Replaces the <file:read>, <file:write>, and <file:list> XML operations.
+ */
+@Service
+class FileOperationsService {
+
+    /**
+     * Replaces <file:read>
+     */
+    public String readFile(String path) throws IOException {
+        return Files.readString(Path.of(path));
+    }
+
+    /**
+     * Replaces <file:write>
+     */
+    public void writeFile(String path, String content) throws IOException {
+        Files.writeString(Path.of(path), content, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);
+        System.out.println("File written to: " + path);
+    }
+
+    /**
+     * Replaces <file:list>
+     * Implements basic filtering/matching logic found in 'file.common.api.matcher'.
+     */
+    public List<Path> listFiles(String directory, String globPattern) throws IOException {
+        try (Stream<Path> stream = Files.list(Paths.get(directory))) {
+            PathMatcher matcher = FileSystems.getDefault().getPathMatcher("glob:" + globPattern);
+            return stream.filter(matcher::matches).collect(Collectors.toList());
+        }
+    }
+
+    /**
+     * Replaces <file:move>
+     */
+    public void moveFile(String source, String target) throws IOException {
+        Files.move(Path.of(source), Path.of(target), StandardCopyOption.REPLACE_EXISTING);
+    }
+}

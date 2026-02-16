@@ -1,0 +1,81 @@
+import com.fasterxml.jackson.annotation.JsonInclude;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import java.util.List;
+
+/**
+ * Enumeration for the high-level response status.
+ */
+enum ResponseStatus {
+    SUCCESS, WARNING, ERROR
+}
+
+/**
+ * Enumeration for the severity level of individual result messages.
+ */
+enum Severity {
+    INFO, WARNING, ERROR
+}
+
+/**
+ * Represents a parameter associated with a result message.
+ */
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+class ResultParameter {
+    private String paramName;  // Required
+    private String paramValue; // Required
+}
+
+/**
+ * Detailed message containing information, warnings, or errors about the operation.
+ */
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+@JsonInclude(JsonInclude.Include.NON_NULL)
+class ResultMessage {
+    private Severity severity; // Required
+    private String code;       // Required
+    private String message;
+    private List<ResultParameter> parameters;
+}
+
+/**
+ * Root response object used for standard API feedback.
+ */
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+@JsonInclude(JsonInclude.Include.NON_NULL)
+class BasicResponse {
+    private ResponseStatus responseStatus; // Required
+    private List<ResultMessage> resultMessages;
+}
+
+/**
+ * Example Spring Boot Controller demonstrating the usage of BasicResponse.
+ */
+@org.springframework.web.bind.annotation.RestController
+@org.springframework.web.bind.annotation.RequestMapping("/api")
+class ResponseController {
+
+    @org.springframework.web.bind.annotation.GetMapping("/status")
+    public org.springframework.http.ResponseEntity<BasicResponse> getStatus() {
+        ResultMessage message = new ResultMessage(
+            Severity.INFO, 
+            "200", 
+            "Operation completed successfully", 
+            null
+        );
+
+        BasicResponse response = new BasicResponse(
+            ResponseStatus.SUCCESS, 
+            java.util.List.of(message)
+        );
+
+        return org.springframework.http.ResponseEntity.ok(response);
+    }
+}

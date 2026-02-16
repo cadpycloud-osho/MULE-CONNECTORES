@@ -1,0 +1,86 @@
+package com.example.channel;
+
+import lombok.Data;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.stereotype.Component;
+import java.util.List;
+
+@SpringBootApplication
+public class ChannelCamelApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(ChannelCamelApplication.class, args);
+    }
+
+    @Component
+    public class ChannelRoute extends RouteBuilder {
+
+        @Override
+        public void configure() throws Exception {
+
+            // Configure REST DSL
+            restConfiguration()
+                .component("servlet")
+                .bindingMode(RestBindingMode.json)
+                .apiContextPath("/api-doc");
+
+            // Define the REST service based on the new Schema
+            rest("/api/channel-template")
+                .post()
+                    .type(Schema.class)
+                    .outType(Schema.class)
+                    .to("direct:processTemplate")
+                
+                .get("/test")
+                    .outType(String.class)
+                    .to("direct:testEndpoint");
+
+            // Route Logic
+            from("direct:processTemplate")
+                .log("Processing Definition Key: ${body.definitionKey}")
+                .log("Name: ${body.name}")
+                .setBody(body());
+
+            from("direct:testEndpoint")
+                .transform().constant("Channel Template Application Running with New Schema");
+        }
+    }
+
+    // ================= MODELS (Mapped from JSON Schema) =================
+
+    @Data
+    public static class Schema {
+        private String definitionKey;
+        private String status;
+        private String name;
+        private String description;
+        private String classification;
+        private Content content;
+        private Subscriptions subscriptions;
+        private Options options;
+    }
+
+    @Data
+    public static class Content {
+        private String customerKey;
+    }
+
+    @Data
+    public static class Subscriptions {
+        private String list;
+        private String dataExtension;
+        private Boolean autoAddSubscriber;
+        private Boolean updateSubscriber;
+    }
+
+    @Data
+    public static class Options {
+        private Boolean trackLinks;
+        private List<String> cc;
+        private List<String> bcc;
+        private Boolean createJourney;
+    }
+}

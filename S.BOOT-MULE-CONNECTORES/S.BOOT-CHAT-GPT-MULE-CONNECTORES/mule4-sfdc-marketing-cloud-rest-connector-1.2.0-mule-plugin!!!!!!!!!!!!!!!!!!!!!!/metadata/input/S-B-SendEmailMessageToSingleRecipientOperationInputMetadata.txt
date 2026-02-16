@@ -1,0 +1,66 @@
+package com.example.single;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import lombok.Data;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.Map;
+
+@SpringBootApplication
+@Validated
+public class SingleSendApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(SingleSendApplication.class, args);
+    }
+
+    // ================= CONTROLLER =================
+
+    @RestController
+    @RequestMapping("/api/single-send")
+    public static class SingleSendController {
+
+        @PostMapping
+        public ResponseEntity<SingleSendRequest> send(
+                @Valid @RequestBody SingleSendRequest request) {
+            return ResponseEntity.ok(request);
+        }
+
+        @GetMapping("/test")
+        public String test() {
+            return "Single Send Application Running";
+        }
+    }
+
+    // ================= ROOT MODEL =================
+
+    @Data
+    public static class SingleSendRequest {
+
+        @NotBlank
+        private String definitionKey;
+
+        @NotNull
+        @Valid
+        private Recipient recipient;
+    }
+
+    // ================= RECIPIENT =================
+
+    @Data
+    public static class Recipient {
+
+        @NotBlank
+        private String contactKey;
+
+        private String to;
+
+        private Map<String, Object> attributes;
+    }
+}

@@ -1,0 +1,143 @@
+package com.example.camel;
+
+import com.mongodb.client.MongoClient;
+import com.mongodb.client.MongoClients;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.component.mongodb.MongoDbConstants;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.bson.Document;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.annotation.Bean;
+
+import java.util.HashMap;
+import java.util.Map;
+
+@SpringBootApplication
+public class MongoCamelApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(MongoCamelApplication.class, args);
+    }
+
+    // ===================== MONGO CLIENT =====================
+
+    @Bean(name = "mongoBean")
+    public MongoClient mongoClient() {
+        return MongoClients.create("mongodb://localhost:27017");
+    }
+
+    // ===================== ROUTES =====================
+
+    @Bean
+    public RouteBuilder mongoRoutes() {
+
+        return new RouteBuilder() {
+
+            @Override
+            public void configure() {
+
+                restConfiguration()
+                        .component("servlet")
+                        .bindingMode(RestBindingMode.json);
+
+                // ================= INSERT =================
+
+                rest("/mongo")
+                        .post("/insert")
+                        .route()
+                        .process(exchange -> {
+                            Map<String, Object> body =
+                                    exchange.getIn().getBody(Map.class);
+                            exchange.getIn().setBody(new Document(body));
+                            exchange.getIn().setHeader(
+                                    MongoDbConstants.OPERATION, "insert");
+                        })
+                        .to("mongodb:mongoBean?database=testdb&collection=users")
+                        .endRest();
+
+                // ================= FIND =================
+
+                rest("/mongo")
+                        .get("/find")
+                        .route()
+                        .setHeader(MongoDbConstants.OPERATION, constant("findAll"))
+                        .to("mongodb:mongoBean?database=testdb&collection=users")
+                        .endRest();
+
+                // ================= UPDATE =================
+
+                rest("/mongo")
+                        .put("/update/{id}")
+                        .route()
+                        .process(exchange -> {
+
+                            String id = exchange.getIn().getHeader("id", String.class);
+                            Map<String, Object> body =
+                                    exchange.getIn().getBody(Map.class);
+
+                            Document query = new Document("_id", id);
+                            Document update =
+                                    new Document("$set", new Document(body));
+
+                            exchange.getIn().setHeader(
+                                    MongoDbConstants.CRITERIA, query);
+                            exchange.getIn().setBody(update);
+                            exchange.getIn().setHeader(
+                                    MongoDbConstants.OPERATION, "update");
+                        })
+                        .to("mongodb:mongoBean?database=testdb&collection=users")
+                        .endRest();
+
+                // ================= DELETE =================
+
+                rest("/mongo")
+                        .delete("/delete/{id}")
+                        .route()
+                        .process(exchange -> {
+                            String id = exchange.getIn().getHeader("id", String.class);
+                            Document query = new Document("_id", id);
+
+                            exchange.getIn().setHeader(
+                                    MongoDbConstants.CRITERIA, query);
+                            exchange.getIn().setHeader(
+                                    MongoDbConstants.OPERATION, "remove");
+                        })
+                        .to("mongodb:mongoBean?database=testdb&collection=users")
+                        .endRest();
+
+                // ================= COUNT =================
+
+                rest("/mongo")
+                        .get("/count")
+                        .route()
+                        .setHeader(MongoDbConstants.OPERATION, constant("count"))
+                        .to("mongodb:mongoBean?database=testdb&collection=users")
+                        .endRest();
+            }
+        };
+    }
+}
+
+Required Dependencies:
+
+<dependency>
+    <groupId>org.apache.camel.springboot</groupId>
+    <artifactId>camel-spring-boot-starter</artifactId>
+</dependency>
+
+<dependency>
+    <groupId>org.apache.camel.springboot</groupId>
+    <artifactId>camel-servlet-starter</artifactId>
+</dependency>
+
+<dependency>
+    <groupId>org.apache.camel.springboot</groupId>
+    <artifactId>camel-mongodb-starter</artifactId>
+</dependency>
+
+<dependency>
+    <groupId>org.mongodb</groupId>
+    <artifactId>mongodb-driver-sync</artifactId>
+</dependency>
+

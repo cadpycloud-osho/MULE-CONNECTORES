@@ -1,0 +1,122 @@
+package com.example.email;
+
+import com.fasterxml.jackson.annotation.JsonProperty;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import lombok.Data;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.*;
+
+@SpringBootApplication
+@Validated
+public class EmailSendApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(EmailSendApplication.class, args);
+    }
+
+    // ================= CONTROLLER =================
+
+    @RestController
+    @RequestMapping("/api/email-send")
+    public static class EmailSendController {
+
+        @PostMapping
+        public ResponseEntity<EmailSendRequest> sendEmail(
+                @Valid @RequestBody EmailSendRequest request) {
+            return ResponseEntity.ok(request);
+        }
+
+        @GetMapping("/test")
+        public String test() {
+            return "Email Send Application Running";
+        }
+    }
+
+    // ================= ROOT MODEL =================
+
+    @Data
+    public static class EmailSendRequest {
+
+        @JsonProperty("From")
+        @Valid
+        private From from;
+
+        @JsonProperty("To")
+        @NotNull
+        @Valid
+        private To to;
+
+        @JsonProperty("Options")
+        @Valid
+        private Options options;
+    }
+
+    // ================= FROM =================
+
+    @Data
+    public static class From {
+
+        @JsonProperty("Address")
+        private String address;
+
+        @JsonProperty("Name")
+        private String name;
+    }
+
+    // ================= TO =================
+
+    @Data
+    public static class To {
+
+        @JsonProperty("Address")
+        @NotBlank
+        private String address;
+
+        @JsonProperty("SubscriberKey")
+        @NotBlank
+        private String subscriberKey;
+
+        @JsonProperty("ContactAttributes")
+        @Valid
+        private ContactAttributes contactAttributes;
+    }
+
+    // ================= CONTACT ATTRIBUTES =================
+
+    @Data
+    public static class ContactAttributes {
+
+        @JsonProperty("SubscriberAttributes")
+        @Valid
+        private SubscriberAttributes subscriberAttributes;
+    }
+
+    // ================= SUBSCRIBER ATTRIBUTES =================
+
+    @Data
+    public static class SubscriberAttributes {
+
+        @JsonProperty("Region")
+        private String region;
+
+        @JsonProperty("City")
+        private String city;
+
+        @JsonProperty("State")
+        private String state;
+    }
+
+    // ================= OPTIONS =================
+
+    @Data
+    public static class Options {
+
+        @JsonProperty("RequestType")
+        private String requestType;
+    }
+}

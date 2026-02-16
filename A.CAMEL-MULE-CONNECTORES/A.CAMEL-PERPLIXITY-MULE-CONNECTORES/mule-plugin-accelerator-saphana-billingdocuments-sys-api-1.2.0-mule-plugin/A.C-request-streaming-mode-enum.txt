@@ -1,0 +1,180 @@
+import org.apache.camel.Exchange;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.impl.DefaultCamelContext;
+import org.apache.camel.component.jackson.JacksonDataFormat;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
+
+@JsonIgnoreProperties(ignoreUnknown = true)
+public class EnumSchema {
+    
+    @JsonProperty("$schema") private String schemaVersion;
+    @JsonProperty("$ref") private String rootRef;
+    @JsonProperty("definitions") private Definitions definitions;
+
+    public static class Definitions {
+        @JsonProperty("schema") private EnumSchemaDefinition schemaDefinition;
+        public EnumSchemaDefinition getSchema() { return schemaDefinition; }
+    }
+
+    public static class EnumSchemaDefinition {
+        @JsonProperty("enum") private String[] allowedValues;
+        public String[] getAllowedValues() { return allowedValues; }
+        
+        public boolean isValidValue(String value) {
+            if (allowedValues == null) return false;
+            for (String allowed : allowedValues) {
+                if (allowed.equals(value)) return true;
+            }
+            return false;
+        }
+    }
+
+    // Runtime data class for enum validation
+    public static class EnumValueData {
+        @JsonProperty("value") private String value;
+        
+        public boolean isValid(EnumSchemaDefinition schema) {
+            return schema != null && schema.isValidValue(value);
+        }
+    }
+}
+
+class EnumSchemaProcessor implements org.apache.camel.Processor {
+    @Override
+    public void process(Exchange exchange) throws Exception {
+        EnumSchema schema = exchange.getIn().getBody(EnumSchema.class);
+        EnumSchema.Definitions defs = schema.definitions;
+        String[] values = defs != null && defs.schemaDefinition != null ? 
+                         defs.schemaDefinition.getAllowedValues() : new String[0];
+        
+        System.out.println("\n=== 🎛️  Enum Schema Validator ===");
+        System.out.println("✅ Allowed Values: " + String.join(" | ", values));
+        System.out.println("📋 Valid: AUTO | ALWAYS | NEVER");
+        System.out.println("❌ Invalid: any other string");
+        
+        exchange.getIn().setHeader("enum.values", String.join(",", values));
+    }
+}
+
+class EnumValueProcessor implements org.apache.camel.Processor {
+    @Override
+    public void process(Exchange exchange) throws Exception {
+        EnumSchema.EnumValueData data = exchange.getIn().getBody(EnumSchema.EnumValueData.class);
+        EnumSchema schema = (EnumSchema) exchange.getProperty("schema");
+        
+        boolean valid = data.isValid(schema.definitions != null ? 
+                                   schema.definitions.schemaDefinition : null);
+        
+        System.out.println("\n🎯 Enum Validation:");
+        System.out.printf("Value: '%s' → %s%n", 
+                         data.value, valid ? "✅ VALID" : "❌ INVALID");
+        
+        exchange.getIn().setHeader("enum.valid", valid);
+        if (!valid) {
+            exchange.getIn().setHeader("error", "Invalid enum value: " + data.value);
+        }
+    }
+}
+
+class EnumSchemaRoute extends RouteBuilder {
+    @Override
+    public void configure() {
+        JacksonDataFormat schemaFormat = new JacksonDataFormat(EnumSchema.class);
+        JacksonDataFormat dataFormat = new JacksonDataFormat(EnumSchema.EnumValueData.class);
+        
+        from("direct:validateEnumSchema")
+            .routeId("enum-schema-route")
+            .unmarshal(schemaFormat)
+            .process(new EnumSchemaProcessor())
+            .marshal(schemaFormat)
+            .to("log:schema");
+            
+        from("direct:validateEnumValue")
+            .routeId("enum-value-route")
+            .unmarshal(dataFormat)
+            .process(exchange -> {
+                // Store schema in exchange property for validation
+                String schemaJson = """
+                {
+                  "$schema": "http://json-schema.org/draft-04/schema#",
+                  "$ref": "#/definitions/schema",
+                  "definitions": {
+                    "schema": {
+                      "enum": ["AUTO", "ALWAYS", "NEVER"]
+                    }
+                  }
+                }
+                """;
+                EnumSchema schema = new JacksonDataFormat(EnumSchema.class)
+                    .getUnmarshalType().getConstructor().newInstance();
+                exchange.setProperty("schema", schema);
+            })
+            .process(new EnumValueProcessor())
+            .choice()
+                .when(header("enum.valid").isEqualTo(true))
+                    .to("log:valid")
+                .otherwise()
+                    .to("log:invalid");
+    }
+}
+
+public class EnumSchemaCamelApp {
+    public static void main(String[] args) throws Exception {
+        DefaultCamelContext context = new DefaultCamelContext();
+        context.addRoutes(new EnumSchemaRoute());
+        context.start();
+        
+        System.out.println("🚀 Enum Schema Validator Ready");
+        
+        // Process schema
+        String schemaJson = """
+        {
+          "$schema": "http://json-schema.org/draft-04/schema#",
+          "$ref": "#/definitions/schema",
+          "definitions": {
+            "schema": {
+              "enum": ["AUTO", "ALWAYS", "NEVER"]
+            }
+          }
+        }
+        """;
+        
+        // Test valid enum values
+        String[] validTests = {"AUTO", "ALWAYS", "NEVER"};
+        String[] invalidTests = {"OFF", "ON", "SOMETIMES", ""};
+        
+        context.createProducerTemplate().sendBody("direct:validateEnumSchema", schemaJson);
+        
+        // Test valid values
+        for (String value : validTests) {
+            String testJson = "{\"value\":\"" + value + "\"}";
+            context.createProducerTemplate().sendBody("direct:validateEnumValue", testJson);
+        }
+        
+        // Test invalid values
+        for (String value : invalidTests) {
+            String testJson = "{\"value\":\"" + value + "\"}";
+            context.createProducerTemplate().sendBody("direct:validateEnumValue", testJson);
+        }
+        
+        Thread.sleep(2000);
+        context.stop();
+    }
+}
+
+
+Maven Dependencies:
+
+<dependencies>
+    <dependency>
+        <groupId>org.apache.camel</groupId>
+        <artifactId>camel-core</artifactId>
+        <version>4.8.0</version>
+    </dependency>
+    <dependency>
+        <groupId>org.apache.camel</groupId>
+        <artifactId>camel-jackson</artifactId>
+        <version>4.8.0</version>
+    </dependency>
+</dependencies>

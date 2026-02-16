@@ -1,0 +1,214 @@
+package com.enterprise.camel;
+
+import org.apache.camel.*;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.impl.DefaultCamelContext;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.apache.camel.processor.aggregate.AggregationStrategy;
+import org.apache.camel.support.processor.idempotent.MemoryIdempotentRepository;
+import org.apache.camel.component.jackson.JacksonDataFormat;
+
+import java.util.*;
+
+public class EnterpriseOrderCamelApp {
+
+    public static void main(String[] args) throws Exception {
+
+        CamelContext context = new DefaultCamelContext();
+
+        // Idempotent Repository
+        MemoryIdempotentRepository repo =
+                MemoryIdempotentRepository.memoryIdempotentRepository(2000);
+
+        context.addRoutes(new RouteBuilder() {
+            @Override
+            public void configure() {
+
+                JacksonDataFormat jackson = new JacksonDataFormat(Map.class);
+
+                // ============================================================
+                // GLOBAL ERROR HANDLING
+                // ============================================================
+
+                errorHandler(deadLetterChannel("direct:dlq")
+                        .maximumRedeliveries(3)
+                        .redeliveryDelay(2000)
+                        .retryAttemptedLogLevel(LoggingLevel.WARN));
+
+                onException(ValidationException.class)
+                        .handled(true)
+                        .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(400))
+                        .setBody(simple("{\"status\":\"FAIL\",\"message\":\"Validation Failed\"}"));
+
+                onException(Exception.class)
+                        .handled(true)
+                        .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(500))
+                        .setBody(simple("{\"status\":\"ERROR\",\"message\":\"Internal Server Error\"}"));
+
+                // ============================================================
+                // REST CONFIG
+                // ============================================================
+
+                restConfiguration()
+                        .component("netty-http")
+                        .host("0.0.0.0")
+                        .port(8080)
+                        .bindingMode(RestBindingMode.off);
+
+                rest("/enterprise/orders")
+                        .post()
+                        .consumes("application/json")
+                        .produces("application/json")
+                        .to("direct:order-entry");
+
+                // ============================================================
+                // MAIN ENTRY ROUTE
+                // ============================================================
+
+                from("direct:order-entry")
+                        .routeId("enterprise-order-entry")
+
+                        // Correlation ID
+                        .process(e -> {
+                            String correlationId = UUID.randomUUID().toString();
+                            e.getIn().setHeader("X-Correlation-ID", correlationId);
+                        })
+
+                        .log("Incoming Order | CorrelationId=${header.X-Correlation-ID}")
+
+                        // JSON Validation (Schema file should exist in resources)
+                        .to("json-validator:create-order-request-data-schema.json")
+
+                        .unmarshal(jackson)
+
+                        // Idempotent check based on orderNumber
+                        .idempotentConsumer(simple("${body[orderNumber]}"), repo)
+                        .skipDuplicate(true)
+
+                        .to("direct:validate-business")
+
+                        .to("direct:process-line-items")
+
+                        .to("direct:build-response");
+
+                // ============================================================
+                // BUSINESS VALIDATION
+                // ============================================================
+
+                from("direct:validate-business")
+                        .routeId("business-validation")
+                        .process(exchange -> {
+
+                            Map<String, Object> body =
+                                    exchange.getIn().getBody(Map.class);
+
+                            if (body.get("id") == null)
+                                throw new ValidationException(exchange, "id is required");
+
+                            if (body.get("orderNumber") == null)
+                                throw new ValidationException(exchange, "orderNumber required");
+
+                            if (body.get("requestedStartDate") == null)
+                                throw new ValidationException(exchange, "requestedStartDate required");
+                        });
+
+                // ============================================================
+                // SPLITTER + PARALLEL PROCESSING
+                // ============================================================
+
+                from("direct:process-line-items")
+                        .routeId("line-item-processor")
+                        .split(simple("${body[orderLineItems]}"))
+                        .parallelProcessing()
+                        .aggregationStrategy(new OrderAggregationStrategy())
+                        .to("direct:single-line-item");
+
+                from("direct:single-line-item")
+                        .routeId("single-line-item-processor")
+                        .process(exchange -> {
+
+                            Map<String, Object> item =
+                                    exchange.getIn().getBody(Map.class);
+
+                            // Simulated enterprise logic
+                            if (item.get("orderProductNumber") == null) {
+                                throw new ValidationException(exchange,
+                                        "orderProductNumber missing");
+                            }
+
+                            // Example calculation
+                            Double totalPrice = 0.0;
+                            if (item.get("totalPrice") != null) {
+                                totalPrice =
+                                        Double.valueOf(item.get("totalPrice").toString());
+                            }
+
+                            exchange.getIn().setHeader("LINE_TOTAL", totalPrice);
+                        });
+
+                // ============================================================
+                // RESPONSE BUILDER
+                // ============================================================
+
+                from("direct:build-response")
+                        .routeId("response-builder")
+                        .process(exchange -> {
+
+                            Map<String, Object> order =
+                                    exchange.getIn().getBody(Map.class);
+
+                            Map<String, Object> response = new LinkedHashMap<>();
+                            response.put("status", "SUCCESS");
+                            response.put("orderNumber", order.get("orderNumber"));
+                            response.put("correlationId",
+                                    exchange.getIn().getHeader("X-Correlation-ID"));
+                            response.put("message",
+                                    "Enterprise Order Processed Successfully");
+
+                            exchange.getIn().setBody(response);
+                        })
+                        .marshal(jackson);
+
+                // ============================================================
+                // DEAD LETTER ROUTE
+                // ============================================================
+
+                from("direct:dlq")
+                        .routeId("dead-letter-route")
+                        .log(LoggingLevel.ERROR,
+                                "Message moved to DLQ | CorrelationId=${header.X-Correlation-ID}");
+            }
+        });
+
+        context.start();
+        System.out.println("Enterprise Apache Camel Order Service Running on port 8080");
+        Thread.sleep(Long.MAX_VALUE);
+        context.stop();
+    }
+
+    // ============================================================
+    // AGGREGATION STRATEGY
+    // ============================================================
+
+    static class OrderAggregationStrategy implements AggregationStrategy {
+
+        @Override
+        public Exchange aggregate(Exchange oldExchange, Exchange newExchange) {
+
+            if (oldExchange == null) {
+                return newExchange;
+            }
+
+            Double oldTotal =
+                    oldExchange.getIn().getHeader("LINE_TOTAL", Double.class);
+            Double newTotal =
+                    newExchange.getIn().getHeader("LINE_TOTAL", Double.class);
+
+            oldExchange.getIn().setHeader("LINE_TOTAL",
+                    (oldTotal == null ? 0 : oldTotal)
+                            + (newTotal == null ? 0 : newTotal));
+
+            return oldExchange;
+        }
+    }
+}

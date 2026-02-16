@@ -1,0 +1,121 @@
+package com.example.billing;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
+
+import java.math.BigDecimal;
+import java.util.List;
+
+/**
+ * Root DTO representing an array of BillingDocument
+ */
+public class BillingDocumentListDTO {
+
+    @Valid
+    private List<BillingDocument> documents;
+
+    public BillingDocumentListDTO() {
+    }
+
+    public BillingDocumentListDTO(List<BillingDocument> documents) {
+        this.documents = documents;
+    }
+
+    public List<BillingDocument> getDocuments() {
+        return documents;
+    }
+
+    public void setDocuments(List<BillingDocument> documents) {
+        this.documents = documents;
+    }
+
+    /**
+     * BillingDocument model
+     */
+    public static class BillingDocument {
+
+        private String billingId;
+
+        private String customerId;
+
+        @DecimalMin(value = "0.0", inclusive = true)
+        @Digits(integer = 15, fraction = 2)
+        private BigDecimal netValue;
+
+        @DecimalMin(value = "0.0", inclusive = true)
+        @Digits(integer = 15, fraction = 2)
+        private BigDecimal taxValue;
+
+        @DecimalMin(value = "0.0", inclusive = true)
+        @Digits(integer = 15, fraction = 2)
+        private BigDecimal grossValue;
+
+        private List<String> billingDocumentItems;
+
+        public BillingDocument() {
+        }
+
+        public BillingDocument(String billingId,
+                               String customerId,
+                               BigDecimal netValue,
+                               BigDecimal taxValue,
+                               BigDecimal grossValue,
+                               List<String> billingDocumentItems) {
+            this.billingId = billingId;
+            this.customerId = customerId;
+            this.netValue = netValue;
+            this.taxValue = taxValue;
+            this.grossValue = grossValue;
+            this.billingDocumentItems = billingDocumentItems;
+        }
+
+        public String getBillingId() {
+            return billingId;
+        }
+
+        public void setBillingId(String billingId) {
+            this.billingId = billingId;
+        }
+
+        public String getCustomerId() {
+            return customerId;
+        }
+
+        public void setCustomerId(String customerId) {
+            this.customerId = customerId;
+        }
+
+        public BigDecimal getNetValue() {
+            return netValue;
+        }
+
+        public void setNetValue(BigDecimal netValue) {
+            this.netValue = netValue;
+        }
+
+        public BigDecimal getTaxValue() {
+            return taxValue;
+        }
+
+        public void setTaxValue(BigDecimal taxValue) {
+            this.taxValue = taxValue;
+        }
+
+        public BigDecimal getGrossValue() {
+            return grossValue;
+        }
+
+        public void setGrossValue(BigDecimal grossValue) {
+            this.grossValue = grossValue;
+        }
+
+        public List<String> getBillingDocumentItems() {
+            return billingDocumentItems;
+        }
+
+        public void setBillingDocumentItems(List<String> billingDocumentItems) {
+            this.billingDocumentItems = billingDocumentItems;
+        }
+    }
+}

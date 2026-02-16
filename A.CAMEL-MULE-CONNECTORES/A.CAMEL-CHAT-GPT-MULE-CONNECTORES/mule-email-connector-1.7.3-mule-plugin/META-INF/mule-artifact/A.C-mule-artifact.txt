@@ -1,0 +1,87 @@
+package com.example.camel.email;
+
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.main.Main;
+
+import javax.activation.DataHandler;
+import javax.mail.util.ByteArrayDataSource;
+
+public class CamelEmailApp {
+
+    public static void main(String[] args) throws Exception {
+
+        Main main = new Main();
+
+        main.configure().addRoutesBuilder(new RouteBuilder() {
+            @Override
+            public void configure() {
+
+                // ================= GLOBAL ERROR HANDLING =================
+                onException(Exception.class)
+                        .handled(true)
+                        .log("Email Error: ${exception.message}");
+
+                // ================= SEND EMAIL =================
+                from("direct:sendEmail")
+                        .setHeader("To", constant("receiver@example.com"))
+                        .setHeader("From", constant("sender@example.com"))
+                        .setHeader("Subject", constant("Test Email from Camel"))
+                        .process(exchange -> {
+                            exchange.getMessage().setBody("Hello from Apache Camel Email!");
+
+                            // Add attachment
+                            ByteArrayDataSource ds =
+                                    new ByteArrayDataSource("Sample Attachment Content", "text/plain");
+
+                            exchange.getMessage().addAttachment(
+                                    "sample.txt",
+                                    new DataHandler(ds)
+                            );
+                        })
+                        .to("smtp://smtp.gmail.com:587"
+                                + "?username=YOUR_EMAIL@gmail.com"
+                                + "&password=YOUR_APP_PASSWORD"
+                                + "&mail.smtp.auth=true"
+                                + "&mail.smtp.starttls.enable=true");
+
+                // ================= RECEIVE EMAIL (IMAP) =================
+                from("imaps://imap.gmail.com:993"
+                        + "?username=YOUR_EMAIL@gmail.com"
+                        + "&password=YOUR_APP_PASSWORD"
+                        + "&delete=false"
+                        + "&unseen=true")
+                        .routeId("email-consumer")
+                        .log("Received Email From: ${header.From}")
+                        .log("Subject: ${header.Subject}")
+                        .log("Body: ${body}");
+            }
+        });
+
+        main.start();
+
+        // Trigger send
+        main.getCamelContext()
+                .createProducerTemplate()
+                .sendBody("direct:sendEmail", null);
+
+        Thread.sleep(60000); // keep app alive for email polling
+        main.stop();
+    }
+}
+
+
+
+Required Maven Dependencies:
+
+<dependency>
+    <groupId>org.apache.camel</groupId>
+    <artifactId>camel-main</artifactId>
+    <version>4.4.0</version>
+</dependency>
+
+<dependency>
+    <groupId>org.apache.camel</groupId>
+    <artifactId>camel-mail</artifactId>
+    <version>4.4.0</version>
+</dependency>
+

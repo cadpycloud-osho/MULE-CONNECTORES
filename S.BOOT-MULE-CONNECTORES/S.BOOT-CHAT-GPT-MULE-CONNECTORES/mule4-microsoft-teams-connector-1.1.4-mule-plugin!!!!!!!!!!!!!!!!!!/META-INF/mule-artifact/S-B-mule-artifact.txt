@@ -1,0 +1,91 @@
+package com.example.teams;
+
+import lombok.Data;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@SpringBootApplication
+public class TeamsConnectorApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(TeamsConnectorApplication.class, args);
+    }
+
+    // ================= CONTROLLER =================
+
+    @RestController
+    @RequestMapping("/api/connector")
+    public static class ConnectorController {
+
+        @PostMapping
+        public ResponseEntity<MuleConnectorConfig> receiveConfig(
+                @RequestBody MuleConnectorConfig config) {
+            return ResponseEntity.ok(config);
+        }
+
+        @GetMapping("/test")
+        public String test() {
+            return "Teams Connector Application Running";
+        }
+    }
+
+    // ================= MODELS =================
+
+    @Data
+    public static class MuleConnectorConfig {
+
+        private ExtensionModelLoaderDescriptor extensionModelLoaderDescriptor;
+        private License license;
+        private String name;
+        private String requiredProduct;
+        private ClassLoaderModelLoaderDescriptor classLoaderModelLoaderDescriptor;
+        private BundleDescriptorLoader bundleDescriptorLoader;
+        private String minMuleVersion;
+    }
+
+    @Data
+    public static class ExtensionModelLoaderDescriptor {
+        private String id;
+        private ExtensionAttributes attributes;
+    }
+
+    @Data
+    public static class ExtensionAttributes {
+        private String type;
+        private String version;
+    }
+
+    @Data
+    public static class License {
+        private Boolean allowsEvaluation;
+    }
+
+    @Data
+    public static class ClassLoaderModelLoaderDescriptor {
+        private String id;
+        private ClassLoaderAttributes attributes;
+    }
+
+    @Data
+    public static class ClassLoaderAttributes {
+        private List<String> privilegedExportedPackages;
+        private List<String> privilegedArtifactIds;
+        private List<String> exportedPackages;
+        private List<String> exportedResources;
+    }
+
+    @Data
+    public static class BundleDescriptorLoader {
+        private String id;
+        private BundleAttributes attributes;
+    }
+
+    @Data
+    public static class BundleAttributes {
+        // Empty object in your JSON
+    }
+}

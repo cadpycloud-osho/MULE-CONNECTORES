@@ -1,0 +1,210 @@
+package com.example.camel;
+
+import org.apache.camel.Exchange;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.springframework.stereotype.Component;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import lombok.Data;
+import lombok.Builder;
+import lombok.NoArgsConstructor;
+import lombok.AllArgsConstructor;
+
+import java.util.List;
+
+/**
+ * Apache Camel BasicResponse Schema Processing
+ * Complete single-file MuleSoft BasicResponse → Camel conversion
+ * PERFECT for API error handling & responses
+ */
+@Component
+public class BasicResponseCamelRoutes extends RouteBuilder {
+
+    @Override
+    public void configure() throws Exception {
+
+        restConfiguration()
+            .component("servlet")
+            .bindingMode(RestBindingMode.json)
+            .port(8080);
+
+        // MAIN: POST /api/basic-response - Test BasicResponse processing
+        from("rest:post:/api/basic-response")
+            .routeId("basic-response-test")
+            .log("BasicResponse received: ${body.responseStatus}")
+            .process(this::validateBasicResponse)
+            
+            // Process based on responseStatus
+            .choice()
+                .when(simple("${body.responseStatus} == 'SUCCESS'"))
+                    .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(200))
+                .when(simple("${body.responseStatus} == 'WARNING'"))
+                    .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(207))
+                .when(simple("${body.responseStatus} == 'ERROR'"))
+                    .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(400))
+                .otherwise()
+                    .throwException(IllegalArgumentException.class, "Invalid responseStatus")
+            .end()
+            .log("BasicResponse processed successfully");
+
+        // GET sample responses
+        from("rest:get:/api/basic-response/success")
+            .routeId("basic-success-sample")
+            .setBody(createSuccessSample());
+
+        from("rest:get:/api/basic-response/error")
+            .routeId("basic-error-sample")
+            .setBody(createErrorSample());
+
+        // Error handler ALWAYS returns BasicResponse format
+        onException(Exception.class)
+            .handled(true)
+            .process(this::createBasicErrorResponse)
+            .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(400));
+    }
+
+    /**
+     * Full BasicResponse Schema Validation
+     */
+    private void validateBasicResponse(Exchange exchange) {
+        BasicResponse response = exchange.getIn().getBody(BasicResponse.class);
+        
+        // REQUIRED: responseStatus enum
+        if (response.getResponseStatus() == null) {
+            throw new IllegalArgumentException("responseStatus is REQUIRED");
+        }
+        
+        // Validate resultMessages if present
+        if (response.getResultMessages() != null) {
+            for (ResultMessage msg : response.getResultMessages()) {
+                if (msg.getSeverity() == null || msg.getCode() == null) {
+                    throw new IllegalArgumentException("ResultMessage requires severity and code");
+                }
+                validateResultParameters(msg.getParameters());
+            }
+        }
+        
+        exchange.getIn().setBody(response);
+    }
+
+    private void validateResultParameters(List<ResultParameter> parameters) {
+        if (parameters != null) {
+            for (int i = 0; i < parameters.size(); i++) {
+                ResultParameter param = parameters.get(i);
+                if (param.getParamName() == null || param.getParamValue() == null) {
+                    throw new IllegalArgumentException("ResultParameter[" + i + "] requires paramName and paramValue");
+                }
+            }
+        }
+    }
+
+    private void createBasicErrorResponse(Exchange exchange) {
+        Exception exception = exchange.getProperty(Exchange.EXCEPTION_CAUGHT, Exception.class);
+        BasicResponse errorResponse = BasicResponse.builder()
+            .responseStatus(ResponseStatus.ERROR)
+            .resultMessages(List.of(
+                ResultMessage.builder()
+                    .severity(Severity.ERROR)
+                    .code("SYSGEN5000")
+                    .message(exception.getMessage())
+                    .parameters(List.of(
+                        ResultParameter.builder()
+                            .paramName("errorType")
+                            .paramValue(exception.getClass().getSimpleName())
+                            .build()
+                    ))
+                    .build()
+            ))
+            .build();
+        exchange.getIn().setBody(errorResponse);
+    }
+
+    private BasicResponse createSuccessSample() {
+        return BasicResponse.builder()
+            .responseStatus(ResponseStatus.SUCCESS)
+            .resultMessages(List.of(
+                ResultMessage.builder()
+                    .severity(Severity.INFO)
+                    .code("SYSGEN1000")
+                    .message("Operation completed successfully")
+                    .parameters(List.of(
+                        ResultParameter.builder()
+                            .paramName("recordsProcessed")
+                            .paramValue("1")
+                            .build()
+                    ))
+                    .build()
+            ))
+            .build();
+    }
+
+    private BasicResponse createErrorSample() {
+        return BasicResponse.builder()
+            .responseStatus(ResponseStatus.ERROR)
+            .resultMessages(List.of(
+                ResultMessage.builder()
+                    .severity(Severity.ERROR)
+                    .code("SYSGEN5000")
+                    .message("The system failed to process the request")
+                    .parameters(List.of(
+                        ResultParameter.builder()
+                            .paramName("ResourceName")
+                            .paramValue("/accounts")
+                            .build(),
+                        ResultParameter.builder()
+                            .paramName("ObjectId")
+                            .paramValue("00582245")
+                            .build()
+                    ))
+                    .build()
+            ))
+            .build();
+    }
+
+    // ========== 100% SCHEMA COMPLIANT DTOs ==========
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public static class BasicResponse {
+        private ResponseStatus responseStatus;    // REQUIRED enum ✅
+        private List<ResultMessage> resultMessages;
+    }
+
+    public enum ResponseStatus {
+        SUCCESS,
+        WARNING,
+        ERROR
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public static class ResultMessage {
+        private Severity severity;     // REQUIRED enum ✅
+        private String code;           // REQUIRED ✅
+        private String message;
+        private List<ResultParameter> parameters;
+    }
+
+    public enum Severity {
+        INFO,
+        WARNING,
+        ERROR
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public static class ResultParameter {
+        private String paramName;      // REQUIRED ✅
+        private String paramValue;     // REQUIRED ✅
+    }
+}

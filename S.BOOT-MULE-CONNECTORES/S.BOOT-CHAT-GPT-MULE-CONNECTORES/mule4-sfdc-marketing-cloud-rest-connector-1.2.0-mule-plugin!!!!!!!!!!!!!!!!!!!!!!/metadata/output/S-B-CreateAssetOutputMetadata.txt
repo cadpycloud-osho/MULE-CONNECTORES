@@ -1,0 +1,189 @@
+package com.example.asset;
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import jakarta.validation.Valid;
+import lombok.Data;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+import java.util.Map;
+
+@SpringBootApplication
+public class AssetApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(AssetApplication.class, args);
+    }
+
+    // ================= CONTROLLER =================
+
+    @RestController
+    @RequestMapping("/api/assets")
+    public static class AssetController {
+
+        @PostMapping
+        public ResponseEntity<Asset> createAsset(@Valid @RequestBody Asset asset) {
+            return ResponseEntity.ok(asset);
+        }
+
+        @GetMapping("/health")
+        public String health() {
+            return "Asset Service Running";
+        }
+    }
+
+    // ================= ROOT ASSET MODEL =================
+
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class Asset {
+
+        private Integer id;
+        private String customerKey;
+        private String objectID;
+        private String contentType;
+
+        @Valid
+        private AssetType assetType;
+
+        private String name;
+
+        @Valid
+        private User owner;
+
+        private String createdDate;
+        @Valid
+        private User createdBy;
+
+        private String modifiedDate;
+        @Valid
+        private User modifiedBy;
+
+        private Integer enterpriseId;
+        private Integer memberId;
+
+        @Valid
+        private Status status;
+
+        @Valid
+        private Thumbnail thumbnail;
+
+        @Valid
+        private Category category;
+
+        @Valid
+        private Views views;
+
+        private List<String> availableViews;
+
+        @Valid
+        private AssetData data;
+
+        @Valid
+        private LegacyData legacyData;
+
+        private Integer modelVersion;
+    }
+
+    // ================= COMMON OBJECTS =================
+
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class AssetType {
+        private Integer id;
+        private String name;
+        private String displayName;
+    }
+
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class User {
+        private Integer id;
+        private String email;
+        private String name;
+        private String userid;
+    }
+
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class Status {
+        private Integer id;
+        private String name;
+    }
+
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class Thumbnail {
+        private String thumbnailUrl;
+    }
+
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class Category {
+        private Integer id;
+        private String name;
+        private Integer parentId;
+    }
+
+    // ================= VIEWS =================
+
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class Views {
+        private ViewHtml html;
+        private ViewText text;
+        private ViewText subjectline;
+        private ViewHtml preheader;
+    }
+
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class ViewHtml {
+        private Map<String, Object> thumbnail;
+        private Integer modelVersion;
+    }
+
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class ViewText {
+        private Map<String, Object> thumbnail;
+        private String content;
+        private Integer modelVersion;
+    }
+
+    // ================= DATA =================
+
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class AssetData {
+        private EmailData email;
+        private ViewText text;
+        private ViewText subjectline;
+        private ViewHtml preheader;
+    }
+
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class EmailData {
+        private EmailOptions options;
+        private LegacyData legacy;
+    }
+
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class EmailOptions {
+        private String characterEncoding;
+    }
+
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class LegacyData {
+        private Integer legacyId;
+        private String legacyKey;
+        private String legacyType;
+        private Integer legacyCategoryId;
+    }
+}

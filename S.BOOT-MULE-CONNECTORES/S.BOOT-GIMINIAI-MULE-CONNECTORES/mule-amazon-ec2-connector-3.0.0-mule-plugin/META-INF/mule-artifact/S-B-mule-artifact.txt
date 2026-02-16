@@ -1,0 +1,53 @@
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.beans.factory.annotation.Value;
+import software.amazon.awssdk.auth.credentials.DefaultCredentialsProvider;
+import software.amazon.awssdk.regions.Region;
+import software.amazon.awssdk.services.ec2.Ec2Client;
+
+/*
+ * This configuration replaces the Mule EC2 Connector v3.0.0.
+ * It uses the modern AWS SDK v2 for Java.
+ */
+
+@Configuration
+public class AmazonEC2Config {
+
+    @Value("${aws.region:us-east-1}")
+    private String region;
+
+    @Bean
+    public Ec2Client ec2Client() {
+        return Ec2Client.builder()
+                .region(Region.of(region))
+                .credentialsProvider(DefaultCredentialsProvider.create())
+                .build();
+    }
+}
+
+// Example Usage in a Service
+/*
+import org.springframework.stereotype.Service;
+import software.amazon.awssdk.services.ec2.model.DescribeInstancesRequest;
+import software.amazon.awssdk.services.ec2.model.DescribeInstancesResponse;
+
+@Service
+public class EC2Service {
+    private final Ec2Client ec2Client;
+
+    public EC2Service(Ec2Client ec2Client) {
+        this.ec2Client = ec2Client;
+    }
+
+    public void listInstances() {
+        DescribeInstancesRequest request = DescribeInstancesRequest.builder().build();
+        DescribeInstancesResponse response = ec2Client.describeInstances(request);
+        
+        response.reservations().forEach(reservation -> {
+            reservation.instances().forEach(instance -> {
+                System.out.println("Instance ID: " + instance.instanceId());
+            });
+        });
+    }
+}
+*/

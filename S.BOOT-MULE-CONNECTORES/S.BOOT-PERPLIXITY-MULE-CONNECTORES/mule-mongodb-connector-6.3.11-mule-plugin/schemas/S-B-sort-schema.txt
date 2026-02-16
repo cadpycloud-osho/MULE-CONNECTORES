@@ -1,0 +1,75 @@
+```java
+import com.fasterxml.jackson.annotation.JsonProperty;
+import io.swagger.v3.oas.annotations.media.Schema;
+
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
+@JsonInclude(JsonInclude.Include.NON_NULL)
+@Schema(description = "GridFS file sorting options")
+public class GridFSSortOptions {
+    
+    @Schema(description = "_id field sort direction", example = "DESC")
+    @JsonProperty("_id")
+    private SortDirection id;
+    
+    @Schema(description = "uploadDate field sort direction", example = "ASC")
+    @JsonProperty("uploadDate")
+    private SortDirection uploadDate;
+    
+    public enum SortDirection {
+        ASC,
+        DESC
+    }
+}
+```
+
+**MongoDB Repository Usage:**
+```java
+@Service
+public class GridFSService {
+    
+    public List<GridFSFile> findFiles(GridFSSortOptions sortOptions) {
+        Document sortDoc = new Document();
+        
+        if (sortOptions.getId() != null) {
+            sortDoc.append("_id", 
+                sortOptions.getId() == GridFSSortOptions.SortDirection.ASC ? 1 : -1);
+        }
+        
+        if (sortOptions.getUploadDate() != null) {
+            sortDoc.append("uploadDate", 
+                sortOptions.getUploadDate() == GridFSSortOptions.SortDirection.ASC ? 1 : -1);
+        }
+        
+        return gridFsTemplate.find(query).sort(sortDoc).into(new ArrayList<>());
+    }
+}
+```
+
+**Controller Example:**
+```java
+@RestController
+@RequestMapping("/gridfs")
+public class GridFSController {
+    
+    @GetMapping("/files")
+    public ResponseEntity<?> listFiles(@RequestBody GridFSSortOptions sortOptions) {
+        List<GridFSFile> files = gridFsService.findFiles(sortOptions);
+        return ResponseEntity.ok(files);
+    }
+}
+```
+
+**Sample Requests:**
+```json
+// Newest files first
+{ "uploadDate": "DESC" }
+
+// Oldest files first  
+{ "uploadDate": "ASC" }
+
+// ID ascending, then uploadDate descending
+{ "_id": "ASC", "uploadDate": "DESC" }
+```

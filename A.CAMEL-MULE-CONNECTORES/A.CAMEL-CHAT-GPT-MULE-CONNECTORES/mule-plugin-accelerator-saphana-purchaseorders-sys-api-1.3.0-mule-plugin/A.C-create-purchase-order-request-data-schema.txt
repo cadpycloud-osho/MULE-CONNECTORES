@@ -1,0 +1,175 @@
+package com.example.camel;
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import lombok.Data;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.annotation.Bean;
+
+import java.util.Date;
+import java.util.List;
+
+@SpringBootApplication
+public class PurchaseOrderCamelApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(PurchaseOrderCamelApplication.class, args);
+    }
+
+    // ============================
+    // ========== ROUTES ==========
+    // ============================
+
+    @Bean
+    public RouteBuilder purchaseOrderRoutes() {
+        return new RouteBuilder() {
+            @Override
+            public void configure() {
+
+                restConfiguration()
+                        .component("servlet")
+                        .bindingMode(RestBindingMode.json);
+
+                rest("/purchase-orders")
+                        .post()
+                        .type(List.class)
+                        .outType(String.class)
+                        .to("direct:processPurchaseOrders");
+
+                from("direct:processPurchaseOrders")
+                        .routeId("process-purchase-orders")
+                        .log("Received Purchase Orders: ${body}")
+                        .setBody(simple("Purchase Orders processed successfully"))
+                        .end();
+            }
+        };
+    }
+
+    // =====================================================
+    // ================ MODEL CLASSES ======================
+    // =====================================================
+
+    @Data
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class PurchaseOrderExt {
+
+        private String id;
+        private List<Object> orderLineItemsExt; // String OR PurchaseOrderItemExt
+        private String currency;
+        private String nativeId;
+        private String companyCode;
+        private String purchaseOrderNumber;
+        private String paymentTerms;
+        private String purchaseOrderDate; // format: date
+        private String supplierId;
+        private String purchasingOrganization;
+        private Boolean exported;
+        private List<Object> orderLineItems; // String OR PurchaseOrderItem
+        private List<Object> externalIds; // String OR ExternalId
+        private AuditInfo auditInfo;
+    }
+
+    // ================= PURCHASE ORDER ITEM EXT =================
+
+    @Data
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class PurchaseOrderItemExt {
+
+        private String plant;
+        private String unit;
+        private String currency;
+        private String id;
+        private String name;
+        private String code;
+        private Double unitPrice;
+        private Integer quantity;
+        private AuditInfo auditInfo;
+    }
+
+    // ================= PURCHASE ORDER ITEM =================
+
+    @Data
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class PurchaseOrderItem {
+
+        private String id;
+        private String name;
+        private String code;
+        private Double unitPrice;
+        private Integer quantity;
+        private AuditInfo auditInfo;
+    }
+
+    // ================= EXTERNAL ID =================
+
+    @Data
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class ExternalId {
+
+        private String id;
+        private String externalId;
+        private List<Object> externalIdType; // String OR ExternalIdType
+        private Status status;
+        private Date statusLastChangedDate;
+
+        public enum Status {
+            VALID,
+            INVALID
+        }
+    }
+
+    // ================= EXTERNAL ID TYPE =================
+
+    @Data
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class ExternalIdType {
+
+        private String id;
+        private String name;
+    }
+
+    // ================= AUDIT INFO =================
+
+    @Data
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class AuditInfo {
+
+        private Date createdDate;
+        private String createdBy;
+        private Date updatedDate;
+        private String updatedBy;
+        private Boolean isDeleted;
+    }
+}
+
+
+Required Dependencies (pom.xml):
+
+<dependencies>
+    <dependency>
+        <groupId>org.apache.camel.springboot</groupId>
+        <artifactId>camel-spring-boot-starter</artifactId>
+    </dependency>
+
+    <dependency>
+        <groupId>org.apache.camel.springboot</groupId>
+        <artifactId>camel-servlet-starter</artifactId>
+    </dependency>
+
+    <dependency>
+        <groupId>org.projectlombok</groupId>
+        <artifactId>lombok</artifactId>
+        <optional>true</optional>
+    </dependency>
+</dependencies>
+
+

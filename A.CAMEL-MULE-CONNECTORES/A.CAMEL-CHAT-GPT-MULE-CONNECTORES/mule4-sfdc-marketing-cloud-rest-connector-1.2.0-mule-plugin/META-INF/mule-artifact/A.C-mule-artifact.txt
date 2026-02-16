@@ -1,0 +1,74 @@
+package com.example.sfmc;
+
+import lombok.Data;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.annotation.Bean;
+import org.springframework.http.*;
+import org.springframework.web.reactive.function.client.WebClient;
+import reactor.core.publisher.Mono;
+
+@SpringBootApplication
+public class SalesforceMarketingCloudApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(SalesforceMarketingCloudApplication.class, args);
+    }
+
+    // ================= CONFIG =================
+
+    private final WebClient webClient = WebClient.builder()
+            .baseUrl("https://YOUR_SUBDOMAIN.rest.marketingcloudapis.com")
+            .defaultHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
+            .build();
+
+    private String accessToken = "REPLACE_WITH_OAUTH_TOKEN";
+
+    // ================= CAMEL ROUTE =================
+
+    @Bean
+    public RouteBuilder sfmcRoute() {
+        return new RouteBuilder() {
+            @Override
+            public void configure() {
+
+                restConfiguration()
+                        .component("servlet")
+                        .bindingMode(RestBindingMode.json);
+
+                rest("/api/sfmc")
+                        .post("/send")
+                            .type(SendRequest.class)
+                            .outType(String.class)
+                            .to("direct:sendMessage");
+
+                from("direct:sendMessage")
+                        .process(exchange -> {
+
+                            SendRequest request =
+                                    exchange.getIn().getBody(SendRequest.class);
+
+                            String response = webClient.post()
+                                    .uri("/messaging/v1/messageDefinitionSends")
+                                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
+                                    .body(Mono.just(request), SendRequest.class)
+                                    .retrieve()
+                                    .bodyToMono(String.class)
+                                    .block();
+
+                            exchange.getMessage().setBody(response);
+                        });
+            }
+        };
+    }
+
+    // ================= REQUEST MODEL =================
+
+    @Data
+    public static class SendRequest {
+        private String definitionKey;
+        private Object recipients;
+    }
+}

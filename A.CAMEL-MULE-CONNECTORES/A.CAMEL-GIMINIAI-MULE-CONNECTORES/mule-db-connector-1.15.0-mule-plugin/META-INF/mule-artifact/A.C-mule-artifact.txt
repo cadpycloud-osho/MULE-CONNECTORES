@@ -1,0 +1,70 @@
+import org.apache.camel.CamelContext;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.impl.DefaultCamelContext;
+import org.apache.camel.support.DefaultRegistry;
+import org.apache.commons.dbcp2.BasicDataSource;
+
+import javax.sql.DataSource;
+
+/**
+ * Converted from Mule Database Connector Descriptor.
+ * This Camel Route replaces:
+ * 1. DbConnector (Extension Model Loader) -> Camel SQL Component
+ * 2. Exported Packages (Param/Config) -> DataSource Configuration & SQL Parameters
+ */
+public class DatabaseConnectorRoute {
+
+    public static void main(String[] args) throws Exception {
+        // 1. Setup the Registry and Data Source (Equivalent to Mule's internal DB Config)
+        DefaultRegistry registry = new DefaultRegistry();
+        registry.bind("myAppDataSource", createDataSource());
+
+        CamelContext context = new DefaultCamelContext(registry);
+
+        context.addRoutes(new RouteBuilder() {
+            @Override
+            public void configure() {
+                
+                // Route mimicking a Database "Select" operation
+                from("direct:queryDatabase")
+                    .routeId("db-connector-route")
+                    .log("Executing Database Operation (Replacement for org.mule.extension.db.api)")
+                    
+                    // The 'sql' component handles the logic found in 'org.mule.db.commons.shaded.api'
+                    // Parameter mapping is handled automatically by Camel via the headers or body
+                    .to("sql:SELECT * FROM users WHERE status = :#status?dataSource=#myAppDataSource")
+                    
+                    .split(body())
+                        .log("Retrieved Record: ${body}")
+                    .end()
+                    .log("Database operation completed successfully.");
+
+                // Test Trigger
+                from("timer:dbTest?repeatCount=1")
+                    .setHeader("status", constant("active"))
+                    .to("direct:queryDatabase");
+            }
+        });
+
+        context.start();
+        Thread.sleep(5000);
+        context.stop();
+    }
+
+    /**
+     * Configures the Database Connection Pool.
+     * Replaces the internal Mule DbConnector configuration.
+     */
+    private static DataSource createDataSource() {
+        BasicDataSource ds = new BasicDataSource();
+        ds.setDriverClassName("org.postgresql.Driver"); // Or your preferred DB driver
+        ds.setUrl("jdbc:postgresql://localhost:5432/my_database");
+        ds.setUsername("admin");
+        ds.setPassword("secret");
+        
+        // Connection pooling settings equivalent to Mule DB pooling profile
+        ds.setInitialSize(5);
+        ds.setMaxTotal(10);
+        return ds;
+    }
+}

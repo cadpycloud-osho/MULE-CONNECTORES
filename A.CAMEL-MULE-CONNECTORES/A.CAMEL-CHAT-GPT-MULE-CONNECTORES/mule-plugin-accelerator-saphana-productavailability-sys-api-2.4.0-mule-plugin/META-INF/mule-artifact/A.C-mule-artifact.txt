@@ -1,0 +1,46 @@
+package com.example.productavailability;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.http.ResponseEntity;
+
+import java.time.Instant;
+import java.util.Map;
+
+@SpringBootApplication
+public class ProductAvailabilityApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(ProductAvailabilityApplication.class, args);
+    }
+
+    // ===============================
+    // API Metadata (Replacement for Mule Descriptor)
+    // ===============================
+
+    public static final String API_NAME = "Accelerator Product Availability System API";
+    public static final String API_VERSION = "1.0.0";
+    public static final String MIN_RUNTIME = "Spring Boot 3.x";
+
+    // ===============================
+    // Health / Ping Endpoint
+    // ===============================
+
+    @RestController
+    @RequestMapping("/api")
+    public static class HealthController {
+
+        @GetMapping("/ping")
+        public ResponseEntity<Map<String, Object>> ping() {
+            return ResponseEntity.ok(
+                    Map.of(
+                            "status", "OK",
+                            "apiName", API_NAME,
+                            "apiVersion", API_VERSION,
+                            "timestamp", Instant.now().toString()
+                    )
+            );
+        }
+    }
+}

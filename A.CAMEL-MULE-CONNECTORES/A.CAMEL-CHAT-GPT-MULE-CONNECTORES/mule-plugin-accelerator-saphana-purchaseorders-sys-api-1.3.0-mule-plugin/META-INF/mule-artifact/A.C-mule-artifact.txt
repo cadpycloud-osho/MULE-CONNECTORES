@@ -1,0 +1,48 @@
+package com.example.config;
+
+import lombok.Data;
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.context.annotation.Configuration;
+
+@Configuration
+@ConfigurationProperties(prefix = "accelerator.purchase-orders")
+@Data
+public class PurchaseOrdersSystemApiConfig {
+
+    private ExtensionModelLoaderDescriptor extensionModelLoaderDescriptor;
+    private String name;
+    private String requiredProduct;
+    private ClassLoaderModelLoaderDescriptor classLoaderModelLoaderDescriptor;
+    private BundleDescriptorLoader bundleDescriptorLoader;
+    private String minMuleVersion;
+
+    // ================= EXTENSION MODEL LOADER =================
+
+    @Data
+    public static class ExtensionModelLoaderDescriptor {
+        private String id;
+        private Attributes attributes;
+    }
+
+    @Data
+    public static class Attributes {
+        private Boolean validateXml;
+        private String resourceXml;
+    }
+
+    // ================= CLASS LOADER =================
+
+    @Data
+    public static class ClassLoaderModelLoaderDescriptor {
+        private String id;
+        private Object attributes;
+    }
+
+    // ================= BUNDLE DESCRIPTOR =================
+
+    @Data
+    public static class BundleDescriptorLoader {
+        private String id;
+        private Object attributes;
+    }
+}

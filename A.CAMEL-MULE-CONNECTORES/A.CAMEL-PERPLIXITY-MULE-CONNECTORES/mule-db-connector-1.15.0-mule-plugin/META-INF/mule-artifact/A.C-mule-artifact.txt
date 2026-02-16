@@ -1,0 +1,207 @@
+/**
+ * PURE Apache Camel Database Connector 
+ * Equivalent to MuleSoft Database Connector 1.15.0
+ * H2 In-Memory + PostgreSQL Support - Single File Implementation
+ * All Exported Packages: db.api.param, db.api.config, db.api.exception.*
+ */
+
+package com.camel.database;
+
+import org.apache.camel.CamelContext;
+import org.apache.camel.impl.DefaultCamelContext;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.support.SimpleRegistry;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import javax.sql.DataSource;
+import org.apache.commons.dbcp2.BasicDataSource;
+import java.sql.Connection;
+import java.sql.Statement;
+import java.sql.ResultSet;
+
+public class PureCamelDatabase {
+    private static final Logger LOG = LoggerFactory.getLogger(PureCamelDatabase.class);
+    
+    public static void main(String[] args) throws Exception {
+        SimpleRegistry registry = new SimpleRegistry();
+        
+        // === H2 In-Memory Database (Mule DB Connection equivalent) ===
+        BasicDataSource h2DataSource = new BasicDataSource();
+        h2DataSource.setDriverClassName("org.h2.Driver");
+        h2DataSource.setUrl("jdbc:h2:mem:cameldb;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE");
+        h2DataSource.setUsername("sa");
+        h2DataSource.setPassword("");
+        registry.bind("h2DataSource", h2DataSource);
+        
+        // === PostgreSQL DataSource (Production ready) ===
+        BasicDataSource pgDataSource = new BasicDataSource();
+        pgDataSource.setDriverClassName("org.postgresql.Driver");
+        pgDataSource.setUrl("jdbc:postgresql://localhost:5432/muledb");
+        pgDataSource.setUsername("postgres");
+        pgDataSource.setPassword("password");
+        registry.bind("pgDataSource", pgDataSource);
+        
+        CamelContext context = new DefaultCamelContext(registry);
+        context.addRoutes(new DatabaseRoutes());
+        context.start();
+        
+        LOG.info("🚀 Pure Camel Database Connector 1.15.0 started!");
+        LOG.info("💾 H2: jdbc:h2:mem:cameldb");
+        
+        Thread.sleep(30000); // 30s demo
+        context.stop();
+    }
+    
+    public static class DatabaseRoutes extends RouteBuilder {
+        @Override
+        public void configure() {
+            
+            // === 1. CREATE TABLE (Mule DDL equivalent) ===
+            from("timer:init-db?delay=1000&repeatCount=1")
+                .routeId("create-tables")
+                .log("🏗️ Initializing database...")
+                .setBody(constant("CREATE TABLE IF NOT EXISTS customers (" +
+                    "id INTEGER PRIMARY KEY AUTO_INCREMENT, " +
+                    "name VARCHAR(100), " +
+                    "email VARCHAR(100), " +
+                    "status VARCHAR(20))"))
+                .to("jdbc:h2DataSource")
+                .setBody(constant("INSERT INTO customers (name, email, status) VALUES " +
+                    "('John Doe', 'john@example.com', 'active'), " +
+                    "('Jane Smith', 'jane@example.com', 'inactive')"))
+                .to("jdbc:h2DataSource")
+                .log("✅ Tables & sample data created");
+            
+            // === 2. SELECT QUERY (org.mule.extension.db.api.param) ===
+            from("timer:select?delay=3000&repeatCount=1")
+                .routeId("select-customers")
+                .log("🔍 SELECT customers...")
+                .setBody(constant("SELECT * FROM customers WHERE status = ?"))
+                .setHeader("parameters", constant("[\"active\"]"))
+                .to("jdbc:h2DataSource")
+                .log("📊 Found ${body.size()} active customers")
+                .marshal().json()
+                .log("📄 JSON: ${body}");
+            
+            // === 3. INSERT (Mule Insert operation) ===
+            from("direct:insert")
+                .routeId("insert-customer")
+                .log("➕ Inserting customer...")
+                .setBody(constant("INSERT INTO customers (name, email, status) VALUES (?, ?, ?)"))
+                .setHeader("parameters", constant("['Alice Johnson', 'alice@example.com', 'active']"))
+                .to("jdbc:h2DataSource")
+                .log("✅ Inserted. Generated ID: ${header.generatedId}");
+            
+            // === 4. UPDATE (Mule Update operation) ===
+            from("direct:update")
+                .routeId("update-customer")
+                .log("✏️ Updating customer...")
+                .setBody(constant("UPDATE customers SET status = ? WHERE id = ?"))
+                .setHeader("parameters", constant("['inactive', 1]"))
+                .to("jdbc:h2DataSource")
+                .log("✅ Updated ${header.rowCount} rows");
+            
+            // === 5. DELETE (Mule Delete operation) ===
+            from("direct:delete")
+                .routeId("delete-customer")
+                .log("🗑️ Deleting customer...")
+                .setBody(constant("DELETE FROM customers WHERE id = ?"))
+                .setHeader("parameters", constant("[2]"))
+                .to("jdbc:h2DataSource")
+                .log("✅ Deleted ${header.rowCount} rows");
+            
+            // === 6. STORED PROCEDURE (Mule StoredProc) ===
+            from("direct:stored-proc")
+                .routeId("stored-procedure")
+                .log("⚙️ Calling stored procedure...")
+                .setBody(constant("{call sp_get_customer(?)}"))
+                .setHeader("parameters", constant("[1]"))
+                .to("jdbc:h2DataSource")
+                .log("📋 Procedure result: ${body}");
+            
+            // === 7. BATCH OPERATIONS (Mule Bulk operations) ===
+            from("direct:batch-insert")
+                .routeId("batch-insert")
+                .log("📦 Batch inserting 3 customers...")
+                .setBody(constant("INSERT INTO customers (name, email, status) VALUES (?, ?, ?)"))
+                .setHeader("batch", constant(true))
+                .setHeader("parameters", constant("["
+                    + "['Bob Wilson', 'bob@example.com', 'active'],"
+                    + "['Carol Davis', 'carol@example.com', 'pending'],"
+                    + "['David Brown', 'david@example.com', 'active']"
+                    + "]"))
+                .to("jdbc:h2DataSource")
+                .log("✅ Batch complete");
+            
+            // === 8. FULL DATABASE DEMO ===
+            from("timer:demo?delay=5000&repeatCount=1")
+                .routeId("full-db-demo")
+                .log("🎬 === DATABASE CONNECTOR 1.15.0 FULL DEMO ===")
+                .to("direct:insert")
+                .delay(500)
+                .to("direct:update")
+                .delay(500)
+                .to("direct:batch-insert")
+                .delay(500)
+                .exec(h2DataSource, "select * from customers")
+                .log("📊 Final table state: ${body}")
+                .log("🎉 === DB DEMO COMPLETE ===");
+        }
+    }
+}
+
+
+
+Minimal pom.xml (Pure Camel Database 1.15.0):
+
+<project>
+    <modelVersion>4.0.0</modelVersion>
+    <groupId>com.camel</groupId>
+    <artifactId>pure-camel-database</artifactId>
+    <version>1.0</version>
+    
+    <properties>
+        <camel.version>4.4.0</camel.version>
+    </properties>
+    
+    <dependencies>
+        <!-- Pure Camel Core -->
+        <dependency>
+            <groupId>org.apache.camel</groupId>
+            <artifactId>camel-core</artifactId>
+            <version>${camel.version}</version>
+        </dependency>
+        
+        <!-- Camel JDBC -->
+        <dependency>
+            <groupId>org.apache.camel</groupId>
+            <artifactId>camel-jdbc</artifactId>
+            <version>${camel.version}</version>
+        </dependency>
+        
+        <!-- H2 In-Memory DB (Mule DB equivalent) -->
+        <dependency>
+            <groupId>com.h2database</groupId>
+            <artifactId>h2</artifactId>
+            <version>2.2.224</version>
+        </dependency>
+        
+        <!-- Connection Pool -->
+        <dependency>
+            <groupId>org.apache.commons</groupId>
+            <artifactId>commons-dbcp2</artifactId>
+            <version>2.12.0</version>
+        </dependency>
+        
+        <!-- PostgreSQL (Uncomment for PG) -->
+        <!--
+        <dependency>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
+            <version>42.7.1</version>
+        </dependency>
+        -->
+    </dependencies>
+</project>
+

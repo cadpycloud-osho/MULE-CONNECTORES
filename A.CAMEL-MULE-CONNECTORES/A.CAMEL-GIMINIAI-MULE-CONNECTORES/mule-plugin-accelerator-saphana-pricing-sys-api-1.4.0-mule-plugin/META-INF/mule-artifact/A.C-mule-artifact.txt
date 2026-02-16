@@ -1,0 +1,95 @@
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.dataformat.JsonLibrary;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import java.util.Map;
+
+/**
+ * Apache Camel implementation for the Mule Extension Model Descriptor.
+ * This file contains the POJO models and the Route definition in one pallet.
+ */
+
+// --- POJO Definitions ---
+
+@JsonIgnoreProperties(ignoreUnknown = true)
+class ExtensionDescriptor {
+    private String name;
+    private String requiredProduct;
+    private String minMuleVersion;
+    private ModelLoaderDescriptor extensionModelLoaderDescriptor;
+    private ModelLoaderDescriptor classLoaderModelLoaderDescriptor;
+    private ModelLoaderDescriptor bundleDescriptorLoader;
+
+    // Getters and Setters
+    public String getName() { return name; }
+    public void setName(String name) { this.name = name; }
+
+    public String getRequiredProduct() { return requiredProduct; }
+    public void setRequiredProduct(String requiredProduct) { this.requiredProduct = requiredProduct; }
+
+    public String getMinMuleVersion() { return minMuleVersion; }
+    public void setMinMuleVersion(String minMuleVersion) { this.minMuleVersion = minMuleVersion; }
+
+    public ModelLoaderDescriptor getExtensionModelLoaderDescriptor() { return extensionModelLoaderDescriptor; }
+    public void setExtensionModelLoaderDescriptor(ModelLoaderDescriptor extensionModelLoaderDescriptor) { this.extensionModelLoaderDescriptor = extensionModelLoaderDescriptor; }
+
+    public ModelLoaderDescriptor getClassLoaderModelLoaderDescriptor() { return classLoaderModelLoaderDescriptor; }
+    public void setClassLoaderModelLoaderDescriptor(ModelLoaderDescriptor classLoaderModelLoaderDescriptor) { this.classLoaderModelLoaderDescriptor = classLoaderModelLoaderDescriptor; }
+
+    public ModelLoaderDescriptor getBundleDescriptorLoader() { return bundleDescriptorLoader; }
+    public void setBundleDescriptorLoader(ModelLoaderDescriptor bundleDescriptorLoader) { this.bundleDescriptorLoader = bundleDescriptorLoader; }
+}
+
+@JsonIgnoreProperties(ignoreUnknown = true)
+class ModelLoaderDescriptor {
+    private String id;
+    private Map<String, Object> attributes;
+
+    // Getters and Setters
+    public String getId() { return id; }
+    public void setId(String id) { this.id = id; }
+
+    public Map<String, Object> getAttributes() { return attributes; }
+    public void setAttributes(Map<String, Object> attributes) { this.attributes = attributes; }
+}
+
+// --- Camel Route Configuration ---
+
+public class ExtensionModelRoute extends RouteBuilder {
+
+    @Override
+    public void configure() throws Exception {
+        
+        // Error handling for parsing issues
+        onException(Exception.class)
+            .handled(true)
+            .log("Error loading Extension Descriptor: ${exception.message}");
+
+        from("direct:processExtensionMetadata")
+            .routeId("muleExtensionLoader")
+            
+            // Unmarshal the JSON into the ExtensionDescriptor POJO
+            .unmarshal().json(JsonLibrary.Jackson, ExtensionDescriptor.class)
+            
+            .log("Processing Extension: ${body.name} (Min Mule Version: ${body.minMuleVersion})")
+            
+            // Example: Accessing the attributes map in the loader descriptor
+            .process(exchange -> {
+                ExtensionDescriptor descriptor = exchange.getIn().getBody(ExtensionDescriptor.class);
+                if (descriptor.getExtensionModelLoaderDescriptor() != null) {
+                    Map<String, Object> attrs = descriptor.getExtensionModelLoaderDescriptor().getAttributes();
+                    String resourceXml = (String) attrs.get("resource-xml");
+                    exchange.getIn().setHeader("TargetResource", resourceXml);
+                }
+            })
+            
+            .choice()
+                .when(header("TargetResource").isNotNull())
+                    .log("Loading XML Resource: ${header.TargetResource}")
+                    // Logic to load the specific XML file mentioned in the attributes
+                .otherwise()
+                    .log("No XML resource specified for this loader.")
+            .end()
+            
+            .to("mock:result");
+    }
+}

@@ -1,0 +1,55 @@
+import org.apache.camel.CamelContext;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.impl.DefaultCamelContext;
+import org.apache.camel.component.d365.finops.D365FinOpsComponent;
+
+/**
+ * Single-file Apache Camel implementation migrating from MuleSoft Dynamics 365 Connector.
+ * This code demonstrates how to set up the D365 Finance & Operations component 
+ * and create a route to interact with it.
+ */
+public class Dynamics365CamelRoute {
+
+    public static void main(String[] args) throws Exception {
+        CamelContext context = new DefaultCamelContext();
+
+        // 1. Configure the Dynamics 365 Finance & Operations Component
+        // In Mule, this was handled by the "extensionModelLoaderDescriptor"
+        D365FinOpsComponent d365 = new D365FinOpsComponent();
+        context.addComponent("d365-finops", d365);
+
+        context.addRoutes(new RouteBuilder() {
+            @Override
+            public void configure() throws Exception {
+                
+                // Connection Properties (Usually stored in application.properties)
+                String instanceUrl = "https://your-tenant.sandbox.operations.dynamics.com";
+                String clientId = "your-azure-app-id";
+                String clientSecret = "your-app-secret";
+                String tenantId = "your-tenant-id";
+
+                // Route: Consumes data from a source and sends it to D365
+                from("direct:insertToDynamics")
+                    .log("Sending data to Dynamics 365 Operations...")
+                    .setHeader("CamelD365FinOpsEntityName", constant("Vendors"))
+                    .toF("d365-finops://entity?instanceUrl=%s&clientId=%s&clientSecret=%s&tenantId=%s", 
+                        instanceUrl, clientId, clientSecret, tenantId)
+                    .log("Response from Dynamics: ${body}");
+
+                // Route: Querying data from Dynamics
+                from("timer:checkDynamics?period=60000")
+                    .toF("d365-finops://entity?operation=read&entityName=Customers&instanceUrl=%s", instanceUrl)
+                    .split(body())
+                        .log("Retrieved Customer: ${body.name}");
+            }
+        });
+
+        // Start the Camel Context
+        context.start();
+        
+        // Keep the application running for a moment to process
+        Thread.sleep(5000);
+        
+        context.stop();
+    }
+}

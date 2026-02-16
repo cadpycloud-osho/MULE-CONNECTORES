@@ -1,0 +1,86 @@
+package com.example.channel;
+
+import lombok.Data;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.stereotype.Component;
+
+@SpringBootApplication
+public class ChannelCamelApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(ChannelCamelApplication.class, args);
+    }
+
+    @Component
+    public class ChannelRoute extends RouteBuilder {
+
+        @Override
+        public void configure() throws Exception {
+
+            // Configure REST DSL
+            restConfiguration()
+                .component("servlet")
+                .bindingMode(RestBindingMode.json)
+                .apiContextPath("/api-doc");
+
+            // Define the REST service for ShortCode/LongCode schema
+            rest("/api/code-template")
+                .post()
+                    .type(CodeSchema.class)
+                    .outType(CodeSchema.class)
+                    .to("direct:processCode")
+                
+                .get("/test")
+                    .outType(String.class)
+                    .to("direct:testEndpoint");
+
+            // Route Logic
+            from("direct:processCode")
+                .log("Received Code Request - Country: ${body.countryCode}, Keyword: ${body.keyword}")
+                .choice()
+                    .when(simple("${body.shortCode} != null"))
+                        .log("Processing Short Code: ${body.shortCode}")
+                    .otherwise()
+                        .log("Processing Long Code: ${body.longCode}")
+                .end()
+                .setBody(body());
+
+            from("direct:testEndpoint")
+                .transform().constant("Code Template Application (Camel) Running");
+        }
+    }
+
+    // ================= MODELS (Mapped from JSON Schema) =================
+
+    @Data
+    public static class CodeSchema {
+        private String longCode;
+        private String shortCode;
+        private String keyword;
+        private String countryCode;
+    }
+}
+
+
+
+
+Required Maven Dependencies:
+
+
+<dependency>
+    <groupId>org.apache.camel.springboot</groupId>
+    <artifactId>camel-spring-boot-starter</artifactId>
+</dependency>
+
+<dependency>
+    <groupId>org.apache.camel.springboot</groupId>
+    <artifactId>camel-servlet-starter</artifactId>
+</dependency>
+
+<dependency>
+    <groupId>org.apache.camel</groupId>
+    <artifactId>camel-jackson</artifactId>
+</dependency>

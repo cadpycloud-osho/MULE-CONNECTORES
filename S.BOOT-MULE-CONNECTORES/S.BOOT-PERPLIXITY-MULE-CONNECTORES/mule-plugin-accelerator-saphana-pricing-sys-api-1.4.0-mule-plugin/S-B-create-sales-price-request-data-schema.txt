@@ -1,0 +1,162 @@
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RestController;
+
+import javax.validation.Valid;
+import javax.validation.constraints.NotNull;
+import java.time.LocalDateTime;
+import java.util.List;
+
+@SpringBootApplication
+public class PriceBookEntryExtApplication {
+    public static void main(String[] args) {
+        SpringApplication.run(PriceBookEntryExtApplication.class, args);
+    }
+}
+
+@Validated
+@RestController
+class PriceBookEntryExtController {
+
+    @PostMapping("/price-book-entry-ext")
+    public ResponseEntity<List<PriceBookEntryExt>> processPriceBookEntries(@Valid @RequestBody List<PriceBookEntryExt> entries) {
+        return ResponseEntity.ok(entries);
+    }
+}
+
+class AuditInfo {
+    @NotNull
+    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+    private LocalDateTime createdDate;
+    
+    @NotNull
+    private String createdBy;
+    
+    @NotNull
+    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+    private LocalDateTime updatedDate;
+    
+    @NotNull
+    private String updatedBy;
+    
+    private Boolean isDeleted;
+
+    public AuditInfo() {}
+
+    // Getters and setters
+    public LocalDateTime getCreatedDate() { return createdDate; }
+    public void setCreatedDate(LocalDateTime createdDate) { this.createdDate = createdDate; }
+    public String getCreatedBy() { return createdBy; }
+    public void setCreatedBy(String createdBy) { this.createdBy = createdBy; }
+    public LocalDateTime getUpdatedDate() { return updatedDate; }
+    public void setUpdatedDate(LocalDateTime updatedDate) { this.updatedDate = updatedDate; }
+    public String getUpdatedBy() { return updatedBy; }
+    public void setUpdatedBy(String updatedBy) { this.updatedBy = updatedBy; }
+    public Boolean getIsDeleted() { return isDeleted; }
+    public void setIsDeleted(Boolean isDeleted) { this.isDeleted = isDeleted; }
+}
+
+class PriceBookEntryExt {
+    @NotNull
+    private String id;
+    
+    @NotNull
+    private String productId;
+    
+    @NotNull
+    private String customerId;
+    
+    @NotNull
+    private String quoteId;
+    
+    @NotNull
+    private Integer quantity;
+    
+    private Integer minRequiredQuantity;
+    private Integer unitListPrice;
+    private List<String> product;
+    private Integer minRequiredOrderValue;
+    private String productName;
+    private Boolean isActive;
+    private Integer maxRequiredOrderValue;
+    private Boolean useStandardPrice;
+    private String quantityUOM;
+    private Integer servicePeriodCount;
+    private String netUnitPrice;
+    private AuditInfo auditInfo;
+    private String currency;
+    private String taxAmount;
+    private String additionalDiscount;
+    private String discountValidationResponse;
+
+    public PriceBookEntryExt() {}
+
+    // Getters and setters
+    public String getId() { return id; }
+    public void setId(String id) { this.id = id; }
+    
+    public String getProductId() { return productId; }
+    public void setProductId(String productId) { this.productId = productId; }
+    
+    public String getCustomerId() { return customerId; }
+    public void setCustomerId(String customerId) { this.customerId = customerId; }
+    
+    public String getQuoteId() { return quoteId; }
+    public void setQuoteId(String quoteId) { this.quoteId = quoteId; }
+    
+    public Integer getQuantity() { return quantity; }
+    public void setQuantity(Integer quantity) { this.quantity = quantity; }
+    
+    public Integer getMinRequiredQuantity() { return minRequiredQuantity; }
+    public void setMinRequiredQuantity(Integer minRequiredQuantity) { this.minRequiredQuantity = minRequiredQuantity; }
+    
+    public Integer getUnitListPrice() { return unitListPrice; }
+    public void setUnitListPrice(Integer unitListPrice) { this.unitListPrice = unitListPrice; }
+    
+    public List<String> getProduct() { return product; }
+    public void setProduct(List<String> product) { this.product = product; }
+    
+    public Integer getMinRequiredOrderValue() { return minRequiredOrderValue; }
+    public void setMinRequiredOrderValue(Integer minRequiredOrderValue) { this.minRequiredOrderValue = minRequiredOrderValue; }
+    
+    public String getProductName() { return productName; }
+    public void setProductName(String productName) { this.productName = productName; }
+    
+    public Boolean getIsActive() { return isActive; }
+    public void setIsActive(Boolean isActive) { this.isActive = isActive; }
+    
+    public Integer getMaxRequiredOrderValue() { return maxRequiredOrderValue; }
+    public void setMaxRequiredOrderValue(Integer maxRequiredOrderValue) { this.maxRequiredOrderValue = maxRequiredOrderValue; }
+    
+    public Boolean getUseStandardPrice() { return useStandardPrice; }
+    public void setUseStandardPrice(Boolean useStandardPrice) { this.useStandardPrice = useStandardPrice; }
+    
+    public String getQuantityUOM() { return quantityUOM; }
+    public void setQuantityUOM(String quantityUOM) { this.quantityUOM = quantityUOM; }
+    
+    public Integer getServicePeriodCount() { return servicePeriodCount; }
+    public void setServicePeriodCount(Integer servicePeriodCount) { this.servicePeriodCount = servicePeriodCount; }
+    
+    public String getNetUnitPrice() { return netUnitPrice; }
+    public void setNetUnitPrice(String netUnitPrice) { this.netUnitPrice = netUnitPrice; }
+    
+    public AuditInfo getAuditInfo() { return auditInfo; }
+    public void setAuditInfo(AuditInfo auditInfo) { this.auditInfo = auditInfo; }
+    
+    public String getCurrency() { return currency; }
+    public void setCurrency(String currency) { this.currency = currency; }
+    
+    public String getTaxAmount() { return taxAmount; }
+    public void setTaxAmount(String taxAmount) { this.taxAmount = taxAmount; }
+    
+    public String getAdditionalDiscount() { return additionalDiscount; }
+    public void setAdditionalDiscount(String additionalDiscount) { this.additionalDiscount = additionalDiscount; }
+    
+    public String getDiscountValidationResponse() { return discountValidationResponse; }
+    public void setDiscountValidationResponse(String discountValidationResponse) { this.discountValidationResponse = discountValidationResponse; }
+}

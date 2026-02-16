@@ -1,0 +1,80 @@
+package com.example.channel;
+
+import lombok.Data;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+@SpringBootApplication
+public class ChannelTemplateApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(ChannelTemplateApplication.class, args);
+    }
+
+    // ================= CONTROLLER =================
+
+    @RestController
+    @RequestMapping("/api/channel-template")
+    public static class ChannelTemplateController {
+
+        @PostMapping
+        public ResponseEntity<ChannelTemplateRequest> receiveTemplate(
+                @RequestBody ChannelTemplateRequest request) {
+            return ResponseEntity.ok(request);
+        }
+
+        @GetMapping("/test")
+        public String test() {
+            return "Channel Template Application Running";
+        }
+    }
+
+    // ================= MODELS =================
+
+    @Data
+    public static class ChannelTemplateRequest {
+        private String name;
+        private Channels channels;
+        private Views views;
+    }
+
+    // -------- CHANNELS --------
+
+    @Data
+    public static class Channels {
+        private Boolean email;
+        private Boolean web;
+    }
+
+    // -------- VIEWS --------
+
+    @Data
+    public static class Views {
+        private Html html;
+        private Text text;
+        private SubjectLine subjectline;
+        private PreHeader preheader;
+    }
+
+    @Data
+    public static class Html {
+        private String content;
+    }
+
+    @Data
+    public static class Text {
+        private String content;
+    }
+
+    @Data
+    public static class SubjectLine {
+        private String content;
+    }
+
+    @Data
+    public static class PreHeader {
+        private String content;
+    }
+}

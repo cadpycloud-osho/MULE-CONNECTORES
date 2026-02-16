@@ -1,0 +1,110 @@
+package com.example.channel;
+
+import lombok.Data;
+import org.apache.camel.Exchange;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.apache.camel.main.SimpleMain;
+import org.apache.camel.validator.jsonschema.JsonSchemaValidator;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+public class StatusResponseCamelApp {
+    private static final Logger log = LoggerFactory.getLogger(StatusResponseCamelApp.class);
+
+    public static void main(String[] args) throws Exception {
+        SimpleMain main = new SimpleMain();
+        main.configure().addRoutesBuilder(new StatusResponseRouteBuilder());
+        main.run(args);
+    }
+
+    // ================= ROUTE BUILDER =================
+    public static class StatusResponseRouteBuilder extends RouteBuilder {
+        @Override
+        public void configure() {
+            // Configure REST DSL
+            restConfiguration()
+                .component("servlet")
+                .host("0.0.0.0")
+                .port(8080)
+                .bindingMode(RestBindingMode.json);
+
+            // Test endpoint
+            rest("/api")
+                .get("/test")
+                .route()
+                .transform(constant("Status Response API Running"))
+                .log("Test endpoint called");
+
+            // Status validation endpoint
+            rest("/api/status/validate")
+                .post()
+                .consumes("application/json")
+                .route()
+                .routeId("status-validate")
+                .log("Validating Status Response")
+                .to("direct:validateStatus")
+                .choice()
+                    .when(header(Exchange.VALIDATION_RESULT).isEqualTo(true))
+                        .setHeader("CamelHttpResponseCode", constant(200))
+                        .setBody(simple("VALID Status: ${body.status}"))
+                        .log("Status Response VALID: ${body.status}")
+                    .otherwise()
+                        .setHeader("CamelHttpResponseCode", constant(400))
+                        .setBody(simple("Status validation failed: ${header.CamelValidationException}"))
+                        .log("Status validation FAILED");
+
+            // Main Status endpoint
+            rest("/api/status")
+                .post()
+                .type(StatusResponse.class)
+                .outType(StatusResponse.class)
+                .route()
+                .routeId("status-main")
+                .log("Processing Status Response: ${body.status}")
+                .to("direct:validateStatus")
+                .choice()
+                    .when(header(Exchange.VALIDATION_RESULT).isEqualTo(true))
+                        .log("✓ Status processed successfully: ${body.status}")
+                        .setHeader("CamelHttpResponseCode", constant(200))
+                        .setBody(exchange -> exchange.getIn().getBody(StatusResponse.class))
+                    .otherwise()
+                        .setHeader("CamelHttpResponseCode", constant(400))
+                        .setBody(simple("Invalid Status Response: ${header.CamelValidationException}"))
+                        .log("✗ Status validation FAILED");
+
+            // Status validation route
+            from("direct:validateStatus")
+                .routeId("validate-status")
+                .to("direct:loadStatusSchema")
+                .setHeader(JsonSchemaValidator.SCHEMA, simple("${body}"))
+                .to("validator:json-schema")
+                .log("Status schema validation completed");
+        }
+
+        private String getStatusSchema() {
+            // Your Status JSON Schema embedded
+            return """
+                {
+                  "$schema": "http://json-schema.org/draft-04/schema#",
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["status"]
+                }
+                """;
+        }
+
+        from("direct:loadStatusSchema")
+            .setBody(constant(getStatusSchema()));
+    }
+
+    // ================= MODEL CLASS =================
+    @Data
+    public static class StatusResponse {
+        private String status;
+    }
+}

@@ -1,0 +1,126 @@
+package com.accelerator.api;
+
+import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.time.OffsetDateTime;
+import java.util.List;
+
+@SpringBootApplication
+public class PingResponseApplication {
+    public static void main(String[] args) {
+        SpringApplication.run(PingResponseApplication.class, args);
+    }
+}
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+@JsonInclude(JsonInclude.Include.NON_NULL)
+@Schema(description = "Represents a standard response structure for API health checks")
+class PingResponse {
+    
+    @NotNull(message = "status is required")
+    @Pattern(regexp = "OK|DEGRADED|OFFLINE", message = "status must be OK, DEGRADED or OFFLINE")
+    @Schema(description = "Describes the overall status of the API, including system connectivity states. When dependency checks are included, the status identifies whether the API is fully functional (OK), one or more dependencies are down (DEGRADED), or all dependencies are down (OFFLINE).", 
+            allowableValues = {"OK", "DEGRADED", "OFFLINE"})
+    private String status;
+
+    @NotNull(message = "apiName is required")
+    @NotBlank(message = "apiName cannot be blank")
+    @Max(value = 128, message = "apiName max length is 128")
+    @Schema(description = "Asset name of the API returning the response", maxLength = 128)
+    private String apiName;
+
+    @NotNull(message = "apiVersion is required")
+    @NotBlank(message = "apiVersion cannot be blank")
+    @Min(value = 5, message = "apiVersion min length is 5")
+    @Max(value = 11, message = "apiVersion max length is 11")
+    @Schema(description = "Complete version of the API returning the response; format is major.minor.patch", minLength = 5, maxLength = 11)
+    private String apiVersion;
+
+    @NotNull(message = "timestamp is required")
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'")
+    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+    @Schema(description = "ISO 8601 timestamp", format = "date-time", type = "string")
+    private OffsetDateTime timestamp;
+
+    @Schema(description = "Optional list of connections this API is dependent upon")
+    private List<PingStatus> dependencies;
+}
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+@JsonInclude(JsonInclude.Include.NON_NULL)
+@Schema(description = "Represents a dependency status result for ping responses")
+class PingStatus {
+
+    @NotNull(message = "name is required")
+    @NotBlank(message = "name cannot be blank")
+    @Schema(description = "Logical name of the connection (e.g., system name)")
+    private String name;
+
+    @NotNull(message = "status is required")
+    @Pattern(regexp = "UP|DOWN|ERROR", message = "status must be UP, DOWN or ERROR")
+    @Schema(description = "Status of the connection, identifying whether the connection was validated (UP), the connection timed out (DOWN), or the connection attempt failed for some other reason (ERROR)",
+            allowableValues = {"UP", "DOWN", "ERROR"})
+    private String status;
+}
+
+@RestController
+@Validated
+class PingController {
+
+    @GetMapping(path = "/ping", produces = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(summary = "API Health Check", description = "Returns ping response matching the provided schema")
+    @ApiResponse(responseCode = "200", description = "OK",
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = PingResponse.class)))
+    public ResponseEntity<PingResponse> ping() {
+        PingResponse response = PingResponse.builder()
+                .status("OK")
+                .apiName("accelerator-salesforce-sys-api")
+                .apiVersion("1.3.0")
+                .timestamp(OffsetDateTime.now())
+                .dependencies(List.of(
+                        PingStatus.builder()
+                                .name("Salesforce")
+                                .status("UP")
+                                .build()
+                ))
+                .build();
+        return ResponseEntity.ok(response);
+    }
+
+    @PostMapping(path = "/ping-response", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(summary = "Validate Ping Response", description = "Validates incoming PingResponse against schema")
+    public ResponseEntity<PingResponse> validatePing(@Valid @NotNull @RequestBody PingResponse request) {
+        return ResponseEntity.ok(request);
+    }
+}

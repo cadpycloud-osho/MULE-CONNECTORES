@@ -1,0 +1,61 @@
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import lombok.AllArgsConstructor;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * POJO for MuleSoft Connector Extension Descriptor
+ */
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+@JsonIgnoreProperties(ignoreUnknown = true)
+public class ConnectorExtensionDescriptorDTO {
+
+    private ExtensionModelLoaderDescriptor extensionModelLoaderDescriptor;
+    private License license;
+    private String name;
+    private String requiredProduct;
+    private ClassLoaderModelLoaderDescriptor classLoaderModelLoaderDescriptor;
+    private BundleDescriptorLoader bundleDescriptorLoader;
+    private String minMuleVersion;
+
+    @Data
+    public static class ExtensionModelLoaderDescriptor {
+        private String id;
+        private ExtensionAttributes attributes;
+    }
+
+    @Data
+    public static class ExtensionAttributes {
+        private String type;
+        private String version;
+    }
+
+    @Data
+    public static class License {
+        private Boolean allowsEvaluation;
+    }
+
+    @Data
+    public static class ClassLoaderModelLoaderDescriptor {
+        private String id;
+        private ClassLoaderAttributes attributes;
+    }
+
+    @Data
+    public static class ClassLoaderAttributes {
+        private List<String> privilegedExportedPackages;
+        private List<String> privilegedArtifactIds;
+        private List<String> exportedPackages;
+        private List<String> exportedResources;
+    }
+
+    @Data
+    public static class BundleDescriptorLoader {
+        private String id;
+        private Map<String, Object> attributes;
+    }
+}

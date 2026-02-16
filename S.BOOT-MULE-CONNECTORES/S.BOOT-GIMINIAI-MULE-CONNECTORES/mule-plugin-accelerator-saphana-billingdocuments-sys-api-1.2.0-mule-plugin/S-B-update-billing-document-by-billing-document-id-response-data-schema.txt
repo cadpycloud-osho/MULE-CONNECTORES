@@ -1,0 +1,86 @@
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.http.ResponseEntity;
+import javax.validation.Valid;
+import javax.validation.constraints.NotNull;
+import java.util.List;
+import java.util.ArrayList;
+
+@SpringBootApplication
+public class MessagingApplication {
+    public static void main(String[] args) {
+        SpringApplication.run(MessagingApplication.class, args);
+    }
+}
+
+// --- CONTROLLER ---
+
+@RestController
+@RequestMapping("/api/messages")
+class MessageController {
+
+    /**
+     * Endpoint to receive a ResultMessage.
+     */
+    @PostMapping("/log")
+    public ResponseEntity<ResultMessage> logResultMessage(@Valid @RequestBody ResultMessage resultMessage) {
+        // Logic to handle the message (e.g., logging or returning to client)
+        return ResponseEntity.ok(resultMessage);
+    }
+}
+
+// --- DATA MODELS ---
+
+/**
+ * POJO representing the "ResultMessage" definition.
+ */
+class ResultMessage {
+    @NotNull
+    private Severity severity;
+
+    @NotNull
+    private String code;
+
+    private String message;
+
+    private List<ResultParameter> parameters = new ArrayList<>();
+
+    // Getters and Setters
+    public Severity getSeverity() { return severity; }
+    public void setSeverity(Severity severity) { this.severity = severity; }
+
+    public String getCode() { return code; }
+    public void setCode(String code) { this.code = code; }
+
+    public String getMessage() { return message; }
+    public void setMessage(String message) { this.message = message; }
+
+    public List<ResultParameter> getParameters() { return parameters; }
+    public void setParameters(List<ResultParameter> parameters) { this.parameters = parameters; }
+}
+
+/**
+ * Enum representing the severity levels.
+ */
+enum Severity {
+    INFO, WARNING, ERROR
+}
+
+/**
+ * POJO representing the "ResultParameter" definition.
+ */
+class ResultParameter {
+    @NotNull
+    private String paramName;
+
+    @NotNull
+    private String paramValue;
+
+    // Getters and Setters
+    public String getParamName() { return paramName; }
+    public void setParamName(String paramName) { this.paramName = paramName; }
+
+    public String getParamValue() { return paramValue; }
+    public void setParamValue(String paramValue) { this.paramValue = paramValue; }
+}

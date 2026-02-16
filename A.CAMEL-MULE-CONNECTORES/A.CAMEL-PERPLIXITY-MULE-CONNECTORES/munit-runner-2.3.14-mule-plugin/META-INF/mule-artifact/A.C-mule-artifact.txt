@@ -1,0 +1,220 @@
+package com.example.camel.munit;
+
+import com.fasterxml.jackson.annotation.JsonProperty;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import org.apache.camel.EndpointInject;
+import org.apache.camel.Exchange;
+import org.apache.camel.ProducerTemplate;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.component.mock.MockEndpoint;
+import org.apache.camel.test.junit5.CamelTestSupport;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.AfterEach;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+
+// ===== MUNIT (Mule → CamelTestSupport) v4.1.1+ =====
+@SpringBootApplication
+public class MUnitApplication {
+    private static final Logger log = LoggerFactory.getLogger(MUnitApplication.class);
+    
+    public static void main(String[] args) {
+        log.info("""
+            🚀 MUNIT TEST SUITE (Mule 4.1.1+ → CamelTestSupport + JUnit 5)
+            ✅ Testing ALL your previous modules:
+               - Pricing System API
+               - Validation Extension  
+               - Workday Connector
+               - PriceBookEntry schemas
+            📋 RUN TESTS: mvn test
+            """);
+    }
+}
+
+// ===== TESTED MODELS (Your previous schemas) =====
+@Data @NoArgsConstructor
+class PriceBookEntry {
+    @JsonProperty("id") private String id;
+    @JsonProperty("unitListPrice") private Integer unitListPrice;
+    @JsonProperty("minRequiredQuantity") private Integer minRequiredQuantity;
+}
+
+// ===== MUNIT TEST SUITE =====
+public class PricingSystemMUnitTests extends CamelTestSupport {
+    private static final Logger log = LoggerFactory.getLogger(PricingSystemMUnitTests.class);
+    
+    @EndpointInject("mock:result")
+    protected MockEndpoint resultEndpoint;
+    
+    @EndpointInject("mock:error")
+    protected MockEndpoint errorEndpoint;
+    
+    @Override
+    protected RouteBuilder createRouteBuilder() {
+        return new PricingSystemTestRoutes();
+    }
+    
+    @Test
+    public void testPriceBookSingleValid() throws Exception {
+        // GIVEN - Valid PriceBookEntry (your schema)
+        PriceBookEntry validEntry = new PriceBookEntry();
+        validEntry.setId("PBE001");
+        validEntry.setUnitListPrice(100);
+        validEntry.setMinRequiredQuantity(5);
+        
+        // WHEN
+        resultEndpoint.expectedMessageCount(1);
+        resultEndpoint.expectedHeaderReceived("responseStatus", "SUCCESS");
+        
+        template.sendBody("direct:pricebook-single", validEntry);
+        
+        // THEN - MUnit assertions
+        assertMockEndpointsSatisfied();
+        log.info("✅ testPriceBookSingleValid PASSED");
+    }
+    
+    @Test
+    public void testPriceBookSingleMissingId() throws Exception {
+        // GIVEN - Invalid PriceBookEntry (missing id - REQUIRED per schema)
+        PriceBookEntry invalidEntry = new PriceBookEntry();
+        invalidEntry.setUnitListPrice(100);
+        // id is NULL (REQUIRED field)
+        
+        // WHEN  
+        errorEndpoint.expectedMessageCount(1);
+        errorEndpoint.expectedHeaderReceived("errorCode", "PB-101");
+        
+        template.sendBody("direct:pricebook-single", invalidEntry);
+        
+        // THEN
+        assertMockEndpointsSatisfied();
+        log.info("✅ testPriceBookSingleMissingId PASSED");
+    }
+    
+    @Test
+    public void testValidationRequiredField() throws Exception {
+        // GIVEN
+        Map<String, Object> validationReq = Map.of(
+            "field", "id",
+            "value", null
+        );
+        
+        // WHEN
+        resultEndpoint.expectedMessageCount(1);
+        resultEndpoint.expectedHeaderReceived("valid", false);
+        
+        template.sendBody("direct:validate-required", validationReq);
+        
+        // THEN
+        assertMockEndpointsSatisfied();
+    }
+    
+    @Test
+    public void testWorkdayEmployees() throws Exception {
+        // GIVEN
+        Map<String, Object> workdayReq = Map.of(
+            "operation", "getEmployees",
+            "tenant", "mycompany_gm1"
+        );
+        
+        // WHEN
+        resultEndpoint.expectedMessageCount(1);
+        resultEndpoint.expectedHeaderReceived("success", true);
+        
+        template.sendBody("direct:workday-employees", workdayReq);
+        
+        // THEN
+        assertMockEndpointsSatisfied();
+    }
+    
+    @Test
+    public void testArrayProcessing() throws Exception {
+        // GIVEN - Array of PriceBookEntry
+        List<PriceBookEntry> entries = Arrays.asList(
+            new PriceBookEntry() {{ setId("PBE001"); setUnitListPrice(100); setMinRequiredQuantity(5); }},
+            new PriceBookEntry() {{ setId("PBE002"); setUnitListPrice(200); setMinRequiredQuantity(3); }}
+        );
+        
+        // WHEN
+        resultEndpoint.expectedMessageCount(1);
+        resultEndpoint.expectedHeaderReceived("successCount", 2);
+        
+        template.sendBody("direct:pricebook-array", entries);
+        
+        // THEN
+        assertMockEndpointsSatisfied();
+    }
+    
+    @BeforeEach
+    @Override
+    public void setUp() throws Exception {
+        super.setUp();
+        log.info("🔄 Setting up MUnit test context");
+    }
+    
+    @AfterEach
+    @Override
+    public void tearDown() throws Exception {
+        super.tearDown();
+        log.info("🧹 Cleaning up MUnit test context");
+    }
+}
+
+// ===== TEST ROUTES (What MUnit tests) =====
+class PricingSystemTestRoutes extends RouteBuilder {
+    @Override
+    public void configure() {
+        // PriceBook Single Object (your schema)
+        from("direct:pricebook-single")
+            .routeId("test-pricebook-single")
+            .choice()
+                .when(simple("${body.id} == null"))
+                    .setHeader("errorCode", constant("PB-101"))
+                    .to("mock:error")
+                .otherwise()
+                    .setHeader("responseStatus", constant("SUCCESS"))
+                    .setHeader("totalValue", simple("${body.unitListPrice} * ${body.minRequiredQuantity}"))
+                    .to("mock:result");
+        
+        // Array processing
+        from("direct:pricebook-array")
+            .routeId("test-pricebook-array")
+            .split(body())
+                .process(exchange -> {
+                    PriceBookEntry entry = exchange.getIn().getBody(PriceBookEntry.class);
+                    if (entry.getId() != null) {
+                        exchange.setProperty("successCount", 
+                            exchange.getProperty("successCount", 0, Integer.class) + 1);
+                    }
+                })
+            .end()
+            .setHeader("successCount", simple("${exchangeProperty.successCount}"))
+            .to("mock:result");
+        
+        // Validation
+        from("direct:validate-required")
+            .routeId("test-validate-required")
+            .choice()
+                .when(simple("${body.value} == null"))
+                    .setHeader("valid", constant(false))
+                .otherwise()
+                    .setHeader("valid", constant(true))
+            .to("mock:result");
+        
+        // Workday mock
+        from("direct:workday-employees")
+            .routeId("test-workday-employees")
+            .setHeader("success", constant(true))
+            .setBody(constant(Map.of("employees", List.of(
+                Map.of("workerId", "W12345", "firstName", "John")
+            ))))
+            .to("mock:result");
+    }
+}

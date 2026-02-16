@@ -1,0 +1,136 @@
+package com.example.ec2;
+
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.stereotype.Service;
+
+import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
+import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
+import software.amazon.awssdk.regions.Region;
+import software.amazon.awssdk.services.ec2.Ec2Client;
+import software.amazon.awssdk.services.ec2.model.*;
+
+import java.util.List;
+
+/**
+ * Pure Spring Boot Amazon EC2 Connector
+ * Converted from Mule EC2 Extension JSON
+ */
+@Configuration
+@EnableConfigurationProperties(EC2Connector.EC2Properties.class)
+public class EC2Connector {
+
+    /**
+     * Configuration Properties (Equivalent to Mule JSON Descriptor)
+     */
+    @ConfigurationProperties(prefix = "cadpy.connector.ec2")
+    public static class EC2Properties {
+
+        private String name = "Amazon EC2";
+        private String version = "3.0.0";
+        private String minVersion = "4.2.0";
+        private boolean allowsEvaluation = true;
+
+        private String region;
+        private String accessKey;
+        private String secretKey;
+
+        public String getName() { return name; }
+        public void setName(String name) { this.name = name; }
+
+        public String getVersion() { return version; }
+        public void setVersion(String version) { this.version = version; }
+
+        public String getMinVersion() { return minVersion; }
+        public void setMinVersion(String minVersion) { this.minVersion = minVersion; }
+
+        public boolean isAllowsEvaluation() { return allowsEvaluation; }
+        public void setAllowsEvaluation(boolean allowsEvaluation) {
+            this.allowsEvaluation = allowsEvaluation;
+        }
+
+        public String getRegion() { return region; }
+        public void setRegion(String region) { this.region = region; }
+
+        public String getAccessKey() { return accessKey; }
+        public void setAccessKey(String accessKey) { this.accessKey = accessKey; }
+
+        public String getSecretKey() { return secretKey; }
+        public void setSecretKey(String secretKey) { this.secretKey = secretKey; }
+    }
+
+    /**
+     * EC2 Client Bean
+     */
+    @Bean
+    public Ec2Client ec2Client(EC2Properties properties) {
+
+        AwsBasicCredentials credentials = AwsBasicCredentials.create(
+                properties.getAccessKey(),
+                properties.getSecretKey()
+        );
+
+        return Ec2Client.builder()
+                .region(Region.of(properties.getRegion()))
+                .credentialsProvider(StaticCredentialsProvider.create(credentials))
+                .build();
+    }
+
+    /**
+     * EC2 Service Operations
+     */
+    @Service
+    public static class EC2Service {
+
+        private final Ec2Client ec2Client;
+
+        public EC2Service(Ec2Client ec2Client) {
+            this.ec2Client = ec2Client;
+        }
+
+        public List<Instance> listInstances() {
+            DescribeInstancesRequest request = DescribeInstancesRequest.builder().build();
+            DescribeInstancesResponse response = ec2Client.describeInstances();
+
+            return response.reservations()
+                    .stream()
+                    .flatMap(reservation -> reservation.instances().stream())
+                    .toList();
+        }
+
+        public String startInstance(String instanceId) {
+            StartInstancesRequest request = StartInstancesRequest.builder()
+                    .instanceIds(instanceId)
+                    .build();
+            ec2Client.startInstances(request);
+            return "Instance started: " + instanceId;
+        }
+
+        public String stopInstance(String instanceId) {
+            StopInstancesRequest request = StopInstancesRequest.builder()
+                    .instanceIds(instanceId)
+                    .build();
+            ec2Client.stopInstances(request);
+            return "Instance stopped: " + instanceId;
+        }
+
+        public String terminateInstance(String instanceId) {
+            TerminateInstancesRequest request = TerminateInstancesRequest.builder()
+                    .instanceIds(instanceId)
+                    .build();
+            ec2Client.terminateInstances(request);
+            return "Instance terminated: " + instanceId;
+        }
+    }
+}
+
+
+
+Required Maven Dependency
+
+<dependency>
+    <groupId>software.amazon.awssdk</groupId>
+    <artifactId>ec2</artifactId>
+</dependency>

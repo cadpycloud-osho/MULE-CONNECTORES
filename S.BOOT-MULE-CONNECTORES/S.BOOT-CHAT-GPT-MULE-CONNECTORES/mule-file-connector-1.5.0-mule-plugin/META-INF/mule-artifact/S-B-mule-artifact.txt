@@ -1,0 +1,138 @@
+package com.example.file;
+
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.stereotype.Service;
+
+import java.io.IOException;
+import java.nio.file.*;
+import java.util.List;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+/**
+ * Pure Spring Boot File Connector
+ * Converted from Mule File Connector (v1.5.0)
+ */
+@Configuration
+@EnableConfigurationProperties(FileConnector.FileProperties.class)
+public class FileConnector {
+
+    /**
+     * Configuration Properties (Equivalent to Mule JSON Descriptor)
+     */
+    @ConfigurationProperties(prefix = "cadpy.connector.file")
+    public static class FileProperties {
+
+        private String name = "File";
+        private String version = "1.5.0";
+        private String minVersion = "4.1.1";
+
+        /**
+         * Base directory for file operations
+         */
+        private String basePath;
+
+        public String getName() { return name; }
+        public void setName(String name) { this.name = name; }
+
+        public String getVersion() { return version; }
+        public void setVersion(String version) { this.version = version; }
+
+        public String getMinVersion() { return minVersion; }
+        public void setMinVersion(String minVersion) { this.minVersion = minVersion; }
+
+        public String getBasePath() { return basePath; }
+        public void setBasePath(String basePath) { this.basePath = basePath; }
+    }
+
+    /**
+     * File Service (Connector Operations)
+     */
+    @Service
+    public static class FileService {
+
+        private final FileProperties properties;
+
+        public FileService(FileProperties properties) {
+            this.properties = properties;
+        }
+
+        private Path resolvePath(String relativePath) {
+            return Paths.get(properties.getBasePath(), relativePath);
+        }
+
+        /**
+         * Write file
+         */
+        public void writeFile(String relativePath, String content) throws IOException {
+            Path path = resolvePath(relativePath);
+            Files.createDirectories(path.getParent());
+            Files.writeString(path, content, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);
+        }
+
+        /**
+         * Read file
+         */
+        public String readFile(String relativePath) throws IOException {
+            Path path = resolvePath(relativePath);
+            return Files.readString(path);
+        }
+
+        /**
+         * List files in directory
+         */
+        public List<String> listFiles(String directory) throws IOException {
+            Path dirPath = resolvePath(directory);
+            try (Stream<Path> stream = Files.list(dirPath)) {
+                return stream
+                        .filter(Files::isRegularFile)
+                        .map(path -> path.getFileName().toString())
+                        .collect(Collectors.toList());
+            }
+        }
+
+        /**
+         * Delete file
+         */
+        public void deleteFile(String relativePath) throws IOException {
+            Files.deleteIfExists(resolvePath(relativePath));
+        }
+
+        /**
+         * Move file
+         */
+        public void moveFile(String source, String target) throws IOException {
+            Files.move(
+                    resolvePath(source),
+                    resolvePath(target),
+                    StandardCopyOption.REPLACE_EXISTING
+            );
+        }
+
+        /**
+         * Filter files by extension (Basic matcher support)
+         */
+        public List<String> listFilesByExtension(String directory, String extension) throws IOException {
+            Path dirPath = resolvePath(directory);
+            try (Stream<Path> stream = Files.list(dirPath)) {
+                return stream
+                        .filter(Files::isRegularFile)
+                        .filter(path -> path.toString().endsWith(extension))
+                        .map(path -> path.getFileName().toString())
+                        .collect(Collectors.toList());
+            }
+        }
+    }
+}
+
+
+
+Required Maven Dependency:
+
+<dependency>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter</artifactId>
+</dependency>
+

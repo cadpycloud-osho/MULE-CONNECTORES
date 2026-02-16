@@ -1,0 +1,137 @@
+package com.example.eventdefinition;
+
+import lombok.Data;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.annotation.Bean;
+
+import java.util.List;
+import java.util.Map;
+
+@SpringBootApplication
+public class EventDefinitionApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(EventDefinitionApplication.class, args);
+    }
+
+    // ================= CAMEL ROUTES =================
+
+    @Bean
+    public RouteBuilder eventRoute() {
+        return new RouteBuilder() {
+            @Override
+            public void configure() {
+
+                restConfiguration()
+                        .component("servlet")
+                        .bindingMode(RestBindingMode.json);
+
+                rest("/api/event-definition")
+                        .post()
+                            .type(EventDefinitionRequest.class)
+                            .outType(EventDefinitionRequest.class)
+                            .to("direct:processEventDefinition")
+
+                        .get("/test")
+                            .to("direct:testRoute");
+
+                from("direct:processEventDefinition")
+                        .log("Received Event Definition Request: ${body.name}")
+                        .setBody(simple("${body}"));
+
+                from("direct:testRoute")
+                        .setBody(constant("Event Definition Camel Application Running"));
+            }
+        };
+    }
+
+    // ================= ROOT MODEL =================
+
+    @Data
+    public static class EventDefinitionRequest {
+
+        private Arguments arguments;
+        private String automationId;
+        private String category;
+        private Long createdBy;
+        private String createdDate;
+        private String dataExtensionId;
+        private String dataExtensionName;
+        private String description;
+        private String eventDefinitionKey;
+        private String filterDefinitionId;
+        private String filterDefinitionTemplate;
+        private String iconUrl;
+        private String id;
+        private Long interactionCount;
+        private Boolean isVisibleInPicker;
+        private Map<String, Object> metaData;
+        private String mode;
+        private Long modifiedBy;
+        private String modifiedDate;
+        private String name;
+        private Long publishedInteractionCount;
+        private EventSchema schema;
+        private String type;
+    }
+
+    // ================= ARGUMENTS =================
+
+    @Data
+    public static class Arguments {
+        private String criteria;
+        private String dataExtensionId;
+        private String eventDefinitionId;
+        private String eventDefinitionKey;
+        private String serializedObjectType;
+    }
+
+    // ================= EVENT SCHEMA =================
+
+    @Data
+    public static class EventSchema {
+        private List<EventSchemaField> fields;
+        private String id;
+        private Boolean isPlatformObject;
+        private String name;
+        private String sendableCustomObjectField;
+        private String sendableSubscriberField;
+    }
+
+    // ================= EVENT SCHEMA FIELD =================
+
+    @Data
+    public static class EventSchemaField {
+        private String dataType;
+        private String defaultValue;
+        private Boolean isDevicePreference;
+        private Boolean isNullable;
+        private Boolean isPrimaryKey;
+        private String maxLength;
+        private String name;
+    }
+}
+
+
+
+
+Required Maven Dependencies:
+
+
+<dependency>
+    <groupId>org.apache.camel.springboot</groupId>
+    <artifactId>camel-spring-boot-starter</artifactId>
+</dependency>
+
+<dependency>
+    <groupId>org.apache.camel.springboot</groupId>
+    <artifactId>camel-servlet-starter</artifactId>
+</dependency>
+
+<dependency>
+    <groupId>org.apache.camel</groupId>
+    <artifactId>camel-jackson</artifactId>
+</dependency>

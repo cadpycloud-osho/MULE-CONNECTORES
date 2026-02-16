@@ -1,0 +1,177 @@
+package com.example.http;
+
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.stereotype.Service;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.http.*;
+import org.springframework.web.reactive.function.client.WebClient;
+import reactor.core.publisher.Mono;
+
+import java.time.Duration;
+import java.util.Map;
+
+/**
+ * Pure Spring Boot HTTP Connector
+ * Converted from Mule HTTP Connector (v1.9.2)
+ */
+@Configuration
+@EnableConfigurationProperties(HttpConnector.HttpProperties.class)
+public class HttpConnector {
+
+    /**
+     * Configuration Properties
+     */
+    @ConfigurationProperties(prefix = "cadpy.connector.http")
+    public static class HttpProperties {
+
+        private String baseUrl;
+        private int connectTimeout = 5000;
+        private int readTimeout = 10000;
+        private String proxyHost;
+        private Integer proxyPort;
+
+        public String getBaseUrl() { return baseUrl; }
+        public void setBaseUrl(String baseUrl) { this.baseUrl = baseUrl; }
+
+        public int getConnectTimeout() { return connectTimeout; }
+        public void setConnectTimeout(int connectTimeout) { this.connectTimeout = connectTimeout; }
+
+        public int getReadTimeout() { return readTimeout; }
+        public void setReadTimeout(int readTimeout) { this.readTimeout = readTimeout; }
+
+        public String getProxyHost() { return proxyHost; }
+        public void setProxyHost(String proxyHost) { this.proxyHost = proxyHost; }
+
+        public Integer getProxyPort() { return proxyPort; }
+        public void setProxyPort(Integer proxyPort) { this.proxyPort = proxyPort; }
+    }
+
+    /**
+     * WebClient Bean
+     */
+    @Bean
+    public WebClient webClient(HttpProperties properties) {
+        return WebClient.builder()
+                .baseUrl(properties.getBaseUrl())
+                .build();
+    }
+
+    /**
+     * HTTP Service (Client Operations)
+     */
+    @Service
+    public static class HttpService {
+
+        private final WebClient webClient;
+
+        public HttpService(WebClient webClient) {
+            this.webClient = webClient;
+        }
+
+        // GET
+        public String get(String uri, Map<String, String> headers) {
+            WebClient.RequestHeadersSpec<?> request = webClient.get().uri(uri);
+
+            if (headers != null) {
+                request.headers(httpHeaders -> httpHeaders.setAll(headers));
+            }
+
+            return request.retrieve()
+                    .bodyToMono(String.class)
+                    .block();
+        }
+
+        // POST
+        public String post(String uri, Object body, Map<String, String> headers) {
+            WebClient.RequestBodySpec request = webClient.post().uri(uri);
+
+            if (headers != null) {
+                request.headers(httpHeaders -> httpHeaders.setAll(headers));
+            }
+
+            return request.bodyValue(body)
+                    .retrieve()
+                    .bodyToMono(String.class)
+                    .block();
+        }
+
+        // PUT
+        public String put(String uri, Object body) {
+            return webClient.put()
+                    .uri(uri)
+                    .bodyValue(body)
+                    .retrieve()
+                    .bodyToMono(String.class)
+                    .block();
+        }
+
+        // DELETE
+        public String delete(String uri) {
+            return webClient.delete()
+                    .uri(uri)
+                    .retrieve()
+                    .bodyToMono(String.class)
+                    .block();
+        }
+
+        // Basic Authentication
+        public String getWithBasicAuth(String uri, String username, String password) {
+            return webClient.get()
+                    .uri(uri)
+                    .headers(headers -> headers.setBasicAuth(username, password))
+                    .retrieve()
+                    .bodyToMono(String.class)
+                    .block();
+        }
+
+        // Bearer Token
+        public String getWithBearer(String uri, String token) {
+            return webClient.get()
+                    .uri(uri)
+                    .headers(headers -> headers.setBearerAuth(token))
+                    .retrieve()
+                    .bodyToMono(String.class)
+                    .block();
+        }
+    }
+
+    /**
+     * Simple HTTP Listener (Equivalent to Mule HTTP Listener)
+     */
+    @RestController
+    @RequestMapping("/api/http")
+    public static class HttpListener {
+
+        @GetMapping("/ping")
+        public ResponseEntity<String> ping() {
+            return ResponseEntity.ok("HTTP Connector is running");
+        }
+
+        @PostMapping("/echo")
+        public ResponseEntity<Object> echo(@RequestBody Object body) {
+            return ResponseEntity.ok(body);
+        }
+    }
+}
+
+
+
+Required Maven Dependencies:
+
+<dependencies>
+
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-webflux</artifactId>
+    </dependency>
+
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-configuration-processor</artifactId>
+        <optional>true</optional>
+    </dependency>
+
+</dependencies>

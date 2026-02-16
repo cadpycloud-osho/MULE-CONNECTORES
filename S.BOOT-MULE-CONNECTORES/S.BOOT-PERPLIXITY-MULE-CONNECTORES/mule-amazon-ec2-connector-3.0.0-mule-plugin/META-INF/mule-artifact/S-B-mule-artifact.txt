@@ -1,0 +1,119 @@
+@SpringBootApplication
+public class Ec2ConnectorApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(Ec2ConnectorApplication.class, args);
+    }
+
+    @Bean
+    @ConfigurationProperties(prefix = "ec2")
+    public Ec2ConnectorProperties ec2ConnectorProperties() {
+        return new Ec2ConnectorProperties();
+    }
+
+    @Bean
+    public Ec2Client ec2Client(Ec2ConnectorProperties properties) {
+        return Ec2Client.builder()
+                .region(Region.of(properties.getRegion()))
+                .credentialsProvider(StaticCredentialsProvider.create(
+                        AwsBasicCredentials.create(properties.getAccessKey(), properties.getSecretKey())))
+                .build();
+    }
+
+    @Bean
+    public ExtensionModelLoaderDescriptor extensionModelLoaderDescriptor() {
+        ExtensionModelLoaderDescriptor descriptor = new ExtensionModelLoaderDescriptor();
+        descriptor.setId("java");
+        Map<String, Object> attributes = new HashMap<>();
+        attributes.put("type", "org.mule.extension.ec2.internal.extension.EC2Connector");
+        attributes.put("version", "3.0.0");
+        descriptor.setAttributes(attributes);
+        return descriptor;
+    }
+
+    @Bean
+    public License license() {
+        License license = new License();
+        license.setAllowsEvaluation(true);
+        return license;
+    }
+
+    @Bean
+    public ClassLoaderModelLoaderDescriptor classLoaderModelLoaderDescriptor() {
+        ClassLoaderModelLoaderDescriptor descriptor = new ClassLoaderModelLoaderDescriptor();
+        descriptor.setId("mule");
+        Map<String, Object> attributes = new HashMap<>();
+        attributes.put("privilegedExportedPackages", Collections.emptyList());
+        attributes.put("privilegedArtifactIds", Collections.emptyList());
+        attributes.put("exportedPackages", Arrays.asList(
+                "org.mule.extension.ec2.api.attributes",
+                "org.mule.extension.ec2.api.model"));
+        attributes.put("exportedResources", Collections.emptyList());
+        descriptor.setAttributes(attributes);
+        return descriptor;
+    }
+
+    @Bean
+    public BundleDescriptorLoader bundleDescriptorLoader() {
+        BundleDescriptorLoader descriptor = new BundleDescriptorLoader();
+        descriptor.setId("mule");
+        return descriptor;
+    }
+
+    @Component
+    public static class ConnectorInfo {
+        private final ExtensionModelLoaderDescriptor extensionModel;
+        private final License license;
+        private final ClassLoaderModelLoaderDescriptor classLoaderModel;
+        private final BundleDescriptorLoader bundleDescriptor;
+
+        public ConnectorInfo(ExtensionModelLoaderDescriptor extensionModel,
+                           License license,
+                           ClassLoaderModelLoaderDescriptor classLoaderModel,
+                           BundleDescriptorLoader bundleDescriptor) {
+            this.extensionModel = extensionModel;
+            this.license = license;
+            this.classLoaderModel = classLoaderModel;
+            this.bundleDescriptor = bundleDescriptor;
+        }
+
+        public String getName() {
+            return "Amazon EC2";
+        }
+
+        public String getRequiredProduct() {
+            return "MULE_EE";
+        }
+
+        public String getMinMuleVersion() {
+            return "4.2.0";
+        }
+    }
+}
+
+@Data
+@ConfigurationProperties(prefix = "ec2")
+class Ec2ConnectorProperties {
+    private String region = "us-east-1";
+    private String accessKey;
+    private String secretKey;
+}
+
+
+<dependencies>
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter</artifactId>
+    </dependency>
+    <dependency>
+        <groupId>software.amazon.awssdk</groupId>
+        <artifactId>ec2</artifactId>
+        <version>2.21.23</version>
+    </dependency>
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-configuration-processor</artifactId>
+        <optional>true</optional>
+    </dependency>
+</dependencies>
+

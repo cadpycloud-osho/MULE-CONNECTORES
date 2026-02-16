@@ -1,0 +1,118 @@
+package com.example.camel.database;
+
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.component.jdbc.JdbcComponent;
+import org.apache.camel.main.Main;
+import org.h2.jdbcx.JdbcDataSource;
+
+import javax.sql.DataSource;
+
+public class CamelDatabaseApp {
+
+    public static void main(String[] args) throws Exception {
+
+        // ================= CREATE DATASOURCE =================
+        JdbcDataSource ds = new JdbcDataSource();
+        ds.setURL("jdbc:h2:mem:testdb;DB_CLOSE_DELAY=-1");
+        ds.setUser("sa");
+        ds.setPassword("");
+
+        // ================= CAMEL MAIN =================
+        Main main = new Main();
+
+        main.configure().addRoutesBuilder(new RouteBuilder() {
+            @Override
+            public void configure() {
+
+                // Register JDBC component
+                JdbcComponent jdbc = new JdbcComponent();
+                jdbc.setDataSource(ds);
+                getContext().addComponent("jdbc", jdbc);
+
+                // ================= GLOBAL ERROR HANDLING =================
+                onException(Exception.class)
+                        .handled(true)
+                        .log("Database Error: ${exception.message}");
+
+                // ================= CREATE TABLE =================
+                from("direct:createTable")
+                        .setBody(constant(
+                                "CREATE TABLE users (id INT PRIMARY KEY, name VARCHAR(100))"
+                        ))
+                        .to("jdbc:dataSource");
+
+                // ================= INSERT =================
+                from("direct:insertUser")
+                        .setBody(constant(
+                                "INSERT INTO users (id, name) VALUES (1, 'John Doe')"
+                        ))
+                        .to("jdbc:dataSource");
+
+                // ================= SELECT =================
+                from("direct:getUsers")
+                        .setBody(constant(
+                                "SELECT * FROM users"
+                        ))
+                        .to("jdbc:dataSource")
+                        .log("Users: ${body}");
+
+                // ================= UPDATE =================
+                from("direct:updateUser")
+                        .setBody(constant(
+                                "UPDATE users SET name='Jane Doe' WHERE id=1"
+                        ))
+                        .to("jdbc:dataSource");
+
+                // ================= DELETE =================
+                from("direct:deleteUser")
+                        .setBody(constant(
+                                "DELETE FROM users WHERE id=1"
+                        ))
+                        .to("jdbc:dataSource");
+            }
+        });
+
+        main.start();
+
+        var context = main.getCamelContext();
+
+        // Execute DB operations
+        context.createProducerTemplate().sendBody("direct:createTable", null);
+        context.createProducerTemplate().sendBody("direct:insertUser", null);
+        context.createProducerTemplate().sendBody("direct:getUsers", null);
+        context.createProducerTemplate().sendBody("direct:updateUser", null);
+        context.createProducerTemplate().sendBody("direct:getUsers", null);
+        context.createProducerTemplate().sendBody("direct:deleteUser", null);
+        context.createProducerTemplate().sendBody("direct:getUsers", null);
+
+        Thread.sleep(5000);
+        main.stop();
+    }
+}
+
+
+
+
+
+
+
+Required Maven Dependencies:
+
+<dependency>
+    <groupId>org.apache.camel</groupId>
+    <artifactId>camel-main</artifactId>
+    <version>4.4.0</version>
+</dependency>
+
+<dependency>
+    <groupId>org.apache.camel</groupId>
+    <artifactId>camel-jdbc</artifactId>
+    <version>4.4.0</version>
+</dependency>
+
+<dependency>
+    <groupId>com.h2database</groupId>
+    <artifactId>h2</artifactId>
+    <version>2.2.224</version>
+</dependency>
+

@@ -1,0 +1,72 @@
+import com.fasterxml.jackson.annotation.JsonProperty;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import javax.validation.constraints.NotNull;
+import java.time.OffsetDateTime;
+
+/**
+ * Represents the availability of product for location
+ */
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+class ProductAvailability {
+
+    @NotNull
+    private String id; // Based on #/definitions/default
+
+    @NotNull
+    private String productId;
+
+    private String productName;
+
+    private String externalId;
+
+    private String variantId;
+
+    private String locationId;
+
+    private String locationName;
+
+    private LocationType locationType;
+
+    private Integer quantityInStock; // Based on #/definitions/default_1
+
+    private AuditInfo auditInfo;
+
+    public enum LocationType {
+        STORE,
+        WAREHOUSE,
+        PARTNER
+    }
+}
+
+/**
+ * Defines standard system audit fields available for most types
+ */
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+class AuditInfo {
+
+    @NotNull
+    @JsonProperty("isDeleted")
+    private Boolean isDeleted;
+
+    @NotNull
+    private String createdBy;
+
+    @NotNull
+    private String updatedBy;
+
+    @NotNull
+    private OffsetDateTime updatedDate;
+
+    @NotNull
+    private OffsetDateTime createdDate;
+}

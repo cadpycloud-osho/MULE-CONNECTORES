@@ -1,0 +1,136 @@
+package com.example.channel;
+
+import lombok.Data;
+import org.apache.camel.Exchange;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.apache.camel.main.SimpleMain;
+import org.apache.camel.validator.jsonschema.JsonSchemaValidator;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.util.Map;
+
+public class SmsSendRequestCamelApp {
+    private static final Logger log = LoggerFactory.getLogger(SmsSendRequestCamelApp.class);
+
+    public static void main(String[] args) throws Exception {
+        SimpleMain main = new SimpleMain();
+        main.configure().addRoutesBuilder(new SmsSendRequestRouteBuilder());
+        main.run(args);
+    }
+
+    // ================= ROUTE BUILDER =================
+    public static class SmsSendRequestRouteBuilder extends RouteBuilder {
+        @Override
+        public void configure() {
+            // Configure REST DSL
+            restConfiguration()
+                .component("servlet")
+                .host("0.0.0.0")
+                .port(8080)
+                .bindingMode(RestBindingMode.json);
+
+            // Test endpoint
+            rest("/api")
+                .get("/test")
+                .route()
+                .transform(constant("SMS Send Request API Running"))
+                .log("Test endpoint called");
+
+            // Send request validation endpoint
+            rest("/api/sms-send/validate")
+                .post()
+                .consumes("application/json")
+                .route()
+                .routeId("sms-send-validate")
+                .log("Validating SMS Send Request payload")
+                .to("direct:validateSmsSend")
+                .choice()
+                    .when(header(Exchange.VALIDATION_RESULT).isEqualTo(true))
+                        .setHeader("CamelHttpResponseCode", constant(200))
+                        .setBody(simple("VALID SMS Send Request - DefinitionKey: ${body.definitionKey}, ContactKey: ${body.recipient.contactKey}"))
+                        .log("SMS Send Request VALID: ${body.definitionKey}")
+                    .otherwise()
+                        .setHeader("CamelHttpResponseCode", constant(400))
+                        .setBody(simple("SMS Send Request validation failed: ${header.CamelValidationException}"))
+                        .log("SMS Send Request validation FAILED");
+
+            // Main SMS Send endpoint
+            rest("/api/sms-send")
+                .post()
+                .type(SmsSendRequest.class)
+                .outType(SmsSendRequest.class)
+                .route()
+                .routeId("sms-send-main")
+                .log("Processing SMS Send Request: ${body.definitionKey}")
+                .log("  Recipient: ${body.recipient.contactKey} -> ${body.recipient.to}")
+                .to("direct:validateSmsSend")
+                .choice()
+                    .when(header(Exchange.VALIDATION_RESULT).isEqualTo(true))
+                        .log("✓ SMS Send Request processed successfully - ContactKey: ${body.recipient.contactKey}")
+                        .setHeader("CamelHttpResponseCode", constant(200))
+                        .setBody(exchange -> exchange.getIn().getBody(SmsSendRequest.class))
+                    .otherwise()
+                        .setHeader("CamelHttpResponseCode", constant(400))
+                        .setBody(simple("Invalid SMS Send Request: ${header.CamelValidationException}"))
+                        .log("✗ SMS Send Request validation FAILED");
+
+            // Send request validation route
+            from("direct:validateSmsSend")
+                .routeId("validate-sms-send")
+                .to("direct:loadSmsSendSchema")
+                .setHeader(JsonSchemaValidator.SCHEMA, simple("${body}"))
+                .to("validator:json-schema")
+                .log("SMS Send Request schema validation completed");
+        }
+
+        private String getSmsSendSchema() {
+            // Your SMS Send Request JSON Schema embedded
+            return """
+                {
+                  "$schema": "http://json-schema.org/draft-04/schema#",
+                  "$ref": "#/definitions/schema",
+                  "definitions": {
+                    "schema": {
+                      "additionalProperties": true,
+                      "type": "object",
+                      "required": ["definitionKey","recipient"],
+                      "properties": {
+                        "definitionKey": {"type": "string"},
+                        "recipient": {"$ref": "#/definitions/recipient"}
+                      }
+                    },
+                    "recipient": {
+                      "additionalProperties": true,
+                      "type": "object",
+                      "required": ["contactKey"],
+                      "properties": {
+                        "contactKey": {"type": "string"},
+                        "to": {"type": "string"},
+                        "attributes": {"type": "object"}
+                      }
+                    }
+                  }
+                }
+                """;
+        }
+
+        from("direct:loadSmsSendSchema")
+            .setBody(constant(getSmsSendSchema()));
+    }
+
+    // ================= MODEL CLASSES =================
+    @Data
+    public static class SmsSendRequest {
+        private String definitionKey;
+        private Recipient recipient;
+    }
+
+    @Data
+    public static class Recipient {
+        private String contactKey;
+        private String to;
+        private Map<String, Object> attributes;
+    }
+}

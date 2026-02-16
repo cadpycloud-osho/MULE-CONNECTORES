@@ -1,0 +1,101 @@
+package com.example.channel;
+
+import lombok.Data;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.impl.DefaultCamelContext;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.apache.camel.main.SimpleMain;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import javax.ws.rs.core.MediaType;
+import java.util.concurrent.TimeUnit;
+
+public class ChannelTemplateCamelApp {
+    private static final Logger log = LoggerFactory.getLogger(ChannelTemplateCamelApp.class);
+
+    public static void main(String[] args) throws Exception {
+        SimpleMain main = new SimpleMain();
+        main.configure().addRoutesBuilder(new ChannelTemplateRouteBuilder());
+        main.run(args);
+    }
+
+    // ================= ROUTE BUILDER =================
+    public static class ChannelTemplateRouteBuilder extends RouteBuilder {
+        @Override
+        public void configure() {
+            // Configure REST DSL
+            restConfiguration()
+                .component("servlet")
+                .host("0.0.0.0")
+                .port(8080)
+                .bindingMode(RestBindingMode.json);
+
+            // Test endpoint
+            rest("/api/channel-template")
+                .get("/test")
+                .route()
+                .transform(constant("Channel Template Application Running"))
+                .log("Test endpoint called");
+
+            // POST endpoint - receives and echoes back the request
+            rest("/api/channel-template")
+                .post()
+                .type(ChannelTemplateRequest.class)
+                .outType(ChannelTemplateRequest.class)
+                .route()
+                .log("Received template: ${body}")
+                .setHeader("CamelHttpResponseCode", constant(200))
+                .setBody(exchange -> exchange.getIn().getBody());
+
+            // Optional: Add health check endpoint
+            rest("/api")
+                .get("/health")
+                .route()
+                .transform(constant("Camel REST API is running"))
+                .log("Health check called");
+        }
+    }
+
+    // ================= MODELS =================
+    @Data
+    public static class ChannelTemplateRequest {
+        private String name;
+        private Channels channels;
+        private Views views;
+    }
+
+    @Data
+    public static class Channels {
+        private Boolean email;
+        private Boolean web;
+    }
+
+    @Data
+    public static class Views {
+        private Html html;
+        private Text text;
+        private SubjectLine subjectline;
+        private PreHeader preheader;
+    }
+
+    @Data
+    public static class Html {
+        private String content;
+    }
+
+    @Data
+    public static class Text {
+        private String content;
+    }
+
+    @Data
+    public static class SubjectLine {
+        private String content;
+    }
+
+    @Data
+    public static class PreHeader {
+        private String content;
+    }
+}

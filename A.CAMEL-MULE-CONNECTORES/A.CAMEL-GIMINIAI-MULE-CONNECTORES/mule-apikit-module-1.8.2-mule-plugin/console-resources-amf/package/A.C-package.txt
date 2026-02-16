@@ -1,0 +1,61 @@
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+
+/**
+ * Apache Camel equivalent to Anypoint API Console integration.
+ * Instead of a standalone Node.js build, Camel exposes the API contract
+ * that tools like Swagger UI/API Console consume.
+ */
+public class ApiDocumentationRoute extends RouteBuilder {
+
+    @Override
+    public void configure() throws Exception {
+
+        // 1. Global REST Configuration
+        // This replaces the 'api-console-build' by auto-generating the spec
+        restConfiguration()
+            .component("netty-http")
+            .port(8080)
+            .bindingMode(RestBindingMode.json)
+            
+            // This exposes the API definition (OAS/Swagger)
+            // Accessed via http://localhost:8080/api-doc
+            .apiContextPath("/api-doc")
+                .apiProperty("api.title", "User API")
+                .apiProperty("api.version", "1.0.0")
+                .apiProperty("cors", "true");
+
+        // 2. Define the REST Service
+        // This is what the console will "see" and allow you to test
+        rest("/users")
+            .description("User management service")
+            
+            .get("/{id}")
+                .description("Get a user by ID")
+                .outType(User.class)
+                .to("direct:getUser")
+                
+            .post()
+                .description("Create a new user")
+                .type(User.class)
+                .to("direct:createUser");
+
+        // 3. Backend Logic (Mocked)
+        from("direct:getUser")
+            .setBody(constant(new User(1, "John Doe")));
+
+        from("direct:createUser")
+            .log("Creating user: ${body.name}")
+            .setBody(simple("User ${body.name} created"));
+    }
+
+    // POJO for the API Model
+    public static class User {
+        private int id;
+        private String name;
+        public User() {}
+        public User(int id, String name) { this.id = id; this.name = name; }
+        public int getId() { return id; }
+        public String getName() { return name; }
+    }
+}

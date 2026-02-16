@@ -1,0 +1,232 @@
+package com.example.channel;
+
+import lombok.Data;
+import org.apache.camel.Exchange;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.apache.camel.main.SimpleMain;
+import org.apache.camel.validator.jsonschema.JsonSchemaValidator;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.util.List;
+import java.util.Map;
+
+public class McEventDefinitionDetailsCamelApp {
+    private static final Logger log = LoggerFactory.getLogger(McEventDefinitionDetailsCamelApp.class);
+
+    public static void main(String[] args) throws Exception {
+        SimpleMain main = new SimpleMain();
+        main.configure().addRoutesBuilder(new McEventDetailsRouteBuilder());
+        main.run(args);
+    }
+
+    // ================= ROUTE BUILDER =================
+    public static class McEventDetailsRouteBuilder extends RouteBuilder {
+        @Override
+        public void configure() {
+            restConfiguration()
+                .component("servlet")
+                .host("0.0.0.0")
+                .port(8080)
+                .bindingMode(RestBindingMode.json);
+
+            // Test endpoint
+            rest("/api")
+                .get("/test")
+                .route()
+                .transform(constant("MC Event Definition Details API Running"))
+                .log("Test endpoint called");
+
+            // Event details validation endpoint
+            rest("/api/mc-event-details/validate")
+                .post()
+                .consumes("application/json")
+                .route()
+                .routeId("mc-event-details-validate")
+                .log("Validating Event Definition Details")
+                .to("direct:validateEventDetails")
+                .choice()
+                    .when(header(Exchange.VALIDATION_RESULT).isEqualTo(true))
+                        .setHeader("CamelHttpResponseCode", constant(200))
+                        .setBody(simple("VALID Event Details - ${body.name} (${body.id})"))
+                        .log("Event Details VALID")
+                    .otherwise()
+                        .setHeader("CamelHttpResponseCode", constant(400))
+                        .setBody(simple("Event Details validation failed"))
+                        .log("Event Details validation FAILED");
+
+            // Main Event Details endpoint
+            rest("/api/mc-event-details")
+                .post()
+                .type(EventDefinitionDetails.class)
+                .outType(EventDefinitionDetails.class)
+                .route()
+                .routeId("mc-event-details-main")
+                .log("Processing Event Details: ${body.name}")
+                .log("  EventKey: ${body.eventDefinitionKey}, DataExt: ${body.dataExtensionId}")
+                .to("direct:validateEventDetails")
+                .choice()
+                    .when(header(Exchange.VALIDATION_RESULT).isEqualTo(true))
+                        .log("✓ Event Details processed - Fields: ${body.schema.fields.size()}")
+                        .setHeader("CamelHttpResponseCode", constant(200))
+                        .setBody(exchange -> exchange.getIn().getBody(EventDefinitionDetails.class))
+                    .otherwise()
+                        .setHeader("CamelHttpResponseCode", constant(400))
+                        .setBody(simple("Invalid Event Details"))
+                        .log("✗ Event Details validation FAILED");
+
+            from("direct:validateEventDetails")
+                .routeId("validate-event-details")
+                .to("direct:loadEventDetailsSchema")
+                .setHeader(JsonSchemaValidator.SCHEMA, simple("${body}"))
+                .to("validator:json-schema")
+                .log("Event Details schema validation completed");
+        }
+
+        private String getEventDetailsSchema() {
+            return """
+                {
+                  "$schema": "http://json-schema.org/draft-04/schema#",
+                  "type": "object",
+                  "properties": {
+                    "id": {"type": "string"},
+                    "type": {"type": "string"},
+                    "name": {"type": "string"},
+                    "description": {"type": "string"},
+                    "createdDate": {"type": "string"},
+                    "createdBy": {"type": "integer"},
+                    "modifiedDate": {"type": "string"},
+                    "modifiedBy": {"type": "integer"},
+                    "mode": {"type": "string"},
+                    "eventDefinitionKey": {"type": "string"},
+                    "dataExtensionId": {"type": "string"},
+                    "dataExtensionName": {"type": "string"},
+                    "schema": {
+                      "type": "object",
+                      "properties": {
+                        "id": {"type": "string"},
+                        "name": {"type": "string"},
+                        "fields": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "name": {"type": "string"},
+                              "dataType": {"type": "string"},
+                              "maxLength": {"type": "string"},
+                              "isNullable": {"type": "boolean"},
+                              "defaultValue": {"type": "string"},
+                              "isPrimaryKey": {"type": "boolean"},
+                              "isDevicePreference": {"type": "boolean"}
+                            }
+                          }
+                        },
+                        "sendableCustomObjectField": {"type": "string"},
+                        "sendableSubscriberField": {"type": "string"},
+                        "isPlatformObject": {"type": "boolean"}
+                      }
+                    },
+                    "sourceApplicationExtensionId": {"type": "string"},
+                    "filterDefinitionId": {"type": "string"},
+                    "filterDefinitionTemplate": {"type": "string"},
+                    "iconUrl": {"type": "string"},
+                    "arguments": {
+                      "type": "object",
+                      "properties": {
+                        "serializedObjectType": {"type": "integer"},
+                        "eventDefinitionId": {"type": "string"},
+                        "eventDefinitionKey": {"type": "string"},
+                        "dataExtensionId": {"type": "string"},
+                        "criteria": {"type": "string"}
+                      }
+                    },
+                    "metaData": {
+                      "type": "object",
+                      "properties": {
+                        "scheduleState": {"type": "string"}
+                      },
+                      "required": ["scheduleState"]
+                    },
+                    "interactionCount": {"type": "integer"},
+                    "isVisibleInPicker": {"type": "boolean"},
+                    "isPlatformObject": {"type": "boolean"},
+                    "category": {"type": "string"},
+                    "publishedInteractionCount": {"type": "integer"},
+                    "automationId": {"type": "string"},
+                    "disableDEDataLogging": {"type": "boolean"}
+                  }
+                }
+                """;
+        }
+
+        from("direct:loadEventDetailsSchema")
+            .setBody(constant(getEventDetailsSchema()));
+    }
+
+    // ================= MODEL CLASSES =================
+    @Data
+    public static class EventDefinitionDetails {
+        private String id;
+        private String type;
+        private String name;
+        private String description;
+        private String createdDate;
+        private Integer createdBy;
+        private String modifiedDate;
+        private Integer modifiedBy;
+        private String mode;
+        private String eventDefinitionKey;
+        private String dataExtensionId;
+        private String dataExtensionName;
+        private Schema schema;
+        private String sourceApplicationExtensionId;
+        private String filterDefinitionId;
+        private String filterDefinitionTemplate;
+        private String iconUrl;
+        private Arguments arguments;
+        private MetaData metaData;
+        private Integer interactionCount;
+        private Boolean isVisibleInPicker;
+        private Boolean isPlatformObject;
+        private String category;
+        private Integer publishedInteractionCount;
+        private String automationId;
+        private Boolean disableDEDataLogging;
+    }
+
+    @Data
+    public static class Schema {
+        private String id;
+        private String name;
+        private List<EventSchemaField> fields;
+        private String sendableCustomObjectField;
+        private String sendableSubscriberField;
+        private Boolean isPlatformObject;
+    }
+
+    @Data
+    public static class EventSchemaField {
+        private String name;
+        private String dataType;
+        private String maxLength;
+        private Boolean isNullable;
+        private String defaultValue;
+        private Boolean isPrimaryKey;
+        private Boolean isDevicePreference;
+    }
+
+    @Data
+    public static class Arguments {
+        private Integer serializedObjectType;
+        private String eventDefinitionId;
+        private String eventDefinitionKey;
+        private String dataExtensionId;
+        private String criteria;
+    }
+
+    @Data
+    public static class MetaData {
+        private String scheduleState;
+    }
+}

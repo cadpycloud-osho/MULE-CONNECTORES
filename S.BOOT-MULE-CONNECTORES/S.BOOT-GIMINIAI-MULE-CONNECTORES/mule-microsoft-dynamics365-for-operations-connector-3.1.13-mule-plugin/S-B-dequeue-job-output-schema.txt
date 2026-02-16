@@ -1,0 +1,43 @@
+package com.mulesoft.model;
+
+import com.fasterxml.jackson.annotation.JsonProperty;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import lombok.AllArgsConstructor;
+import java.io.Serializable;
+
+/**
+ * Metadata Conversion:
+ * Source: JSON Schema (Draft 04)
+ * Target: Spring Boot DTO
+ */
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+public class FileDownloadStatus implements Serializable {
+
+    private static final long serialVersionUID = 1L;
+
+    @JsonProperty("CorrelationId")
+    private String correlationId;
+
+    @JsonProperty("PopReceipt")
+    private String popReceipt;
+
+    @JsonProperty("DownloadLocation")
+    private String downloadLocation;
+
+    @JsonProperty("IsDownLoadFileExist")
+    private Boolean isDownLoadFileExist;
+
+    @JsonProperty("FileDownLoadErrorMessage")
+    private String fileDownLoadErrorMessage;
+
+    /**
+     * Note: In the source schema, LastDequeueDateTime has an empty definition {}.
+     * It is mapped as Object to allow flexibility, though usually this would be a String or OffsetDateTime.
+     */
+    @JsonProperty("LastDequeueDateTime")
+    private Object lastDequeueDateTime;
+
+}

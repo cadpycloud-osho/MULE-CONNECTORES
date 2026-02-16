@@ -1,0 +1,95 @@
+package com.example.message;
+
+import lombok.Data;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.annotation.Bean;
+
+import java.util.List;
+import java.util.Map;
+
+@SpringBootApplication
+public class MessageApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(MessageApplication.class, args);
+    }
+
+    // ================= CAMEL ROUTE =================
+
+    @Bean
+    public RouteBuilder messageRoute() {
+        return new RouteBuilder() {
+            @Override
+            public void configure() {
+
+                restConfiguration()
+                        .component("servlet")
+                        .bindingMode(RestBindingMode.json);
+
+                rest("/api/message")
+                        .post()
+                            .type(MessageRequest.class)
+                            .outType(MessageRequest.class)
+                            .to("direct:processMessage")
+
+                        .get("/test")
+                            .to("direct:testRoute");
+
+                from("direct:processMessage")
+                        .log("Received Message Request: ${body}")
+                        .setBody(simple("${body}"));
+
+                from("direct:testRoute")
+                        .setBody(constant("Message Camel Application Running"));
+            }
+        };
+    }
+
+    // ================= MODELS =================
+
+    @Data
+    public static class MessageRequest {
+
+        // Required (as per schema)
+        private String requestId;
+        private String errorcode;
+        private List<String> responses;
+
+        // Defined properties
+        private String definitionKey;
+        private List<Recipient> recipients;
+        private Map<String, Object> attributes;
+    }
+
+    // -------- RECIPIENT --------
+
+    @Data
+    public static class Recipient {
+        private String contactKey;
+        private String to;
+        private String messageKey;
+        private Map<String, Object> attributes;
+    }
+}
+
+
+
+Required Maven Dependencies:
+
+<dependency>
+    <groupId>org.apache.camel.springboot</groupId>
+    <artifactId>camel-spring-boot-starter</artifactId>
+</dependency>
+
+<dependency>
+    <groupId>org.apache.camel.springboot</groupId>
+    <artifactId>camel-servlet-starter</artifactId>
+</dependency>
+
+<dependency>
+    <groupId>org.apache.camel</groupId>
+    <artifactId>camel-jackson</artifactId>
+</dependency>

@@ -1,0 +1,130 @@
+package com.example.mode;
+
+import org.apache.camel.Exchange;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.stereotype.Component;
+
+@SpringBootApplication
+public class ModeApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(ModeApplication.class, args);
+    }
+
+    // ================= ENUM =================
+
+    public enum Mode {
+        AUTO,
+        ALWAYS,
+        NEVER
+    }
+
+    // ================= REQUEST MODEL =================
+
+    public static class ModeRequest {
+        private Mode mode;
+
+        public Mode getMode() {
+            return mode;
+        }
+
+        public void setMode(Mode mode) {
+            this.mode = mode;
+        }
+    }
+
+    // ================= RESPONSE MODEL =================
+
+    public static class ModeResponse {
+        private String selectedMode;
+        private String message;
+
+        public ModeResponse() {}
+
+        public ModeResponse(String selectedMode, String message) {
+            this.selectedMode = selectedMode;
+            this.message = message;
+        }
+
+        public String getSelectedMode() {
+            return selectedMode;
+        }
+
+        public void setSelectedMode(String selectedMode) {
+            this.selectedMode = selectedMode;
+        }
+
+        public String getMessage() {
+            return message;
+        }
+
+        public void setMessage(String message) {
+            this.message = message;
+        }
+    }
+
+    // ================= CAMEL ROUTE =================
+
+    @Component
+    public static class ModeRoute extends RouteBuilder {
+
+        @Override
+        public void configure() {
+
+            restConfiguration()
+                    .component("servlet")
+                    .bindingMode(RestBindingMode.json);
+
+            rest("/mode")
+                .post()
+                .type(ModeRequest.class)
+                .outType(ModeResponse.class)
+                .to("direct:processMode");
+
+            from("direct:processMode")
+                .process(exchange -> {
+
+                    ModeRequest request =
+                            exchange.getIn().getBody(ModeRequest.class);
+
+                    if (request.getMode() == null) {
+                        throw new IllegalArgumentException(
+                                "Mode must be AUTO, ALWAYS, or NEVER");
+                    }
+
+                    ModeResponse response = new ModeResponse(
+                            request.getMode().name(),
+                            "Mode successfully set to " + request.getMode().name()
+                    );
+
+                    exchange.getMessage().setBody(response);
+                })
+                .onException(Exception.class)
+                    .handled(true)
+                    .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(400))
+                    .setBody(simple("{\"error\": \"${exception.message}\"}"))
+                .end();
+        }
+    }
+}
+
+
+Required Dependencies (pom.xml):
+
+<dependency>
+    <groupId>org.apache.camel.springboot</groupId>
+    <artifactId>camel-spring-boot-starter</artifactId>
+</dependency>
+
+<dependency>
+    <groupId>org.apache.camel.springboot</groupId>
+    <artifactId>camel-servlet-starter</artifactId>
+</dependency>
+
+<dependency>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-web</artifactId>
+</dependency>

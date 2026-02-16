@@ -1,0 +1,117 @@
+package com.example.model;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import lombok.Data;
+
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.util.List;
+
+@Data
+@JsonInclude(JsonInclude.Include.NON_NULL)
+public class PurchaseOrderExt {
+
+    private String id; // required
+
+    private List<Object> orderLineItemsExt; // String OR PurchaseOrderItemExt
+
+    private String currency;
+    private String nativeId;
+    private String companyCode;
+    private String purchaseOrderNumber;
+    private String paymentTerms;
+    private LocalDate purchaseOrderDate;
+    private String supplierId;
+    private String purchasingOrganization;
+    private Boolean exported;
+
+    private List<Object> orderLineItems; // String OR PurchaseOrderItem
+
+    private List<Object> externalIds; // String OR ExternalId
+
+    private AuditInfo auditInfo;
+
+
+    // ======================= AuditInfo =======================
+
+    @Data
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public static class AuditInfo {
+
+        private OffsetDateTime createdDate; // date-time
+        private String createdBy;
+        private OffsetDateTime updatedDate; // date-time
+        private String updatedBy;
+        private Boolean isDeleted; // required
+    }
+
+
+    // ======================= PurchaseOrderItemExt =======================
+
+    @Data
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public static class PurchaseOrderItemExt {
+
+        private String plant;
+        private String unit;
+        private String currency;
+        private String id; // required
+        private String name;
+        private String code;
+        private Double unitPrice;
+        private Integer quantity;
+        private AuditInfo auditInfo;
+    }
+
+
+    // ======================= PurchaseOrderItem =======================
+
+    @Data
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public static class PurchaseOrderItem {
+
+        private String id; // required
+        private String name;
+        private String code;
+        private Double unitPrice;
+        private Integer quantity;
+        private AuditInfo auditInfo;
+    }
+
+
+    // ======================= ExternalId =======================
+
+    @Data
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public static class ExternalId {
+
+        private String id; // required
+        private String externalId; // required
+
+        private List<Object> externalIdType; 
+        // String OR ExternalIdType object
+
+        private Status status; // VALID / INVALID
+        private OffsetDateTime statusLastChangedDate;
+    }
+
+
+    // ======================= ExternalIdType =======================
+
+    @Data
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public static class ExternalIdType {
+
+        private String id; // required
+        private String name; // required
+    }
+
+
+    // ======================= ENUM =======================
+
+    public enum Status {
+        VALID,
+        INVALID
+    }
+}

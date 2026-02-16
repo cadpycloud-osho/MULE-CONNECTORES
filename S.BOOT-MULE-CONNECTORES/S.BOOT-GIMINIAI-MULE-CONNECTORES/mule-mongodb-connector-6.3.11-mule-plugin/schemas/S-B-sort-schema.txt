@@ -1,0 +1,38 @@
+import lombok.Data;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * 1. Define the Sort Direction Enum
+ */
+enum SortOrder {
+    ASC, DESC
+}
+
+/**
+ * 2. Define the Request Object based on your JSON schema
+ */
+@Data
+class FileSortRequest {
+    // Corresponds to "_id" in your JSON
+    private SortOrder idSort;
+
+    // Corresponds to "uploadDate" in your JSON
+    private SortOrder uploadDateSort;
+}
+
+/**
+ * 3. Sample Controller to show how to use it
+ */
+@RestController
+@RequestMapping("/api/files")
+class FileController {
+
+    @GetMapping("/search")
+    public String getFiles(FileSortRequest sortRequest) {
+        // Spring will automatically map query params like ?idSort=ASC&uploadDateSort=DESC
+        return "Sorting by ID: " + sortRequest.getIdSort() + 
+               " and Date: " + sortRequest.getUploadDateSort();
+    }
+}

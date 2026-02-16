@@ -1,0 +1,185 @@
+import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.util.List;
+
+/**
+ * Spring Boot DTO for ProductExt Schema
+ * All nested definitions are included as static inner classes for single-file portability.
+ */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+public class ProductExt {
+
+    // --- Required Fields ---
+    @JsonProperty(required = true)
+    private String id;
+
+    @JsonProperty(required = true)
+    private String name;
+
+    @JsonProperty(required = true)
+    private String productSKU;
+
+    @JsonProperty(required = true)
+    private String productStatus;
+
+    @JsonProperty(required = true)
+    private String description;
+
+    @JsonProperty(required = true)
+    private String longDescription;
+
+    // --- Optional & Complex Fields ---
+    private String quantityScheduleType;
+    private String disposalType;
+    private Integer minimumAdvertisementAmount;
+    private Integer validForPeriodCount;
+    private Boolean isWorkerDiscountAllowed;
+    private Boolean allowPartialRefund;
+    private Boolean isWeightEntryRequired;
+    private Boolean isQuantityEntryRequired;
+    private Boolean isSerialized;
+    private Integer rewardProgramPointsCount;
+    private String revenueInstallmentPeriod;
+    private Boolean isAutoProvisionable;
+    private Boolean isCouponRedemptionAllowed;
+    private Boolean isSellableIndependently;
+    private Boolean canUseRevenueSchedule;
+    private String manufacturerName;
+    private Boolean isIntellectualPropertyProtected;
+    private Integer modelYear;
+    private Boolean isCustomerDiscountAllowed;
+    private String brandGrade;
+    private Integer quantityInstallmentCount;
+    private Integer requiredDepositAmount;
+    private String revenueScheduleType;
+    private Boolean isPreOrderable;
+    private Boolean requiresInvididualUnitPricing;
+    private Integer standardWarrantyLengthMonth;
+    private Boolean canUseQuantitySchedule;
+    private Boolean isInstallable;
+    private Boolean isRainCheckAllowed;
+    private Integer minimumAdvertisementAmountStartDate;
+    private Integer maximumOrderQuantityCount;
+    private Boolean isMultipleCouponsAllowed;
+    private Boolean allowCustomerReturn;
+    private String modelNumber;
+    private Integer mSRPAmount;
+    private String externalSourceRecord;
+    private Boolean isSellable;
+    private String priceChargeType;
+    private Boolean isPartnerDiscountAllowed;
+    private Integer revenueInstallmentCount;
+    private String quantityInstallmentPeriod;
+    private Boolean isManualPriceEntryRequired;
+    private String type;
+    private Boolean isSellableWithoutPrice;
+    private String glAccountCode;
+    private Boolean isReturnable;
+    private String displayUrl;
+    private String versionNumber;
+    private String lotIdentifier;
+    private Integer stockLedgerValuationAmount;
+    private Boolean isDynamicBundle;
+    private Boolean isQualityVerificationRequired;
+    private Integer requiredDepositPercentage;
+    private Boolean isFoodstampPaymentAllowed;
+    private Integer minimumOrderQuantityCount;
+
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
+    private LocalDate validToDate;
+
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
+    private LocalDate validFromDate;
+
+    private List<String> masterProduct;
+    private List<String> primarySalesChannel;
+    private List<Object> primaryProductCategory; // anyOf: String or ProductCategory
+    private List<Object> validForPeriodUOM;      // anyOf: String or UnitOfMeasure
+    private List<Object> brand;                 // anyOf: String or Brand
+    private List<Object> externalIds;           // anyOf: String or ExternalId
+
+    private ProductCategory productCategory;
+    private ProductCatalog productCatalog;
+    private PriceBookEntry priceBookEntry;
+    private AuditInfo auditInfo;
+
+    // --- Inner Definitions ---
+
+    public static class AuditInfo {
+        @JsonProperty(required = true)
+        private Boolean isDeleted;
+        @JsonProperty(required = true)
+        private String createdBy;
+        @JsonProperty(required = true)
+        private String updatedBy;
+        @JsonProperty(required = true)
+        @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd'T'HH:mm:ss.SSSXXX")
+        private OffsetDateTime createdDate;
+        @JsonProperty(required = true)
+        @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd'T'HH:mm:ss.SSSXXX")
+        private OffsetDateTime updatedDate;
+
+        // Getters/Setters...
+    }
+
+    public static class ProductCategory {
+        @JsonProperty(required = true)
+        private String id;
+        @JsonProperty(required = true)
+        private String name;
+        @JsonProperty(required = true)
+        @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
+        private LocalDate activeFromDate;
+        
+        @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
+        private LocalDate activeToDate;
+        private List<Object> productCatalog;
+        private List<String> parentCategory;
+        private AuditInfo auditInfo;
+    }
+
+    public static class ProductCatalog {
+        @JsonProperty(required = true)
+        private String id;
+        @JsonProperty(required = true)
+        private String name;
+        @JsonProperty(required = true)
+        @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
+        private LocalDate activeFromDate;
+        
+        @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
+        private LocalDate activeToDate;
+        private AuditInfo auditInfo;
+    }
+
+    public static class PriceBookEntry {
+        @JsonProperty(required = true)
+        private String id;
+        private Integer minRequiredQuantity;
+        private Integer unitListPrice;
+        private List<String> product;
+        private Integer minRequiredOrderValue;
+        private Boolean isActive;
+        private Integer maxRequiredOrderValue;
+        private Boolean useStandardPrice;
+        private Integer servicePeriodCount;
+        private AuditInfo auditInfo;
+    }
+
+    public static class ExternalId {
+        @JsonProperty(required = true)
+        private String id;
+        @JsonProperty(required = true)
+        private String externalId;
+        @JsonProperty(required = true)
+        private List<Object> externalIdType;
+        private String status; // Enum: VALID, INVALID
+        @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd'T'HH:mm:ss.SSSXXX")
+        private OffsetDateTime statusLastChangedDate;
+    }
+
+    // Standard Getters and Setters would follow here
+}

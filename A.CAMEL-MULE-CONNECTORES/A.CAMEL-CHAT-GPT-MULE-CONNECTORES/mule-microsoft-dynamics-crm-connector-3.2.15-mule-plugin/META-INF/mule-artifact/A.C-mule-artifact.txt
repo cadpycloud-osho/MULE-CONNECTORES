@@ -1,0 +1,113 @@
+package com.example.camel;
+
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.annotation.Bean;
+
+@SpringBootApplication
+public class DynamicsCRMCamelApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(DynamicsCRMCamelApplication.class, args);
+    }
+
+    // ===================== CONFIG =====================
+
+    private static final String TENANT_ID = "your-tenant-id";
+    private static final String CLIENT_ID = "your-client-id";
+    private static final String CLIENT_SECRET = "your-client-secret";
+    private static final String CRM_BASE_URL = "https://yourorg.crm.dynamics.com";
+
+    @Bean
+    public RouteBuilder crmRoutes() {
+
+        return new RouteBuilder() {
+
+            @Override
+            public void configure() {
+
+                restConfiguration()
+                        .component("servlet")
+                        .bindingMode(RestBindingMode.json)
+                        .dataFormatProperty("prettyPrint", "true");
+
+                // ================= REST ENTRY =================
+
+                rest("/crm")
+                        .post("/accounts")
+                        .route()
+                        .to("direct:getToken")
+                        .to("direct:createAccount")
+                        .endRest()
+
+                        .get("/accounts")
+                        .route()
+                        .to("direct:getToken")
+                        .to("direct:getAccounts")
+                        .endRest();
+
+                // ================= OAUTH TOKEN =================
+
+                from("direct:getToken")
+                        .routeId("Get-OAuth-Token")
+                        .setHeader("Content-Type", constant("application/x-www-form-urlencoded"))
+                        .setBody(simple(
+                                "grant_type=client_credentials" +
+                                "&client_id=" + CLIENT_ID +
+                                "&client_secret=" + CLIENT_SECRET +
+                                "&scope=" + CRM_BASE_URL + "/.default"
+                        ))
+                        .toD("https://login.microsoftonline.com/" + TENANT_ID + "/oauth2/v2.0/token")
+                        .unmarshal().json()
+                        .setProperty("access_token", simple("${body[access_token]}"));
+
+                // ================= CREATE ACCOUNT =================
+
+                from("direct:createAccount")
+                        .routeId("Create-CRM-Account")
+                        .setHeader("Authorization", simple("Bearer ${exchangeProperty.access_token}"))
+                        .setHeader("Content-Type", constant("application/json"))
+                        .setHeader("OData-Version", constant("4.0"))
+                        .setHeader("OData-MaxVersion", constant("4.0"))
+                        .toD(CRM_BASE_URL + "/api/data/v9.2/accounts?bridgeEndpoint=true")
+                        .log("Account created in CRM: ${body}");
+
+                // ================= GET ACCOUNTS =================
+
+                from("direct:getAccounts")
+                        .routeId("Get-CRM-Accounts")
+                        .setHeader("Authorization", simple("Bearer ${exchangeProperty.access_token}"))
+                        .setHeader("Accept", constant("application/json"))
+                        .setHeader("OData-Version", constant("4.0"))
+                        .setHeader("OData-MaxVersion", constant("4.0"))
+                        .toD(CRM_BASE_URL + "/api/data/v9.2/accounts?$top=10&bridgeEndpoint=true")
+                        .log("Accounts fetched from CRM: ${body}");
+            }
+        };
+    }
+}
+
+
+Required Dependencies (pom.xml):
+
+<dependency>
+    <groupId>org.apache.camel.springboot</groupId>
+    <artifactId>camel-spring-boot-starter</artifactId>
+</dependency>
+
+<dependency>
+    <groupId>org.apache.camel.springboot</groupId>
+    <artifactId>camel-servlet-starter</artifactId>
+</dependency>
+
+<dependency>
+    <groupId>org.apache.camel.springboot</groupId>
+    <artifactId>camel-http-starter</artifactId>
+</dependency>
+
+<dependency>
+    <groupId>org.apache.camel.springboot</groupId>
+    <artifactId>camel-jackson-starter</artifactId>
+</dependency>

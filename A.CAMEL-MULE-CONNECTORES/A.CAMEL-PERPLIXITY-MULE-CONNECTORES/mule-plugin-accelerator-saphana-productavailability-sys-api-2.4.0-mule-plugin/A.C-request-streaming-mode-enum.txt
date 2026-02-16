@@ -1,0 +1,108 @@
+package com.example.camel;
+
+import org.apache.camel.Exchange;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.springframework.stereotype.Component;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import lombok.Data;
+import lombok.Builder;
+import lombok.NoArgsConstructor;
+import lombok.AllArgsConstructor;
+
+/**
+ * Apache Camel SchemaMode Enum Schema - COMPLETE Implementation
+ * Single-file MuleSoft → Camel conversion for ROOT ENUM schema
+ * {"enum": ["AUTO", "ALWAYS", "NEVER"]}
+ */
+@Component
+public class SchemaModeEnumCamelRoutes extends RouteBuilder {
+
+    @Override
+    public void configure() throws Exception {
+
+        restConfiguration()
+            .component("servlet")
+            .bindingMode(RestBindingMode.json)
+            .port(8080);
+
+        // MAIN: POST /api/schema-mode - Validate ROOT ENUM schema
+        from("rest:post:/api/schema-mode")
+            .routeId("schema-mode-enum")
+            .log("SchemaMode enum received: ${body}")
+            .process(this::validateSchemaModeEnum)
+            .choice()
+                .when(equalTo("body", "AUTO"))
+                    .setBody(simple("{\"mode\":\"AUTO\",\"action\":\"Auto schema detection\"}"))
+                .when(equalTo("body", "ALWAYS"))
+                    .setBody(simple("{\"mode\":\"ALWAYS\",\"action\":\"Always validate schema\"}"))
+                .when(equalTo("body", "NEVER"))
+                    .setBody(simple("{\"mode\":\"NEVER\",\"action\":\"Skip schema validation\"}"))
+                .otherwise()
+                    .throwException(IllegalArgumentException.class, "Invalid SchemaMode")
+            .end()
+            .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(200));
+
+        // GET valid enum values
+        from("rest:get:/api/schema-mode/values")
+            .routeId("schema-mode-values")
+            .setBody(constant(SchemaMode.VALID_VALUES));
+
+        // GET sample
+        from("rest:get:/api/schema-mode/sample/{mode}")
+            .routeId("schema-mode-sample")
+            .process(exchange -> {
+                String mode = exchange.getIn().getHeader("mode", String.class);
+                if (SchemaMode.isValid(mode)) {
+                    exchange.getIn().setBody(mode);
+                } else {
+                    throw new IllegalArgumentException("Invalid mode: " + mode);
+                }
+            });
+
+        // Error handling
+        onException(IllegalArgumentException.class)
+            .handled(true)
+            .setBody(simple("{\"error\":\"SchemaMode must be one of: AUTO, ALWAYS, NEVER\",\"received\":\"${body}\"}"))
+            .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(400));
+    }
+
+    /**
+     * EXACT SchemaMode enum validation - ROOT ENUM schema
+     */
+    private void validateSchemaModeEnum(Exchange exchange) {
+        String input = exchange.getIn().getBody(String.class);
+        
+        if (input == null || !SchemaMode.isValid(input)) {
+            throw new IllegalArgumentException("Invalid SchemaMode: '" + input + "'");
+        }
+        
+        exchange.getIn().setBody(input);
+    }
+
+    // ========== EXACT SCHEMA ENUM IMPLEMENTATION ==========
+
+    public enum SchemaMode {
+        AUTO("AUTO"),
+        ALWAYS("ALWAYS"), 
+        NEVER("NEVER");
+
+        private final String value;
+        
+        SchemaMode(String value) {
+            this.value = value;
+        }
+        
+        public String getValue() {
+            return value;
+        }
+        
+        public static boolean isValid(String value) {
+            if (value == null) return false;
+            return value.equals("AUTO") || value.equals("ALWAYS") || value.equals("NEVER");
+        }
+        
+        public static final String[] VALID_VALUES = {"AUTO", "ALWAYS", "NEVER"};
+    }
+}

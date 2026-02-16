@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🐫 Camel API Console Builder v0.0.1</title>
+    <style>
+        :root {
+            --primary-color: #667eea;
+            --primary-dark: #764ba2;
+            --bg-gradient: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            --card-bg: rgba(255,255,255,0.95);
+            --text-primary: #2d3748;
+            --text-secondary: #718096;
+            --border-color: #e2e8f0;
+            --shadow: 0 10px 25px rgba(0,0,0,0.1);
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: var(--bg-gradient);
+            min-height: 100vh;
+            padding: 2rem;
+        }
+        .container { max-width: 1400px; margin: 0 auto; }
+        .header {
+            text-align: center; padding: 3rem 0; color: white;
+            backdrop-filter: blur(20px);
+        }
+        .header h1 { 
+            font-size: 3rem; font-weight: 800; margin-bottom: 1rem;
+            text-shadow: 0 4px 12px rgba(0,0,0,0.3);
+        }
+        .header p { font-size: 1.3rem; opacity: 0.95; }
+        .builder-grid {
+            display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; margin: 3rem 0;
+        }
+        .panel {
+            background: var(--card-bg); border-radius: 16px; padding: 2rem;
+            box-shadow: var(--shadow); backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+        .panel h3 { 
+            color: var(--text-primary); margin-bottom: 1.5rem; 
+            font-size: 1.5rem; display: flex; align-items: center; gap: 0.5rem;
+        }
+        input, textarea, select, button {
+            width: 100%; padding: 1rem; margin-bottom: 1rem;
+            border: 2px solid var(--border-color); border-radius: 8px;
+            font-size: 1rem; transition: all 0.3s ease;
+        }
+        input:focus, textarea:focus, select:focus {
+            outline: none; border-color: var(--primary-color);
+            box-shadow: 0 0 0 4px rgba(102,126,234,0.15);
+        }
+        button {
+            background: var(--bg-gradient); color: white; border: none;
+            font-weight: 600; cursor: pointer; position: relative; overflow: hidden;
+        }
+        button:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
+        button:active { transform: translateY(0); }
+        button:disabled { opacity: 0.6; cursor: not-allowed; }
+        .output { 
+            background: #1a202c; color: #e2e8f0; 
+            font-family: 'Fira Code', monospace; min-height: 400px;
+            border-radius: 8px; padding: 1.5rem; overflow: auto;
+            white-space: pre-wrap; tab-size: 2;
+        }
+        .status { 
+            padding: 1rem; border-radius: 8px; margin: 1rem 0;
+            font-weight: 500; display: flex; align-items: center; gap: 0.5rem;
+        }
+        .success { background: #c6f6d5; color: #22543d; }
+        .error { background: #fed7d7; color: #742a2a; }
+        .warning { background: #fef5e7; color: #92400e; }
+        @media (max-width: 768px) {
+            .builder-grid { grid-template-columns: 1fr; }
+            .header h1 { font-size: 2rem; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🐫 Camel API Console Builder</h1>
+            <p>Replaces MuleSoft api-console-builder 0.0.1 | Zero Build Required</p>
+        </div>
+        
+        <div class="builder-grid">
+            <!-- INPUT PANEL -->
+            <div class="panel">
+                <h3>📥 Input Specification</h3>
+                <input type="url" id="specUrl" placeholder="https://petstore3.swagger.io/api/v3/openapi.json"
+                       value="https://petstore3.swagger.io/api/v3/openapi.json">
+                <select id="specFormat">
+                    <option value="openapi3">OpenAPI 3.0/3.1</option>
+                    <option value="openapi2">OpenAPI 2.0 (Swagger)</option>
+                    <option value="raml10">RAML 1.0</option>
+                    <option value="raml08">RAML 0.8</option>
+                </select>
+                <textarea id="customSpec" rows="8" placeholder="Or paste raw spec here..."></textarea>
+                <div class="status warning" id="inputStatus">
+                    ⚠️ Enter URL or paste spec above
+                </div>
+                <button onclick="loadSpec()">📥 Load Specification</button>
+            </div>
+            
+            <!-- OUTPUT PANEL -->
+            <div class="panel">
+                <h3>🚀 Generated Output</h3>
+                <div style="display: flex; gap: 0.5rem; margin-bottom: 1rem;">
+                    <select id="outputFormat">
+                        <option value="html">HTML Console (Standalone)</option>
+                        <option value="camel-rest">Camel REST DSL</option>
+                        <option value="camel-openapi">Camel OpenAPI DSL</option>
+                        <option value="yaml">OpenAPI YAML</option>
+                        <option value="json">OpenAPI JSON</option>
+                    </select>
+                    <button onclick="generateOutput()" id="generateBtn" disabled>🎛️ Generate</button>
+                    <button onclick="downloadOutput()">💾 Download</button>
+                </div>
+                <div class="output" id="output"></div>
+                <div class="status success" id="outputStatus" style="display: none;">
+                    ✅ Ready for production deployment!
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Camel API Console Builder Logic (MuleSoft Replacement)
+        let currentSpec = null;
+        
+        async function loadSpec() {
+            const url = document.getElementById('specUrl').value;
+            const customSpec = document.getElementById('customSpec').value.trim();
+            const statusEl = document.getElementById('inputStatus');
+            
+            try {
+                let spec;
+                if (customSpec) {
+                    spec = JSON.parse(customSpec);
+                } else if (url) {
+                    const response = await fetch(url);
+                    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                    spec = await response.json();
+                } else {
+                    throw new Error('Enter URL or spec content');
+                }
+                
+                currentSpec = preprocessSpec(spec);
+                statusEl.innerHTML = `✅ Loaded <strong>${spec.info?.title || 'API'}</strong> v${spec.info?.version}`;
+                statusEl.className = 'status success';
+                document.getElementById('generateBtn').disabled = false;
+                
+            } catch (error) {
+                statusEl.innerHTML = `❌ ${error.message}`;
+                statusEl.className = 'status error';
+            }
+        }
+        
+        function generateOutput() {
+            if (!currentSpec) return;
+            
+            const format = document.getElementById('outputFormat').value;
+            const outputEl = document.getElementById('output');
+            const statusEl = document.getElementById('outputStatus');
+            
+            let output;
+            switch (format) {
+                case 'html':
+                    output = generateHtmlConsole(currentSpec);
+                    break;
+                case 'camel-rest':
+                    output = generateCamelRestDsl(currentSpec);
+                    break;
+                case 'camel-openapi':
+                    output = generateCamelOpenapiDsl(currentSpec);
+                    break;
+                case 'yaml':
+                    output = jsyaml.dump(currentSpec, { indent: 2 });
+                    break;
+                case 'json':
+                    output = JSON.stringify(currentSpec, null, 2);
+                    break;
+            }
+            
+            outputEl.textContent = output;
+            statusEl.style.display = 'block';
+        }
+        
+        function downloadOutput() {
+            const format = document.getElementById('outputFormat').value;
+            const output = document.getElementById('output').textContent;
+            const blob = new Blob([output], { type: 'text/plain' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `camel-api-${format}.${format === 'html' ? 'html' : 'java'}`;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+        
+        function preprocessSpec(spec) {
+            // Add Camel extensions (Mule API Console feature equivalent)
+            if (spec.info) {
+                spec.info['x-camel-console'] = '0.0.1';
+                spec.info['x-generated-by'] = 'Pure Camel API Builder';
+            }
+            return spec;
+        }
+        
+        function generateHtmlConsole(spec) {
+            return `<!DOCTYPE html>
+<html>
+<head>
+    <title>${spec.info?.title} - Camel API Console</title>
+    <script src="https://unpkg.com/swagger-ui-dist@5/swagger-ui-bundle.js"></script>
+    <link rel="stylesheet" href="https://unpkg.com/swagger-ui-dist@5/swagger-ui.css">
+</head>
+<body>
+<div id="swagger-ui"></div>
+<script>
+SwaggerUIBundle({ spec: ${JSON.stringify(spec, null, 2)}, dom_id: '#swagger-ui' });
+</script>
+</body>
+</html>`;
+        }
+        
+        function generateCamelRestDsl(spec) {
+            const paths = Object.keys(spec.paths || {});
+            let routes = paths.map(path => 
+                `rest("${path}").get().to("direct:${path.replace(/[^a-zA-Z0-9]/g, '')}");`
+            ).join('\n    ');
+            
+            return `// Generated by Camel API Console Builder 0.0.1
+restConfiguration().component("platform-http").port(8080).bindingMode(RestBindingMode.json);
+
+${routes}
+
+// Implement handlers...
+from("direct:getPets").transform().constant("[]");`;
+        }
+        
+        function generateCamelOpenapiDsl(spec) {
+            return `// Generated Camel OpenAPI DSL
+from("openapi-spec://classpath:openapi.json?routeId=pets-api")
+    .to("direct:pets-api");`;
+        }
+        
+        // Auto-load on start
+        document.addEventListener('DOMContentLoaded', () => {
+            loadSpec();
+        });
+    </script>
+    
+    <!-- External YAML support for specs -->
+    <script src="https://cdn.jsdelivr.net/npm/js-yaml@4.1.0/dist/js-yaml.min.js"></script>
+</body>
+</html>

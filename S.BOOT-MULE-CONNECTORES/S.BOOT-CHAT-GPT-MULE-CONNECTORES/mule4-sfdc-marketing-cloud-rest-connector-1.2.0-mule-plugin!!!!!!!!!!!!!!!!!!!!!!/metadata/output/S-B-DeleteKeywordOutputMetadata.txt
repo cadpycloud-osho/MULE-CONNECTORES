@@ -1,0 +1,51 @@
+package com.example.status;
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import lombok.Data;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.Map;
+
+@SpringBootApplication
+public class StatusApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(StatusApplication.class, args);
+    }
+
+    // ================= CONTROLLER =================
+
+    @RestController
+    @RequestMapping("/api/status")
+    public static class StatusController {
+
+        @PostMapping
+        public ResponseEntity<StatusResponse> handleStatus(
+                @Valid @RequestBody StatusResponse request) {
+            return ResponseEntity.ok(request);
+        }
+
+        @GetMapping("/health")
+        public String health() {
+            return "Status Service Running";
+        }
+    }
+
+    // ================= MODEL =================
+
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class StatusResponse {
+
+        @NotBlank
+        private String status;
+
+        // supports additional properties if API sends extra fields
+        private Map<String, Object> additionalProperties;
+    }
+}

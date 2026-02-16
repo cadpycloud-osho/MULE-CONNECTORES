@@ -1,0 +1,88 @@
+package com.example.singlerecipient;
+
+import lombok.Data;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.annotation.Bean;
+
+import java.util.Map;
+
+@SpringBootApplication
+public class SingleRecipientApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(SingleRecipientApplication.class, args);
+    }
+
+    // ================= CAMEL ROUTE =================
+
+    @Bean
+    public RouteBuilder singleRecipientRoute() {
+        return new RouteBuilder() {
+            @Override
+            public void configure() {
+
+                restConfiguration()
+                        .component("servlet")
+                        .bindingMode(RestBindingMode.json);
+
+                rest("/api/single-recipient")
+                        .post()
+                            .type(SingleRecipientRequest.class)
+                            .outType(SingleRecipientRequest.class)
+                            .to("direct:processRequest")
+
+                        .get("/test")
+                            .to("direct:testRoute");
+
+                from("direct:processRequest")
+                        .log("Received Single Recipient Request: ${body}")
+                        .setBody(simple("${body}"));
+
+                from("direct:testRoute")
+                        .setBody(constant("Single Recipient Camel Application Running"));
+            }
+        };
+    }
+
+    // ================= MODELS =================
+
+    @Data
+    public static class SingleRecipientRequest {
+
+        // Required
+        private String definitionKey;
+        private Recipient recipient;
+    }
+
+    @Data
+    public static class Recipient {
+
+        // Required
+        private String contactKey;
+
+        // Optional
+        private String to;
+        private Map<String, Object> attributes;
+    }
+}
+
+
+
+Required Maven Dependencies:
+<dependency>
+    <groupId>org.apache.camel.springboot</groupId>
+    <artifactId>camel-spring-boot-starter</artifactId>
+</dependency>
+
+<dependency>
+    <groupId>org.apache.camel.springboot</groupId>
+    <artifactId>camel-servlet-starter</artifactId>
+</dependency>
+
+<dependency>
+    <groupId>org.apache.camel</groupId>
+    <artifactId>camel-jackson</artifactId>
+</dependency>

@@ -1,0 +1,158 @@
+package com.enterprise.camel;
+
+import org.apache.camel.*;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.impl.DefaultCamelContext;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.apache.camel.component.jackson.JacksonDataFormat;
+
+import java.time.OffsetDateTime;
+import java.util.*;
+
+public class EnterpriseUpdateOrderFullApp {
+
+    public static void main(String[] args) throws Exception {
+
+        CamelContext context = new DefaultCamelContext();
+
+        context.addRoutes(new RouteBuilder() {
+            @Override
+            public void configure() {
+
+                JacksonDataFormat jackson = new JacksonDataFormat(Map.class);
+
+                // =====================================================
+                // GLOBAL ERROR HANDLING
+                // =====================================================
+
+                errorHandler(deadLetterChannel("direct:dlq")
+                        .maximumRedeliveries(3)
+                        .redeliveryDelay(1000)
+                        .retryAttemptedLogLevel(LoggingLevel.WARN));
+
+                onException(IllegalArgumentException.class)
+                        .handled(true)
+                        .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(400))
+                        .setBody(simple("{\"status\":\"ERROR\",\"message\":\"Validation Failed\"}"));
+
+                onException(Exception.class)
+                        .handled(true)
+                        .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(500))
+                        .setBody(simple("{\"status\":\"ERROR\",\"message\":\"Internal Server Error\"}"));
+
+                // =====================================================
+                // REST CONFIGURATION
+                // =====================================================
+
+                restConfiguration()
+                        .component("netty-http")
+                        .host("0.0.0.0")
+                        .port(8080)
+                        .bindingMode(RestBindingMode.off);
+
+                rest("/enterprise/orders")
+                        .put("/{orderId}")
+                        .consumes("application/json")
+                        .produces("application/json")
+                        .to("direct:update-order");
+
+                // =====================================================
+                // UPDATE ORDER ROUTE
+                // =====================================================
+
+                from("direct:update-order")
+                        .routeId("enterprise-update-order-full")
+
+                        // Correlation ID
+                        .process(e -> e.getIn().setHeader(
+                                "X-Correlation-ID",
+                                UUID.randomUUID().toString()))
+
+                        // Extract Path Param
+                        .process(exchange -> {
+                            String orderId = exchange.getIn()
+                                    .getHeader("orderId", String.class);
+                            exchange.setProperty("PATH_ORDER_ID", orderId);
+                        })
+
+                        // -------------------------
+                        // REQUEST VALIDATION
+                        // -------------------------
+                        .to("json-validator:update-order-by-order-id-request-data-schema.json")
+
+                        .unmarshal(jackson)
+
+                        // -------------------------
+                        // BUSINESS LOGIC
+                        // -------------------------
+                        .process(exchange -> {
+
+                            Map<String, Object> order =
+                                    exchange.getIn().getBody(Map.class);
+
+                            String bodyId = (String) order.get("id");
+                            String pathId =
+                                    (String) exchange.getProperty("PATH_ORDER_ID");
+
+                            if (!bodyId.equals(pathId)) {
+                                throw new IllegalArgumentException(
+                                        "Path id and body id mismatch");
+                            }
+
+                            // Update status
+                            order.put("salesOrderStatus", "UPDATED");
+
+                            // Update auditInfo
+                            Map<String, Object> auditInfo =
+                                    (Map<String, Object>) order.get("auditInfo");
+
+                            if (auditInfo == null) {
+                                auditInfo = new HashMap<>();
+                            }
+
+                            auditInfo.put("updatedBy", "EnterpriseSystem");
+                            auditInfo.put("updatedDate",
+                                    OffsetDateTime.now().toString());
+                            auditInfo.put("isDeleted", false);
+
+                            if (!auditInfo.containsKey("createdBy")) {
+                                auditInfo.put("createdBy", "EnterpriseSystem");
+                            }
+
+                            if (!auditInfo.containsKey("createdDate")) {
+                                auditInfo.put("createdDate",
+                                        OffsetDateTime.now().toString());
+                            }
+
+                            order.put("auditInfo", auditInfo);
+
+                            exchange.getIn().setBody(order);
+                        })
+
+                        .marshal(jackson)
+
+                        // -------------------------
+                        // RESPONSE VALIDATION
+                        // -------------------------
+                        .to("json-validator:update-order-by-order-id-response-data-schema.json")
+
+                        .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(200))
+
+                        .log("Order updated successfully | CorrelationId=${header.X-Correlation-ID}");
+
+                // =====================================================
+                // DLQ
+                // =====================================================
+
+                from("direct:dlq")
+                        .routeId("update-order-dlq")
+                        .log(LoggingLevel.ERROR,
+                                "Message moved to DLQ | CorrelationId=${header.X-Correlation-ID}");
+            }
+        });
+
+        context.start();
+        System.out.println("Enterprise Update Order API running on port 8080");
+        Thread.sleep(Long.MAX_VALUE);
+    }
+}

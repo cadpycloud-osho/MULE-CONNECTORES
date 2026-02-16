@@ -1,0 +1,63 @@
+package com.example.channel;
+
+import lombok.Data;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.stereotype.Component;
+
+@SpringBootApplication
+public class StatusCamelApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(StatusCamelApplication.class, args);
+    }
+
+    @Component
+    public class StatusRoute extends RouteBuilder {
+
+        @Override
+        public void configure() throws Exception {
+
+            // Configure Camel REST DSL
+            restConfiguration()
+                .component("servlet")
+                .bindingMode(RestBindingMode.json)
+                .apiContextPath("/api-doc");
+
+            // Define the REST service for Status updates
+            rest("/api/status")
+                .post()
+                    .type(StatusRequest.class)
+                    .outType(StatusRequest.class)
+                    .to("direct:processStatus")
+                
+                .get("/health")
+                    .outType(String.class)
+                    .to("direct:healthCheck");
+
+            // Processing Route
+            from("direct:processStatus")
+                .log("Received Status Update: ${body.status}")
+                .choice()
+                    .when(simple("${body.status} == 'ACTIVE'"))
+                        .log("System is fully operational")
+                    .when(simple("${body.status} == 'MAINTENANCE'"))
+                        .log("System entering maintenance mode")
+                .end()
+                .setBody(body());
+
+            from("direct:healthCheck")
+                .transform().constant("Status Camel Service is UP");
+        }
+    }
+
+    // ================= MODELS (Mapped from JSON Schema) =================
+
+    @Data
+    public static class StatusRequest {
+        // Required field
+        private String status;
+    }
+}

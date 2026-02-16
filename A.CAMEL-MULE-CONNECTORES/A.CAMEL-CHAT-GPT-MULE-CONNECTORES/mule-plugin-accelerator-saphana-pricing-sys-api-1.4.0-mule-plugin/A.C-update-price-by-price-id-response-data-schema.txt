@@ -1,0 +1,121 @@
+package com.example.camel;
+
+import org.apache.camel.CamelContext;
+import org.apache.camel.Exchange;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.impl.DefaultCamelContext;
+import org.apache.camel.model.rest.RestBindingMode;
+
+import java.util.List;
+import java.util.Map;
+
+public class ResultMessageCamelApp {
+
+    public static void main(String[] args) throws Exception {
+
+        CamelContext context = new DefaultCamelContext();
+
+        context.addRoutes(new RouteBuilder() {
+
+            @Override
+            public void configure() {
+
+                // Global Exception Handling
+                onException(Exception.class)
+                        .handled(true)
+                        .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(400))
+                        .setBody(simple("{\"status\":\"ERROR\",\"message\":\"${exception.message}\"}"));
+
+                // REST Configuration
+                restConfiguration()
+                        .component("jetty")
+                        .host("0.0.0.0")
+                        .port(8080)
+                        .bindingMode(RestBindingMode.off);
+
+                // REST Endpoint
+                rest("/result-message")
+                        .post()
+                        .consumes("application/json")
+                        .produces("application/json")
+                        .to("direct:validateResultMessage");
+
+                from("direct:validateResultMessage")
+                        .unmarshal().json()
+                        .process(exchange -> {
+
+                            Map<String, Object> body =
+                                    exchange.getIn().getBody(Map.class);
+
+                            if (body == null) {
+                                throw new IllegalArgumentException("Request body cannot be null");
+                            }
+
+                            // Required: severity
+                            Object severity = body.get("severity");
+                            if (severity == null) {
+                                throw new IllegalArgumentException("Field 'severity' is required");
+                            }
+
+                            String severityValue = severity.toString();
+                            if (!severityValue.equals("INFO") &&
+                                !severityValue.equals("WARNING") &&
+                                !severityValue.equals("ERROR")) {
+                                throw new IllegalArgumentException(
+                                        "Field 'severity' must be INFO, WARNING, or ERROR"
+                                );
+                            }
+
+                            // Required: code
+                            Object code = body.get("code");
+                            if (code == null || code.toString().isEmpty()) {
+                                throw new IllegalArgumentException("Field 'code' is required");
+                            }
+
+                            // Optional: parameters
+                            Object paramsObj = body.get("parameters");
+                            if (paramsObj != null) {
+
+                                if (!(paramsObj instanceof List)) {
+                                    throw new IllegalArgumentException(
+                                            "Field 'parameters' must be an array"
+                                    );
+                                }
+
+                                List<Map<String, Object>> params =
+                                        (List<Map<String, Object>>) paramsObj;
+
+                                for (Map<String, Object> param : params) {
+
+                                    if (!param.containsKey("paramName") ||
+                                            param.get("paramName") == null) {
+                                        throw new IllegalArgumentException(
+                                                "Each parameter must contain 'paramName'"
+                                        );
+                                    }
+
+                                    if (!param.containsKey("paramValue") ||
+                                            param.get("paramValue") == null) {
+                                        throw new IllegalArgumentException(
+                                                "Each parameter must contain 'paramValue'"
+                                        );
+                                    }
+                                }
+                            }
+
+                            exchange.getMessage().setHeader(
+                                    Exchange.HTTP_RESPONSE_CODE, 200
+                            );
+                            exchange.getMessage().setBody(
+                                    "{\"status\":\"SUCCESS\",\"message\":\"ResultMessage validated successfully\"}"
+                            );
+                        });
+            }
+        });
+
+        context.start();
+        System.out.println("Server started at http://localhost:8080/result-message");
+        Thread.sleep(Long.MAX_VALUE);
+        context.stop();
+    }
+}

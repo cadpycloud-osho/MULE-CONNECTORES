@@ -1,0 +1,54 @@
+package com.example.channel;
+
+import lombok.Data;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.stereotype.Component;
+
+@SpringBootApplication
+public class AuditCamelApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(AuditCamelApplication.class, args);
+    }
+
+    @Component
+    public class AuditRoute extends RouteBuilder {
+
+        @Override
+        public void configure() throws Exception {
+
+            // Configure Camel REST DSL
+            restConfiguration()
+                .component("servlet")
+                .bindingMode(RestBindingMode.json)
+                .apiContextPath("/api-doc");
+
+            // Define the REST API for Simple Deletion Audit
+            rest("/api/audit/deletion")
+                .post()
+                    .type(DeletionAuditRequest.class)
+                    .outType(DeletionAuditRequest.class)
+                    .to("direct:logDeletion");
+
+            // Processing Route
+            from("direct:logDeletion")
+                .log("Audit Received - Request ID: ${body.requestId}")
+                .log("Deleted Key: ${body.deletedDefinitionKey}")
+                .log("Message: ${body.message}")
+                // Business logic for archiving the deletion event
+                .setBody(body());
+        }
+    }
+
+    // ================= MODELS (Mapped from Audit JSON Schema) =================
+
+    @Data
+    public static class DeletionAuditRequest {
+        private String deletedDefinitionKey;
+        private String message;
+        private String requestId;
+    }
+}

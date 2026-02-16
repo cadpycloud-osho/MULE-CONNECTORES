@@ -1,0 +1,183 @@
+import org.apache.camel.Exchange;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.impl.DefaultCamelContext;
+import org.apache.camel.component.jackson.JacksonDataFormat;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
+
+@JsonIgnoreProperties(ignoreUnknown = true)
+public class MuleConnectorMetadata {
+    @JsonProperty("extensionModelLoaderDescriptor")
+    private ExtensionModelLoaderDescriptor extensionModelLoaderDescriptor;
+    
+    @JsonProperty("name") private String name;
+    @JsonProperty("requiredProduct") private String requiredProduct;
+    @JsonProperty("classLoaderModelLoaderDescriptor") private ClassLoaderModelLoaderDescriptor classLoaderModelLoaderDescriptor;
+    @JsonProperty("bundleDescriptorLoader") private BundleDescriptorLoader bundleDescriptorLoader;
+    @JsonProperty("minMuleVersion") private String minMuleVersion;
+    @JsonProperty("license") private License license;
+
+    // ObjectStore Connector POJOs
+    public static class ExtensionModelLoaderDescriptor {
+        @JsonProperty("id") private String id;
+        @JsonProperty("attributes") private Attributes attributes;
+        public String getId() { return id; }
+        public Attributes getAttributes() { return attributes; }
+        public void setAttributes(Attributes attributes) { this.attributes = attributes; }
+    }
+
+    public static class Attributes {
+        @JsonProperty("type") private String type;
+        @JsonProperty("version") private String version;
+        public String getType() { return type; }
+        public String getVersion() { return version; }
+    }
+
+    public static class License {
+        @JsonProperty("allowsEvaluation") private boolean allowsEvaluation;
+        public boolean isAllowsEvaluation() { return allowsEvaluation; }
+    }
+
+    public static class ClassLoaderModelLoaderDescriptor {
+        @JsonProperty("id") private String id;
+        @JsonProperty("attributes") private ClassLoaderAttributes attributes;
+        public String getId() { return id; }
+        public ClassLoaderAttributes getAttributes() { return attributes; }
+    }
+
+    public static class ClassLoaderAttributes {
+        @JsonProperty("privilegedExportedPackages") private String[] privilegedExportedPackages = {};
+        @JsonProperty("privilegedArtifactIds") private String[] privilegedArtifactIds = {};
+        @JsonProperty("exportedPackages") private String[] exportedPackages = {};
+        @JsonProperty("exportedResources") private String[] exportedResources = {};
+        public String[] getExportedPackages() { return exportedPackages; }
+    }
+
+    public static class BundleDescriptorLoader {
+        @JsonProperty("id") private String id;
+        public String getId() { return id; }
+    }
+
+    // Getters
+    public String getName() { return name; }
+    public String getVersion() {
+        return extensionModelLoaderDescriptor != null && extensionModelLoaderDescriptor.attributes != null ? 
+               extensionModelLoaderDescriptor.attributes.version : "N/A";
+    }
+    public String getMinMuleVersion() { return minMuleVersion; }
+    public String getRequiredProduct() { return requiredProduct; }
+    public License getLicense() { return license; }
+    public String[] getExportedPackages() {
+        return classLoaderModelLoaderDescriptor != null && classLoaderModelLoaderDescriptor.attributes != null ?
+               classLoaderModelLoaderDescriptor.attributes.exportedPackages : new String[0];
+    }
+
+    @Override
+    public String toString() {
+        return String.format("ObjectStore v%s - In-memory key-value store", getVersion());
+    }
+}
+
+class ObjectStoreProcessor implements org.apache.camel.Processor {
+    @Override
+    public void process(Exchange exchange) throws Exception {
+        MuleConnectorMetadata metadata = exchange.getIn().getBody(MuleConnectorMetadata.class);
+        
+        System.out.println("\n=== ObjectStore Connector v1.2.2 Analysis ===");
+        System.out.println("💾 Name: " + metadata.getName());
+        System.out.println("📦 Version: " + metadata.getVersion());
+        System.out.println("🎯 Exported API: org.mule.extension.objectstore.api");
+        System.out.println("✅ Required: " + metadata.getRequiredProduct() + " (min v" + metadata.getMinMuleVersion() + ")");
+        System.out.println("🔓 Evaluation: " + metadata.getLicense().isAllowsEvaluation());
+        
+        // ObjectStore operations ready
+        exchange.getIn().setHeader("os.key", "session.data");
+        exchange.getIn().setHeader("os.operation", "store");
+        exchange.getIn().setHeader("os.ttl", 3600);
+        
+        // Demo ObjectStore operations
+        System.out.println("\n📝 Available Operations:");
+        System.out.println("  → store(key, value, ttl)");
+        System.out.println("  → retrieve(key)");
+        System.out.println("  → remove(key)");
+        System.out.println("  → contains(key)");
+        System.out.println("  → allKeys()");
+    }
+}
+
+class ObjectStoreRoute extends RouteBuilder {
+    @Override
+    public void configure() {
+        JacksonDataFormat jacksonDataFormat = new JacksonDataFormat(MuleConnectorMetadata.class);
+        
+        from("direct:processObjectStore")
+            .routeId("objectstore-connector-route")
+            .unmarshal(jacksonDataFormat)
+            .process(new ObjectStoreProcessor())
+            .marshal(jacksonDataFormat)
+            .to("log:output?showAll=true");
+    }
+}
+
+public class ObjectStoreCamelApp {
+    public static void main(String[] args) throws Exception {
+        var context = new DefaultCamelContext();
+        context.addRoutes(new ObjectStoreRoute());
+        context.start();
+        
+        System.out.println("🚀 Processing ObjectStore Connector Metadata...");
+        
+        String jsonInput = """
+            {
+              "extensionModelLoaderDescriptor": {
+                "id": "java",
+                "attributes": {
+                  "type": "org.mule.extension.objectstore.internal.ObjectStoreConnector",
+                  "version": "1.2.2"
+                }
+              },
+              "name": "ObjectStore",
+              "requiredProduct": "MULE",
+              "classLoaderModelLoaderDescriptor": {
+                "id": "mule",
+                "attributes": {
+                  "privilegedExportedPackages": [],
+                  "privilegedArtifactIds": [],
+                  "exportedPackages": [
+                    "org.mule.extension.objectstore.api"
+                  ],
+                  "exportedResources": []
+                }
+              },
+              "bundleDescriptorLoader": {
+                "id": "mule",
+                "attributes": {}
+              },
+              "minMuleVersion": "4.1.1"
+            }
+            """;
+
+        context.createProducerTemplate().sendBody("direct:processObjectStore", jsonInput);
+        
+        Thread.sleep(2000);
+        context.stop();
+        System.out.println("\n✅ ObjectStore Connector processing complete!");
+    }
+}
+
+
+Maven Dependencies:
+
+<dependencies>
+    <dependency>
+        <groupId>org.apache.camel</groupId>
+        <artifactId>camel-core</artifactId>
+        <version>4.8.0</version>
+    </dependency>
+    <dependency>
+        <groupId>org.apache.camel</groupId>
+        <artifactId>camel-jackson</artifactId>
+        <version>4.8.0</version>
+    </dependency>
+</dependencies>
+

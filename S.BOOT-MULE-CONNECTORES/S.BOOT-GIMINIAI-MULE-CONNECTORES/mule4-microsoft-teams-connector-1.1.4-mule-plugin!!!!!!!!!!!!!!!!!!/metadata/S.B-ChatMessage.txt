@@ -1,0 +1,99 @@
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import lombok.AllArgsConstructor;
+import java.time.OffsetDateTime;
+import java.util.List;
+
+/**
+ * Combined Message Data Transfer Object (DTO) 
+ * Mapped from JSON Schema for Spring Boot / Jackson
+ */
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+public class MessageDTO {
+
+    private String id;
+    private String replyToId;
+    private IdentitySet from;
+    private String etag;
+    private String messageType;
+    private OffsetDateTime createdDateTime;
+    private OffsetDateTime lastModifiedDateTime;
+    private OffsetDateTime lastEditedDateTime;
+    private OffsetDateTime deletedDateTime;
+    private String subject;
+    private ItemBody body;
+    private String summary;
+    private List<Attachment> attachments;
+    private List<Mention> mentions;
+    private String importance;
+    private PolicyViolation policyViolation;
+    private String locale;
+
+    // --- Nested Supporting Classes ---
+
+    @Data
+    public static class IdentitySet {
+        private Identity application;
+        private Identity device;
+        private Identity user;
+    }
+
+    @Data
+    public static class Identity {
+        private String id;
+        private String displayName;
+    }
+
+    @Data
+    public static class ItemBody {
+        private String content;
+        private String contentType;
+    }
+
+    @Data
+    public static class Attachment {
+        private String id;
+        private String contentType;
+        private String contentUrl;
+        private String content;
+        private String name;
+        private String thumbnailUrl;
+    }
+
+    @Data
+    public static class Mention {
+        private Integer id;
+        private String mentionText;
+        private IdentitySet mentioned;
+    }
+
+    @Data
+    public static class PolicyViolation {
+        private DlpAction dlpAction;
+        private String justificationText;
+        private PolicyTip policyTip;
+        private UserAction userAction;
+        private VerdictDetails verdictDetails;
+
+        public enum DlpAction { 
+            None, NotifySender, BlockAccess, BlockAccessExternal 
+        }
+        
+        public enum UserAction { 
+            None, Override, ReportFalsePositive 
+        }
+        
+        public enum VerdictDetails { 
+            None, AllowFalsePositiveOverride, AllowOverrideWithoutJustification, AllowOverrideWithJustification 
+        }
+    }
+
+    @Data
+    public static class PolicyTip {
+        private String complianceUrl;
+        private String generalText;
+        private List<String> matchedConditionDescriptions;
+    }
+}

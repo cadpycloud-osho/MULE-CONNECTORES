@@ -1,0 +1,95 @@
+package com.example.demo.model;
+
+import com.fasterxml.jackson.annotation.JsonAnyGetter;
+import com.fasterxml.jackson.annotation.JsonAnySetter;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import jakarta.validation.constraints.NotNull;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.time.LocalDateTime;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Spring Boot model generated from JSON Schema: PriceBookEntry
+ */
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+@JsonInclude(JsonInclude.Include.NON_NULL)
+public class PriceBookEntry {
+
+    /**
+     * Required field
+     */
+    @NotNull
+    private String id;
+
+    private Integer minRequiredQuantity;
+    private Integer unitListPrice;
+    private List<String> product;
+    private Integer minRequiredOrderValue;
+    private Boolean isActive;
+    private Integer maxRequiredOrderValue;
+    private Boolean useStandardPrice;
+    private Integer servicePeriodCount;
+
+    private AuditInfo auditInfo;
+
+    /**
+     * Handles additionalProperties = true
+     */
+    @JsonIgnore
+    private Map<String, Object> additionalProperties = new HashMap<>();
+
+    @JsonAnySetter
+    public void setAdditionalProperty(String key, Object value) {
+        this.additionalProperties.put(key, value);
+    }
+
+    @JsonAnyGetter
+    public Map<String, Object> getAdditionalProperties() {
+        return this.additionalProperties;
+    }
+
+    /**
+     * Nested AuditInfo class
+     */
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public static class AuditInfo {
+
+        @NotNull
+        private LocalDateTime createdDate;
+
+        @NotNull
+        private String createdBy;
+
+        @NotNull
+        private LocalDateTime updatedDate;
+
+        @NotNull
+        private String updatedBy;
+
+        private Boolean isDeleted;
+
+        @JsonIgnore
+        private Map<String, Object> additionalProperties = new HashMap<>();
+
+        @JsonAnySetter
+        public void setAdditionalProperty(String key, Object value) {
+            this.additionalProperties.put(key, value);
+        }
+
+        @JsonAnyGetter
+        public Map<String, Object> getAdditionalProperties() {
+            return this.additionalProperties;
+        }
+    }
+}

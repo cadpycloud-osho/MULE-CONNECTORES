@@ -1,0 +1,95 @@
+package com.example.munitreplacement;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.stereotype.Service;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+import org.springframework.boot.test.context.SpringBootTest;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/**
+ * Spring Boot replacement for Mule MUnit Extension Descriptor
+ * Includes:
+ * - Application bootstrap
+ * - REST endpoint
+ * - Service layer
+ * - Test case (JUnit 5 instead of MUnit)
+ */
+@SpringBootApplication
+public class MUnitReplacementApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(MUnitReplacementApplication.class, args);
+    }
+
+    // -----------------------------
+    // REST CONTROLLER
+    // -----------------------------
+    @RestController
+    @RequestMapping("/api")
+    public static class SampleController {
+
+        private final SampleService service;
+
+        public SampleController(SampleService service) {
+            this.service = service;
+        }
+
+        @GetMapping("/ping")
+        public String ping() {
+            return service.getMessage();
+        }
+    }
+
+    // -----------------------------
+    // SERVICE LAYER
+    // -----------------------------
+    @Service
+    public static class SampleService {
+
+        public String getMessage() {
+            return "MUnit Replacement Working in Spring Boot";
+        }
+    }
+
+    // -----------------------------
+    // CONFIGURATION (Equivalent to exportedResources & registry)
+    // -----------------------------
+    @Configuration
+    public static class AppConfig {
+
+        @Bean
+        public String exampleBean() {
+            return "Example Bean Loaded";
+        }
+    }
+
+    // -----------------------------
+    // TEST CLASS (MUnit Replacement)
+    // -----------------------------
+    @SpringBootTest
+    public static class ApplicationTests {
+
+        @Autowired
+        private SampleService service;
+
+        @Test
+        void contextLoads() {
+            assertNotNull(service);
+        }
+
+        @Test
+        void testServiceMessage() {
+            assertEquals(
+                "MUnit Replacement Working in Spring Boot",
+                service.getMessage()
+            );
+        }
+    }
+}

@@ -1,0 +1,90 @@
+package com.example.camel.apiconsole;
+
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.main.Main;
+
+public class CamelApiConsoleBuilderApp {
+
+    public static void main(String[] args) throws Exception {
+
+        Main main = new Main();
+
+        main.configure().addRoutesBuilder(new RouteBuilder() {
+            @Override
+            public void configure() {
+
+                // Health endpoint
+                from("jetty:http://0.0.0.0:8080/health")
+                        .setBody(constant("Camel API Console Builder Running"));
+
+                // Serve OpenAPI JSON
+                from("jetty:http://0.0.0.0:8080/openapi.json")
+                        .setHeader("Content-Type", constant("application/json"))
+                        .setBody(constant("""
+                                {
+                                  "openapi": "3.0.0",
+                                  "info": {
+                                    "title": "Camel API",
+                                    "version": "1.0.0"
+                                  },
+                                  "paths": {
+                                    "/api/hello": {
+                                      "get": {
+                                        "summary": "Hello API",
+                                        "responses": {
+                                          "200": {
+                                            "description": "Success"
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                                """));
+
+                // Example API endpoint
+                from("jetty:http://0.0.0.0:8080/api/hello")
+                        .setBody(constant("Hello from Apache Camel API"));
+
+                // Simple HTML Console UI
+                from("jetty:http://0.0.0.0:8080/")
+                        .setHeader("Content-Type", constant("text/html"))
+                        .setBody(constant("""
+                                <!DOCTYPE html>
+                                <html>
+                                <head>
+                                    <title>Camel API Console</title>
+                                </head>
+                                <body>
+                                    <h1>Camel API Console</h1>
+                                    <p><a href="/health">Health Check</a></p>
+                                    <p><a href="/openapi.json">OpenAPI Spec</a></p>
+                                    <p><a href="/api/hello">Test Hello API</a></p>
+                                </body>
+                                </html>
+                                """));
+            }
+        });
+
+        main.run();
+    }
+}
+
+
+
+
+Required Maven Dependencies:
+
+<dependency>
+    <groupId>org.apache.camel</groupId>
+    <artifactId>camel-main</artifactId>
+    <version>4.4.0</version>
+</dependency>
+
+<dependency>
+    <groupId>org.apache.camel</groupId>
+    <artifactId>camel-jetty</artifactId>
+    <version>4.4.0</version>
+</dependency>
+
+

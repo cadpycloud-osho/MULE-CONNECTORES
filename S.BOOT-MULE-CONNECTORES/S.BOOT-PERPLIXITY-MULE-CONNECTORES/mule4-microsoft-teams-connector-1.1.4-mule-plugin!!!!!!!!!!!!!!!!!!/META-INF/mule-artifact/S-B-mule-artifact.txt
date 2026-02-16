@@ -1,0 +1,86 @@
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor(access = AccessLevel.PRIVATE)
+@JsonIgnoreProperties(ignoreUnknown = true)
+public class MicrosoftTeamsConnectorModel {
+    private ExtensionModelLoaderDescriptor extensionModelLoaderDescriptor;
+    private License license;
+    private String name;
+    private String requiredProduct;
+    private ClassLoaderModelLoaderDescriptor classLoaderModelLoaderDescriptor;
+    private BundleDescriptorLoader bundleDescriptorLoader;
+    private String minMuleVersion;
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor(access = AccessLevel.PRIVATE)
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class ExtensionModelLoaderDescriptor {
+        private String id;
+        private Attributes attributes;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor(access = AccessLevel.PRIVATE)
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class Attributes {
+        private String type;
+        private String version;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor(access = AccessLevel.PRIVATE)
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class License {
+        private boolean allowsEvaluation;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor(access = AccessLevel.PRIVATE)
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class ClassLoaderModelLoaderDescriptor {
+        private String id;
+        private ClassLoaderAttributes attributes;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor(access = AccessLevel.PRIVATE)
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class ClassLoaderAttributes {
+        private List<String> privilegedExportedPackages;
+        private List<String> privilegedArtifactIds;
+        private List<String> exportedPackages;
+        private List<String> exportedResources;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor(access = AccessLevel.PRIVATE)
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class BundleDescriptorLoader {
+        private String id;
+        private BundleAttributes attributes;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    public static class BundleAttributes {
+        // Empty attributes as per schema
+    }
+}

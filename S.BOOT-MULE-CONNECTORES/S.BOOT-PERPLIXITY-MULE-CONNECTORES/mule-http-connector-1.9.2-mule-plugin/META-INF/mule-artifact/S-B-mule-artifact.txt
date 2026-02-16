@@ -1,0 +1,154 @@
+@SpringBootApplication
+public class HttpConnectorApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(HttpConnectorApplication.class, args);
+    }
+
+    @Bean
+    @ConfigurationProperties(prefix = "http")
+    public HttpProperties httpProperties() {
+        return new HttpProperties();
+    }
+
+    @Bean
+    public ExtensionModelLoaderDescriptor extensionModelLoaderDescriptor() {
+        ExtensionModelLoaderDescriptor descriptor = new ExtensionModelLoaderDescriptor();
+        descriptor.setId("java");
+        Map<String, Object> attributes = new HashMap<>();
+        attributes.put("type", "org.mule.extension.http.internal.temporary.HttpConnector");
+        attributes.put("version", "1.9.2");
+        descriptor.setAttributes(attributes);
+        return descriptor;
+    }
+
+    @RestController
+    @RequestMapping("/http")
+    public static class HttpController {
+
+        private final RestTemplate restTemplate;
+        private final HttpProperties properties;
+
+        public HttpController(RestTemplateBuilder restTemplateBuilder, HttpProperties properties) {
+            this.restTemplate = restTemplateBuilder.build();
+            this.properties = properties;
+        }
+
+        @PostMapping("/proxy")
+        public ResponseEntity<String> proxyRequest(
+                @RequestBody String requestBody,
+                @RequestParam String url,
+                @RequestParam(defaultValue = "GET") String method,
+                @RequestHeader Map<String, String> headers) {
+            
+            HttpHeaders httpHeaders = new HttpHeaders();
+            headers.forEach(httpHeaders::add);
+            
+            HttpEntity<String> entity = new HttpEntity<>(requestBody, httpHeaders);
+            
+            try {
+                ResponseEntity<String> response = restTemplate.exchange(
+                    url, 
+                    HttpMethod.valueOf(method), 
+                    entity, 
+                    String.class
+                );
+                return ResponseEntity.status(response.getStatusCode()).headers(response.getHeaders()).body(response.getBody());
+            } catch (Exception e) {
+                return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body("Proxy request failed: " + e.getMessage());
+            }
+        }
+
+        @GetMapping("/test")
+        public ResponseEntity<Map<String, Object>> testHttpConfig() {
+            Map<String, Object> response = new HashMap<>();
+            response.put("status", "success");
+            response.put("name", "HTTP");
+            response.put("version", "1.9.2");
+            response.put("minMuleVersion", "4.1.1");
+            response.put("requiredProduct", "MULE");
+            response.put("proxyEnabled", true);
+            return ResponseEntity.ok(response);
+        }
+
+        @GetMapping("/info")
+        public ResponseEntity<Map<String, Object>> connectorInfo() {
+            Map<String, Object> response = new HashMap<>();
+            response.put("name", "HTTP");
+            response.put("version", "1.9.2");
+            response.put("minMuleVersion", "4.1.1");
+            response.put("requiredProduct", "MULE");
+            response.put("exportedPackages", Arrays.asList(
+                "org.mule.extension.http.api",
+                "org.mule.extension.http.api.policy",
+                "org.mule.extension.http.api.notification"
+            ));
+            return ResponseEntity.ok(response);
+        }
+    }
+
+    @Component
+    public static class HttpInfo {
+        
+        public String getName() {
+            return "HTTP";
+        }
+        
+        public String getMinMuleVersion() {
+            return "4.1.1";
+        }
+        
+        public String getRequiredProduct() {
+            return "MULE";
+        }
+        
+        public List<String> getExportedPackages() {
+            return Arrays.asList(
+                "org.mule.extension.http.api",
+                "org.mule.extension.http.api.policy",
+                "org.mule.extension.http.api.notification",
+                "org.mule.extension.http.api.listener.intercepting.cors",
+                "org.mule.extension.http.api.request.validator",
+                "org.mule.modules.cors.api.configuration.origin",
+                "org.mule.extension.http.api.request.proxy",
+                "org.mule.extension.http.api.request",
+                "org.mule.extension.http.api.streaming",
+                "org.mule.extension.http.api.request.authentication",
+                "org.mule.extension.http.api.error",
+                "org.mule.extension.socket.api.socket.tcp",
+                "org.mule.extension.http.api.request.builder"
+            );
+        }
+    }
+}
+
+@Data
+@ConfigurationProperties(prefix = "http")
+class HttpProperties {
+    private int connectTimeout = 5000;
+    private int readTimeout = 30000;
+    private boolean corsEnabled = true;
+    private List<String> allowedOrigins = Arrays.asList("*");
+}
+
+
+
+
+pom.xml dependencies:
+<dependencies>
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-web</artifactId>
+    </dependency>
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-actuator</artifactId>
+    </dependency>
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-configuration-processor</artifactId>
+        <optional>true</optional>
+    </dependency>
+</dependencies>
+

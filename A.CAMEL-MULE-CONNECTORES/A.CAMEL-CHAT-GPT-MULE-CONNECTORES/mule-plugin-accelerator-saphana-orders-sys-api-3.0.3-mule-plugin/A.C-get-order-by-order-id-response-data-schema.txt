@@ -1,0 +1,136 @@
+package com.enterprise.camel;
+
+import org.apache.camel.*;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.impl.DefaultCamelContext;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.apache.camel.support.processor.idempotent.MemoryIdempotentRepository;
+import org.apache.camel.component.jackson.JacksonDataFormat;
+
+import java.time.OffsetDateTime;
+import java.util.*;
+
+public class EnterpriseOrderGetByIdApp {
+
+    public static void main(String[] args) throws Exception {
+
+        CamelContext context = new DefaultCamelContext();
+        MemoryIdempotentRepository repo =
+                MemoryIdempotentRepository.memoryIdempotentRepository(2000);
+
+        context.addRoutes(new RouteBuilder() {
+            @Override
+            public void configure() {
+
+                JacksonDataFormat jackson = new JacksonDataFormat(Map.class);
+
+                // ============================================================
+                // GLOBAL ERROR HANDLER
+                // ============================================================
+
+                errorHandler(deadLetterChannel("direct:dlq")
+                        .maximumRedeliveries(3)
+                        .redeliveryDelay(2000)
+                        .retryAttemptedLogLevel(LoggingLevel.WARN));
+
+                onException(NoSuchElementException.class)
+                        .handled(true)
+                        .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(404))
+                        .setBody(simple("{\"status\":\"NOT_FOUND\",\"message\":\"Order not found\"}"));
+
+                onException(Exception.class)
+                        .handled(true)
+                        .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(500))
+                        .setBody(simple("{\"status\":\"ERROR\",\"message\":\"${exception.message}\"}"));
+
+                // ============================================================
+                // REST CONFIG
+                // ============================================================
+
+                restConfiguration()
+                        .component("netty-http")
+                        .host("0.0.0.0")
+                        .port(8080)
+                        .bindingMode(RestBindingMode.off);
+
+                rest("/enterprise/orders")
+                        .get("/{orderId}")
+                        .produces("application/json")
+                        .to("direct:get-order-by-id");
+
+                // ============================================================
+                // GET ORDER BY ID ROUTE
+                // ============================================================
+
+                from("direct:get-order-by-id")
+                        .routeId("get-order-by-id")
+
+                        // Correlation ID
+                        .process(e ->
+                                e.getIn().setHeader("X-Correlation-ID",
+                                        UUID.randomUUID().toString()))
+
+                        .log("Fetching Order | CorrelationId=${header.X-Correlation-ID}")
+
+                        // Idempotent based on orderId
+                        .idempotentConsumer(header("orderId"), repo)
+                        .skipDuplicate(false)
+
+                        .process(exchange -> {
+
+                            String orderId =
+                                    exchange.getIn().getHeader("orderId", String.class);
+
+                            // ===== Simulated Database Lookup =====
+                            if (!"1001".equals(orderId)) {
+                                throw new NoSuchElementException();
+                            }
+
+                            Map<String, Object> order = new LinkedHashMap<>();
+
+                            order.put("id", "1001");
+                            order.put("orderNumber", "ORD-1001");
+                            order.put("requestedStartDate",
+                                    OffsetDateTime.now().toString());
+                            order.put("salesOrderStatus", "CREATED");
+                            order.put("orderCurrency", "USD");
+
+                            order.put("totalAmount", 1000.00);
+                            order.put("totalTaxAmount", 100.00);
+                            order.put("totalWithTaxAmount", 1100.00);
+
+                            Map<String, Object> audit = new HashMap<>();
+                            audit.put("createdBy", "EnterpriseSystem");
+                            audit.put("updatedBy", "EnterpriseSystem");
+                            audit.put("createdDate",
+                                    OffsetDateTime.now().toString());
+                            audit.put("updatedDate",
+                                    OffsetDateTime.now().toString());
+                            audit.put("isDeleted", false);
+
+                            order.put("auditInfo", audit);
+
+                            exchange.getIn().setBody(order);
+                        })
+
+                        .marshal(jackson)
+
+                        // Validate response against uploaded schema
+                        .to("json-validator:get-order-by-order-id-response-data-schema.json");
+
+                // ============================================================
+                // DLQ ROUTE
+                // ============================================================
+
+                from("direct:dlq")
+                        .routeId("dead-letter")
+                        .log(LoggingLevel.ERROR,
+                                "Moved to DLQ | CorrelationId=${header.X-Correlation-ID}");
+            }
+        });
+
+        context.start();
+        System.out.println("Enterprise GET Order API Running on port 8080");
+        Thread.sleep(Long.MAX_VALUE);
+    }
+}

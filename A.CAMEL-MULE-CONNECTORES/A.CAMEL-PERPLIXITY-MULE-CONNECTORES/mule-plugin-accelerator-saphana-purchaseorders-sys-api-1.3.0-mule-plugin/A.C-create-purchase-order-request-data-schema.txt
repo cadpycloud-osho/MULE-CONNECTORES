@@ -1,0 +1,184 @@
+package com.example.camel;
+
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.component.jackson.JacksonDataFormat;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.apache.camel.spi.RestConfiguration;
+import org.springframework.stereotype.Component;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.databind.JsonNode;
+import lombok.Data;
+import lombok.Builder;
+import lombok.NoArgsConstructor;
+import lombok.AllArgsConstructor;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Apache Camel Route for PurchaseOrderExt JSON Schema Processing
+ * Validates, processes, and responds with PurchaseOrderExt array data.
+ * Equivalent to MuleSoft connector handling this schema.
+ */
+@Component
+public class PurchaseOrderCamelRoutes extends RouteBuilder {
+
+    @Override
+    public void configure() throws Exception {
+
+        // REST Configuration - JSON binding auto
+        restConfiguration()
+            .component("servlet")
+            .bindingMode(RestBindingMode.json)
+            .port(8080)
+            .host("0.0.0.0");
+
+        // Main Route: Validate incoming PurchaseOrderExt[] JSON against schema
+        // Schema loaded from classpath: purchase-order-schema.json (save the provided JSON there)
+        from("rest:post:/api/purchase-orders")
+            .routeId("purchase-order-validate")
+            .description("Validate and process PurchaseOrderExt array JSON")
+            .log("Received PurchaseOrder JSON: ${body}")
+            
+            // Step 1: Validate against the provided JSON schema (draft-04)
+            .to("json-validator:classpath:purchase-order-schema.json")
+            [web:1][web:11]
+            
+            // Step 2: Unmarshal polymorphic JSON to POJO (handles string/object arrays)
+            .unmarshal(jsonDataFormat())
+            
+            // Step 3: Process - Log summary, enrich if needed
+            .process(exchange -> {
+                List<PurchaseOrderExt> orders = exchange.getIn().getBody(List.class);
+                exchange.getIn().setHeader("orderCount", orders.size());
+                exchange.getIn().setHeader("totalPOs", orders.stream()
+                    .mapToLong(o -> o.getOrderLineItemsExt().stream()
+                        .filter(item -> item instanceof PurchaseOrderItemExt)
+                        .mapToLong(i -> ((PurchaseOrderItemExt) i).getQuantity() != null ? 
+                            ((PurchaseOrderItemExt) i).getQuantity() : 0)
+                        .sum()).sum());
+            })
+            .log("Processed ${header.orderCount} POs with total ${header.totalPOs} items")
+            
+            // Step 4: Marshal back to JSON response
+            .marshal(jsonDataFormat())
+            .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(200))
+            .log("PurchaseOrder processed successfully")
+            .to("rest:post:/api/purchase-orders/response");
+
+        // GET endpoint - Mock retrieval
+        from("rest:get:/api/purchase-orders/{id}")
+            .routeId("purchase-order-get")
+            .setBody(constant("{\"id\": \"${header.id}\", \"status\": \"retrieved\"}"));
+
+        // Error handling for validation failures
+        onException(com.github.fge.jsonpatch.JsonPatchException.class)
+            .handled(true)
+            .setBody(simple("{\"error\": \"Invalid PurchaseOrder JSON - schema validation failed\", \"details\": \"${exception.message}\"}"))
+            .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(400));
+
+    }
+
+    // Jackson DataFormat for polymorphic unmarshal/marshal
+    private JacksonDataFormat jsonDataFormat() {
+        JacksonDataFormat format = new JacksonDataFormat();
+        format.setUseList(true);  // Handle arrays properly
+        format.setInclude("NON_NULL");  // Matches additionalProperties + nullables
+        return format;
+    }
+
+    // ========== DTOs matching EXACTLY the PurchaseOrderExt schema ==========
+    // Generated from schema - handles polymorphism (string | object in arrays)
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public static class PurchaseOrderExt {
+        private String id;  // required
+        private List<Object> orderLineItemsExt;  // string | PurchaseOrderItemExt[]
+        private String currency;
+        private String nativeId;
+        private String companyCode;
+        private String purchaseOrderNumber;
+        private String paymentTerms;
+        @JsonFormat(pattern = "yyyy-MM-dd")
+        private LocalDate purchaseOrderDate;
+        private String supplierId;
+        private String purchasingOrganization;
+        private Boolean exported;
+        private List<Object> orderLineItems;  // string | PurchaseOrderItem[]
+        private List<ExternalId> externalIds;
+        private AuditInfo auditInfo;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class AuditInfo {
+        @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss.SSSX")
+        private LocalDateTime createdDate;
+        private String createdBy;
+        @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss.SSSX")
+        private LocalDateTime updatedDate;
+        private String updatedBy;
+        private Boolean isDeleted;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class PurchaseOrderItemExt {
+        private String plant;
+        private String unit;
+        private String currency;
+        private String id;
+        private String name;
+        private String code;
+        private BigDecimal unitPrice;
+        private Integer quantity;
+        private AuditInfo auditInfo;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class PurchaseOrderItem {
+        private String id;
+        private String name;
+        private String code;
+        private BigDecimal unitPrice;
+        private Integer quantity;
+        private AuditInfo auditInfo;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class ExternalId {
+        private String id;
+        private String externalId;
+        private List<Object> externalIdType;  // string | ExternalIdType[]
+        private String status;  // VALID | INVALID
+        @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss.SSSX")
+        private LocalDateTime statusLastChangedDate;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class ExternalIdType {
+        private String id;
+        private String name;
+    }
+}

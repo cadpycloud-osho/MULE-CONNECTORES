@@ -1,0 +1,129 @@
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import lombok.AllArgsConstructor;
+import javax.validation.constraints.NotNull;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonAnySetter;
+import com.fasterxml.jackson.annotation.JsonAnyGetter;
+import java.util.Map;
+import java.util.HashMap;
+import java.util.List;
+
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+@JsonIgnoreProperties(ignoreUnknown = false)
+public class EventDefinitionDetails {
+
+    @NotNull private Arguments arguments;
+    @NotNull private String automationId;
+    @NotNull private String category;
+    @NotNull private Double createdBy;
+    @NotNull private String createdDate;
+    @NotNull private String dataExtensionId;
+    @NotNull private String dataExtensionName;
+    @NotNull private String eventDefinitionKey;
+    @NotNull private String filterDefinitionId;
+    @NotNull private String id;
+    @NotNull private Double interactionCount;
+    @NotNull private Boolean isVisibleInPicker;
+    @NotNull private Map<String, Object> metaData;
+    @NotNull private String mode;
+    @NotNull private Double modifiedBy;
+    @NotNull private String modifiedDate;
+    @NotNull private String name;
+    @NotNull private Double publishedInteractionCount;
+    @NotNull private EventSchema schema;
+    @NotNull private String type;
+
+    private String description;
+    private String filterDefinitionTemplate;
+    private String iconUrl;
+
+    private Map<String, Object> additionalProperties = new HashMap<>();
+
+    @JsonAnySetter
+    public void add(String key, Object value) {
+        additionalProperties.put(key, value);
+    }
+
+    @JsonAnyGetter
+    public Map<String, Object> get() {
+        return additionalProperties;
+    }
+
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @JsonIgnoreProperties(ignoreUnknown = false)
+    public static class Arguments {
+        @NotNull private String dataExtensionId;
+        @NotNull private String eventDefinitionId;
+        @NotNull private String eventDefinitionKey;
+        @NotNull private String serializedObjectType;
+        private String criteria;
+
+        private Map<String, Object> additionalProperties = new HashMap<>();
+
+        @JsonAnySetter
+        public void add(String key, Object value) {
+            additionalProperties.put(key, value);
+        }
+
+        @JsonAnyGetter
+        public Map<String, Object> get() {
+            return additionalProperties;
+        }
+    }
+
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @JsonIgnoreProperties(ignoreUnknown = false)
+    public static class EventSchema {
+        @NotNull private List<EventSchemaField> fields;
+        @NotNull private String id;
+        @NotNull private Boolean isPlatformObject;
+        @NotNull private String name;
+        @NotNull private String sendableCustomObjectField;
+        @NotNull private String sendableSubscriberField;
+
+        private Map<String, Object> additionalProperties = new HashMap<>();
+
+        @JsonAnySetter
+        public void add(String key, Object value) {
+            additionalProperties.put(key, value);
+        }
+
+        @JsonAnyGetter
+        public Map<String, Object> get() {
+            return additionalProperties;
+        }
+    }
+
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @JsonIgnoreProperties(ignoreUnknown = false)
+    public static class EventSchemaField {
+        @NotNull private String dataType;
+        @NotNull private String defaultValue;
+        @NotNull private Boolean isDevicePreference;
+        @NotNull private Boolean isNullable;
+        @NotNull private Boolean isPrimaryKey;
+        @NotNull private String maxLength;
+        @NotNull private String name;
+
+        private Map<String, Object> additionalProperties = new HashMap<>();
+
+        @JsonAnySetter
+        public void add(String key, Object value) {
+            additionalProperties.put(key, value);
+        }
+
+        @JsonAnyGetter
+        public Map<String, Object> get() {
+            return additionalProperties;
+        }
+    }
+}

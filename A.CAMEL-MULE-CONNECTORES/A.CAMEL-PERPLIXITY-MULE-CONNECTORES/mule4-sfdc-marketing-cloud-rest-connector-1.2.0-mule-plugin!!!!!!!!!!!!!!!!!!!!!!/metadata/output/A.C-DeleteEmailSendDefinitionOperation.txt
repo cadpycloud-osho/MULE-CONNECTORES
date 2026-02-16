@@ -1,0 +1,123 @@
+package com.example.channel;
+
+import lombok.Data;
+import org.apache.camel.Exchange;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.apache.camel.main.SimpleMain;
+import org.apache.camel.validator.jsonschema.JsonSchemaValidator;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.util.Map;
+
+public class SmsDeleteResponseCamelApp {
+    private static final Logger log = LoggerFactory.getLogger(SmsDeleteResponseCamelApp.class);
+
+    public static void main(String[] args) throws Exception {
+        SimpleMain main = new SimpleMain();
+        main.configure().addRoutesBuilder(new SmsDeleteResponseRouteBuilder());
+        main.run(args);
+    }
+
+    // ================= ROUTE BUILDER =================
+    public static class SmsDeleteResponseRouteBuilder extends RouteBuilder {
+        @Override
+        public void configure() {
+            // Configure REST DSL
+            restConfiguration()
+                .component("servlet")
+                .host("0.0.0.0")
+                .port(8080)
+                .bindingMode(RestBindingMode.json);
+
+            // Test endpoint
+            rest("/api")
+                .get("/test")
+                .route()
+                .transform(constant("SMS Delete Response API Running"))
+                .log("Test endpoint called");
+
+            // Delete response validation endpoint
+            rest("/api/sms-delete-response/validate")
+                .post()
+                .consumes("application/json")
+                .route()
+                .routeId("sms-delete-response-validate")
+                .log("Validating SMS Delete Response")
+                .to("direct:validateDeleteResponse")
+                .choice()
+                    .when(header(Exchange.VALIDATION_RESULT).isEqualTo(true))
+                        .setHeader("CamelHttpResponseCode", constant(200))
+                        .setBody(simple("VALID Delete Response - Deleted: ${body.deletedDefinitionKey}"))
+                        .log("SMS Delete Response VALID: ${body.deletedDefinitionKey}")
+                    .otherwise()
+                        .setHeader("CamelHttpResponseCode", constant(400))
+                        .setBody(simple("Delete Response validation failed: ${header.CamelValidationException}"))
+                        .log("SMS Delete Response validation FAILED");
+
+            // Main Delete Response endpoint
+            rest("/api/sms-delete-response")
+                .post()
+                .type(SmsDeleteResponse.class)
+                .outType(SmsDeleteResponse.class)
+                .route()
+                .routeId("sms-delete-response-main")
+                .log("Processing SMS Delete Response: ${body.deletedDefinitionKey}")
+                .log("  Message: ${body.message}, RequestId: ${body.requestId}")
+                .to("direct:validateDeleteResponse")
+                .choice()
+                    .when(header(Exchange.VALIDATION_RESULT).isEqualTo(true))
+                        .log("✓ SMS Template deleted successfully: ${body.deletedDefinitionKey}")
+                        .setHeader("CamelHttpResponseCode", constant(200))
+                        .setBody(exchange -> exchange.getIn().getBody(SmsDeleteResponse.class))
+                    .otherwise()
+                        .setHeader("CamelHttpResponseCode", constant(400))
+                        .setBody(simple("Invalid Delete Response: ${header.CamelValidationException}"))
+                        .log("✗ SMS Delete Response validation FAILED");
+
+            // Delete response validation route
+            from("direct:validateDeleteResponse")
+                .routeId("validate-sms-delete-response")
+                .to("direct:loadDeleteResponseSchema")
+                .setHeader(JsonSchemaValidator.SCHEMA, simple("${body}"))
+                .to("validator:json-schema")
+                .log("SMS Delete Response schema validation completed");
+        }
+
+        private String getDeleteResponseSchema() {
+            // Your SMS Delete Response JSON Schema embedded
+            return """
+                {
+                  "$schema": "http://json-schema.org/draft-04/schema#",
+                  "$ref": "#/definitions/schema",
+                  "definitions": {
+                    "schema": {
+                      "additionalProperties": true,
+                      "type": "object",
+                      "required": ["message","requestId","deletedDefinitionKey"],
+                      "properties": {
+                        "message": {"type": "string"},
+                        "requestId": {"type": "string"},
+                        "deletedDefinitionKey": {"type": "string"},
+                        "journey": {"type": "object"}
+                      }
+                    }
+                  }
+                }
+                """;
+        }
+
+        from("direct:loadDeleteResponseSchema")
+            .setBody(constant(getDeleteResponseSchema()));
+    }
+
+    // ================= MODEL CLASS =================
+    @Data
+    public static class SmsDeleteResponse {
+        private String message;
+        private String requestId;
+        private String deletedDefinitionKey;
+        private Map<String, Object> journey;
+    }
+}

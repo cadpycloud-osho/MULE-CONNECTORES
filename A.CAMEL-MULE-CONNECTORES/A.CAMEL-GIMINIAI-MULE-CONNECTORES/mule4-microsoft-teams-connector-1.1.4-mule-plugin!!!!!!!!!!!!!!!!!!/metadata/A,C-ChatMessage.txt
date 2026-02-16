@@ -1,0 +1,95 @@
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.dataformat.JsonLibrary;
+import java.util.List;
+
+/**
+ * A single-file Camel implementation to handle the Message Schema.
+ * This includes the Route Definition and the required Inner Classes (POJOs).
+ */
+public class MessageSchemaRoute extends RouteBuilder {
+
+    @Override
+    public void configure() throws Exception {
+        
+        // Route to consume JSON, unmarshal it to the POJO, and process it
+        from("direct:processChatMessage")
+            .unmarshal().json(JsonLibrary.Jackson, ChatMessage.class)
+            .log("Processing message from: ${body.from.user.displayName}")
+            .choice()
+                .when(simple("${body.importance} == 'high'"))
+                    .log("Priority message detected: ${body.subject}")
+                .when(simple("${body.policyViolation} != null"))
+                    .log("DLP Action Required: ${body.policyViolation.dlpAction}")
+            .end()
+            // Convert back to JSON if needed for an external API
+            .marshal().json(JsonLibrary.Jackson)
+            .to("mock:result");
+    }
+
+    // --- POJO Mappings for the JSON Schema ---
+
+    public static class ChatMessage {
+        public String id;
+        public String replyToId;
+        public IdentitySet from;
+        public String etag;
+        public String messageType;
+        public String createdDateTime;
+        public String lastModifiedDateTime;
+        public String lastEditedDateTime;
+        public String deletedDateTime;
+        public String subject;
+        public ItemBody body;
+        public String summary;
+        public List<Attachment> attachments;
+        public List<Mention> mentions;
+        public String importance;
+        public PolicyViolation policyViolation;
+        public String locale;
+    }
+
+    public static class IdentitySet {
+        public Identity application;
+        public Identity device;
+        public Identity user;
+    }
+
+    public static class Identity {
+        public String id;
+        public String displayName;
+    }
+
+    public static class ItemBody {
+        public String content;
+        public String contentType;
+    }
+
+    public static class Attachment {
+        public String id;
+        public String contentType;
+        public String contentUrl;
+        public String content;
+        public String name;
+        public String thumbnailUrl;
+    }
+
+    public static class Mention {
+        public Integer id;
+        public String mentionText;
+        public IdentitySet mentioned;
+    }
+
+    public static class PolicyViolation {
+        public String dlpAction; // Enum: None, NotifySender, BlockAccess, BlockAccessExternal
+        public String justificationText;
+        public PolicyTip policyTip;
+        public String userAction; // Enum: None, Override, ReportFalsePositive
+        public String verdictDetails; // Enum: None, AllowFalsePositiveOverride, etc.
+    }
+
+    public static class PolicyTip {
+        public String complianceUrl;
+        public String generalText;
+        public List<String> matchedConditionDescriptions;
+    }
+}

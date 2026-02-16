@@ -1,0 +1,126 @@
+@SpringBootApplication
+public class SqsConnectorApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(SqsConnectorApplication.class, args);
+    }
+
+    @Bean
+    @ConfigurationProperties(prefix = "sqs")
+    public SqsConnectorProperties sqsConnectorProperties() {
+        return new SqsConnectorProperties();
+    }
+
+    @Bean
+    public SqsClient sqsClient(SqsConnectorProperties properties) {
+        return SqsClient.builder()
+                .region(Region.of(properties.getRegion()))
+                .credentialsProvider(StaticCredentialsProvider.create(
+                        AwsBasicCredentials.create(properties.getAccessKey(), properties.getSecretKey())))
+                .build();
+    }
+
+    @Bean
+    public ExtensionModelLoaderDescriptor extensionModelLoaderDescriptor() {
+        ExtensionModelLoaderDescriptor descriptor = new ExtensionModelLoaderDescriptor();
+        descriptor.setId("java");
+        Map<String, Object> attributes = new HashMap<>();
+        attributes.put("type", "org.mule.extension.sqs.internal.extension.SQSConnector");
+        attributes.put("version", "5.11.11");
+        descriptor.setAttributes(attributes);
+        return descriptor;
+    }
+
+    @Bean
+    public License license() {
+        License license = new License();
+        license.setAllowsEvaluation(true);
+        return license;
+    }
+
+    @Bean
+    public ClassLoaderModelLoaderDescriptor classLoaderModelLoaderDescriptor() {
+        ClassLoaderModelLoaderDescriptor descriptor = new ClassLoaderModelLoaderDescriptor();
+        descriptor.setId("mule");
+        Map<String, Object> attributes = new HashMap<>();
+        attributes.put("privilegedExportedPackages", Collections.emptyList());
+        attributes.put("privilegedArtifactIds", Collections.emptyList());
+        attributes.put("exportedPackages", Arrays.asList(
+                "org.mule.extension.sqs.api",
+                "org.mule.extension.sqs.api.attributes",
+                "org.mule.extension.sqs.api.model"));
+        attributes.put("exportedResources", Collections.emptyList());
+        descriptor.setAttributes(attributes);
+        return descriptor;
+    }
+
+    @Bean
+    public BundleDescriptorLoader bundleDescriptorLoader() {
+        BundleDescriptorLoader descriptor = new BundleDescriptorLoader();
+        descriptor.setId("mule");
+        return descriptor;
+    }
+
+    @Component
+    public static class ConnectorInfo {
+        private final ExtensionModelLoaderDescriptor extensionModel;
+        private final License license;
+        private final ClassLoaderModelLoaderDescriptor classLoaderModel;
+        private final BundleDescriptorLoader bundleDescriptor;
+
+        public ConnectorInfo(ExtensionModelLoaderDescriptor extensionModel,
+                           License license,
+                           ClassLoaderModelLoaderDescriptor classLoaderModel,
+                           BundleDescriptorLoader bundleDescriptor) {
+            this.extensionModel = extensionModel;
+            this.license = license;
+            this.classLoaderModel = classLoaderModel;
+            this.bundleDescriptor = bundleDescriptor;
+        }
+
+        public String getName() {
+            return "Amazon SQS";
+        }
+
+        public String getRequiredProduct() {
+            return "MULE_EE";
+        }
+
+        public String getMinMuleVersion() {
+            return "4.1.1";
+        }
+    }
+}
+
+@Data
+@ConfigurationProperties(prefix = "sqs")
+class SqsConnectorProperties {
+    private String region = "us-east-1";
+    private String accessKey;
+    private String secretKey;
+}
+
+
+
+
+pom.xml dependencies:
+
+<dependencies>
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter</artifactId>
+    </dependency>
+    <dependency>
+        <groupId>software.amazon.awssdk</groupId>
+        <artifactId>sqs</artifactId>
+        <version>2.21.23</version>
+    </dependency>
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-configuration-processor</artifactId>
+        <optional>true</optional>
+    </dependency>
+</dependencies>
+
+
+

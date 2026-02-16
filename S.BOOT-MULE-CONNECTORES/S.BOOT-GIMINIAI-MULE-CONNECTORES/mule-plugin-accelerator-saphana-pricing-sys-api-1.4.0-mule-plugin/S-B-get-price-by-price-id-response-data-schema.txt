@@ -1,0 +1,83 @@
+import com.fasterxml.jackson.annotation.JsonProperty;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import org.springframework.web.bind.annotation.*;
+import java.time.OffsetDateTime;
+import java.util.List;
+
+// --- DTO MODELS ---
+
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+class AuditInfo {
+    @JsonProperty("createdDate")
+    private OffsetDateTime createdDate;
+
+    @JsonProperty("createdBy")
+    private String createdBy;
+
+    @JsonProperty("updatedDate")
+    private OffsetDateTime updatedDate;
+
+    @JsonProperty("updatedBy")
+    private String updatedBy;
+
+    @JsonProperty("isDeleted")
+    private Boolean isDeleted;
+}
+
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+class PriceBookEntry {
+    @JsonProperty("id")
+    private String id;
+
+    @JsonProperty("minRequiredQuantity")
+    private Integer minRequiredQuantity;
+
+    @JsonProperty("unitListPrice")
+    private Integer unitListPrice;
+
+    @JsonProperty("product")
+    private List<String> product;
+
+    @JsonProperty("minRequiredOrderValue")
+    private Integer minRequiredOrderValue;
+
+    @JsonProperty("isActive")
+    private Boolean isActive;
+
+    @JsonProperty("maxRequiredOrderValue")
+    private Integer maxRequiredOrderValue;
+
+    @JsonProperty("useStandardPrice")
+    private Boolean useStandardPrice;
+
+    @JsonProperty("servicePeriodCount")
+    private Integer servicePeriodCount;
+
+    @JsonProperty("auditInfo")
+    private AuditInfo auditInfo;
+}
+
+// --- CONTROLLER ---
+
+@RestController
+@RequestMapping("/api/price-book-entries")
+class PriceBookEntryController {
+
+    @GetMapping("/{id}")
+    public PriceBookEntry getEntry(@PathVariable String id) {
+        // Placeholder for fetching a single entry
+        return new PriceBookEntry();
+    }
+
+    @PostMapping
+    public PriceBookEntry createEntry(@RequestBody PriceBookEntry entry) {
+        // Placeholder for saving the entry
+        return entry;
+    }
+}

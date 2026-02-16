@@ -1,0 +1,95 @@
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import lombok.AccessLevel;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.util.List;
+import java.util.Map;
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor(access = AccessLevel.PRIVATE)
+@JsonIgnoreProperties(ignoreUnknown = true)
+public class EventDefinitionSchema {
+    private EventDefinition schema;
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor(access = AccessLevel.PRIVATE)
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class EventDefinition {
+        private Arguments arguments;
+        private String automationId;
+        private String category;
+        private Number createdBy;
+        private String createdDate;
+        private String dataExtensionId;
+        private String dataExtensionName;
+        private String description;
+        private String eventDefinitionKey;
+        private String filterDefinitionId;
+        private String filterDefinitionTemplate;
+        private String iconUrl;
+        private String id;
+        private Number interactionCount;
+        private Boolean isVisibleInPicker;
+        private Object metaData;
+        private String mode;
+        private Number modifiedBy;
+        private String modifiedDate;
+        private String name;
+        private Number publishedInteractionCount;
+        private EventSchema schema;
+        private String type;
+        private Map<String, Object> additionalProperties;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor(access = AccessLevel.PRIVATE)
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class Arguments {
+        private String criteria;
+        private String dataExtensionId;
+        private String eventDefinitionId;
+        private String eventDefinitionKey;
+        private String serializedObjectType;
+        private Map<String, Object> additionalProperties;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor(access = AccessLevel.PRIVATE)
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class EventSchema {
+        private List<EventSchemaField> fields;
+        private String id;
+        private Boolean isPlatformObject;
+        private String name;
+        private String sendableCustomObjectField;
+        private String sendableSubscriberField;
+        private Map<String, Object> additionalProperties;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor(access = AccessLevel.PRIVATE)
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class EventSchemaField {
+        private String dataType;
+        private String defaultValue;
+        private Boolean isDevicePreference;
+        private Boolean isNullable;
+        private Boolean isPrimaryKey;
+        private String maxLength;
+        private String name;
+        private Map<String, Object> additionalProperties;
+    }
+}

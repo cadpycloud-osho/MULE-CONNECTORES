@@ -1,0 +1,31 @@
+package com.example.demo.model;
+
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonValue;
+
+/**
+ * Represents schema enum values.
+ * Allowed values: AUTO, ALWAYS, NEVER
+ */
+public enum SchemaOption {
+
+    AUTO,
+    ALWAYS,
+    NEVER;
+
+    /**
+     * Case-insensitive JSON deserialization support
+     */
+    @JsonCreator
+    public static SchemaOption fromValue(String value) {
+        return value == null ? null : SchemaOption.valueOf(value.toUpperCase());
+    }
+
+    /**
+     * Serialize enum as string
+     */
+    @JsonValue
+    public String toValue() {
+        return this.name();
+    }
+}

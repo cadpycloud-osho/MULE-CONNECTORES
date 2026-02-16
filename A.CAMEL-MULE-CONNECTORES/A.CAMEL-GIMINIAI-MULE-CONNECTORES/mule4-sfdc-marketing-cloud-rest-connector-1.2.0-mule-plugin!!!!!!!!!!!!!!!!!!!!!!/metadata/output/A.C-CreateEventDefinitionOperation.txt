@@ -1,0 +1,102 @@
+package com.example.channel;
+
+import lombok.Data;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.stereotype.Component;
+
+import java.util.List;
+
+@SpringBootApplication
+public class ChannelCamelApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(ChannelCamelApplication.class, args);
+    }
+
+    @Component
+    public class ChannelRoute extends RouteBuilder {
+
+        @Override
+        public void configure() throws Exception {
+
+            // Configure Camel REST DSL
+            restConfiguration()
+                .component("servlet")
+                .bindingMode(RestBindingMode.json)
+                .apiContextPath("/api-doc");
+
+            // Define the REST API
+            rest("/api/definition")
+                .post()
+                    .type(DefinitionSchema.class)
+                    .outType(DefinitionSchema.class)
+                    .to("direct:processDefinition")
+                
+                .get("/test")
+                    .outType(String.class)
+                    .to("direct:testEndpoint");
+
+            // Processing Route
+            from("direct:processDefinition")
+                .log("Processing Request: ${body.requestId} - Name: ${body.name}")
+                .log("Status: ${body.status} | Classification: ${body.classification}")
+                .log("Interaction Key: ${body.journey.interactionKey}")
+                // Logic to handle subscriptions or options
+                .choice()
+                    .when(simple("${body.subscriptions.autoAddSubscriber} == true"))
+                        .log("Auto-add subscriber enabled for list: ${body.subscriptions.list}")
+                .end()
+                .setBody(body());
+
+            from("direct:testEndpoint")
+                .transform().constant("Definition Template Camel Service is Active");
+        }
+    }
+
+    // ================= MODELS (Mapped from JSON Schema Definitions) =================
+
+    @Data
+    public static class DefinitionSchema {
+        private String requestId;
+        private String name;
+        private String definitionKey;
+        private String definitionId;
+        private String description;
+        private String classification;
+        private String status;
+        private String createdDate;
+        private String modifiedDate;
+        private Content content;
+        private Subscriptions subscriptions;
+        private Options options;
+        private Journey journey;
+    }
+
+    @Data
+    public static class Content {
+        private String customerKey;
+    }
+
+    @Data
+    public static class Subscriptions {
+        private String dataExtension;
+        private String list;
+        private Boolean autoAddSubscriber;
+        private Boolean updateSubscriber;
+    }
+
+    @Data
+    public static class Options {
+        private Boolean trackLinks;
+        private List<String> bcc;
+        private List<String> cc;
+    }
+
+    @Data
+    public static class Journey {
+        private String interactionKey;
+    }
+}

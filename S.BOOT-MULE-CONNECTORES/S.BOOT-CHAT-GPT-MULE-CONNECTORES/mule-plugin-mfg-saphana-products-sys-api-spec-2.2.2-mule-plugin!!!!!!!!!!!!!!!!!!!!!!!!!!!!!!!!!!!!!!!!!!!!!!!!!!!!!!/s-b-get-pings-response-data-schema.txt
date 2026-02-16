@@ -1,0 +1,97 @@
+package com.example.health.model;
+
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+import java.time.OffsetDateTime;
+import java.util.List;
+
+/**
+ * Represents a standard response structure for API health checks
+ * Converted from JSON Schema (Draft-04)
+ */
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+public class PingResponse {
+
+    /**
+     * Describes the overall status of the API.
+     * OK - Fully functional
+     * DEGRADED - One or more dependencies are down
+     * OFFLINE - All dependencies are down
+     */
+    @NotNull
+    private Status status;
+
+    /**
+     * Asset name of the API returning the response
+     */
+    @NotBlank
+    @Size(max = 128)
+    private String apiName;
+
+    /**
+     * Complete version of the API (format: major.minor.patch)
+     */
+    @NotBlank
+    @Size(min = 5, max = 11)
+    private String apiVersion;
+
+    /**
+     * Timestamp of the health check
+     */
+    @NotNull
+    private OffsetDateTime timestamp;
+
+    /**
+     * Optional list of dependent system statuses
+     */
+    private List<PingStatus> dependencies;
+
+    /**
+     * API overall status enum
+     */
+    public enum Status {
+        OK,
+        DEGRADED,
+        OFFLINE
+    }
+
+    /**
+     * Represents a dependency status result for ping responses
+     */
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class PingStatus {
+
+        /**
+         * Logical name of the dependency (e.g., system name)
+         */
+        @NotBlank
+        private String name;
+
+        /**
+         * Status of the dependency
+         * UP - Connection validated
+         * DOWN - Timed out
+         * ERROR - Connection failed
+         */
+        @NotNull
+        private DependencyStatus status;
+    }
+
+    /**
+     * Dependency status enum
+     */
+    public enum DependencyStatus {
+        UP,
+        DOWN,
+        ERROR
+    }
+}

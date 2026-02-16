@@ -1,0 +1,70 @@
+import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import javax.validation.constraints.NotNull;
+import javax.validation.constraints.Size;
+import java.time.OffsetDateTime;
+import java.util.List;
+
+/**
+ * Represents a standard response structure for API health checks.
+ */
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+@JsonInclude(JsonInclude.Include.NON_NULL)
+class PingResponse {
+
+    @NotNull
+    private HealthStatus status;
+
+    @NotNull
+    @Size(max = 128)
+    private String apiName;
+
+    @NotNull
+    @Size(min = 5, max = 11)
+    private String apiVersion;
+
+    @NotNull
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd'T'HH:mm:ss.SSSXXX")
+    private OffsetDateTime timestamp;
+
+    private List<DependencyStatus> dependencies;
+
+    /**
+     * Describes the overall status of the API.
+     */
+    public enum HealthStatus {
+        OK,
+        DEGRADED,
+        OFFLINE
+    }
+}
+
+/**
+ * Represents a dependency status result for ping responses.
+ */
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+class DependencyStatus {
+
+    @NotNull
+    private String name;
+
+    @NotNull
+    private DependencyState status;
+
+    public enum DependencyState {
+        UP,
+        DOWN,
+        ERROR
+    }
+}

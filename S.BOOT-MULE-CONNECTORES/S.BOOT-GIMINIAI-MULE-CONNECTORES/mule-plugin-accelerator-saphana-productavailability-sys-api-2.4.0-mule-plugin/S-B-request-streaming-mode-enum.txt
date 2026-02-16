@@ -1,0 +1,32 @@
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonValue;
+
+/**
+ * Represents the schema configuration options: AUTO, ALWAYS, or NEVER.
+ */
+public enum Schema {
+    AUTO("AUTO"),
+    ALWAYS("ALWAYS"),
+    NEVER("NEVER");
+
+    private final String value;
+
+    Schema(String value) {
+        this.value = value;
+    }
+
+    @JsonValue
+    public String getValue() {
+        return value;
+    }
+
+    @JsonCreator
+    public static Schema fromValue(String value) {
+        for (Schema s : Schema.values()) {
+            if (s.value.equalsIgnoreCase(value)) {
+                return s;
+            }
+        }
+        throw new IllegalArgumentException("Unexpected value '" + value + "'");
+    }
+}

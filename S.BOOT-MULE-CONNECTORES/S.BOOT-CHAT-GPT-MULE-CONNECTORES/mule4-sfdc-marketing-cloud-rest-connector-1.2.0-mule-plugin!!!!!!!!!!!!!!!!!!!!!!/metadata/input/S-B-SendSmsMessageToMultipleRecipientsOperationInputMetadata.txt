@@ -1,0 +1,93 @@
+package com.example.messaging;
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
+import lombok.Data;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+import java.util.Map;
+
+@SpringBootApplication
+@Validated
+public class MessageWebhookApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(MessageWebhookApplication.class, args);
+    }
+
+    // ================= CONTROLLER =================
+
+    @RestController
+    @RequestMapping("/api/webhook")
+    public static class WebhookController {
+
+        @PostMapping
+        public ResponseEntity<MessageWebhookRequest> handleWebhook(
+                @Valid @RequestBody MessageWebhookRequest request) {
+
+            // Business logic can be added here
+            return ResponseEntity.ok(request);
+        }
+
+        @GetMapping("/health")
+        public String health() {
+            return "Webhook Service Running";
+        }
+    }
+
+    // ================= ROOT MODEL =================
+
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class MessageWebhookRequest {
+
+        @NotBlank
+        private String requestId;
+
+        @NotBlank
+        private String errorcode;
+
+        @NotNull
+        @NotEmpty
+        @Valid
+        private List<ResponseItem> responses;
+
+        private String definitionKey;
+
+        @Valid
+        private List<Recipient> recipients;
+
+        private Map<String, Object> attributes;
+    }
+
+    // ================= RESPONSE ITEM =================
+
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class ResponseItem {
+
+        private String messageKey;
+        private String status;
+        private String errorMessage;
+    }
+
+    // ================= RECIPIENT =================
+
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class Recipient {
+
+        private String contactKey;
+        private String to;
+        private String messageKey;
+        private Map<String, Object> attributes;
+    }
+}

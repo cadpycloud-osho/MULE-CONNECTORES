@@ -1,0 +1,230 @@
+package com.example.dynamicscrm;
+
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.annotation.*;
+import org.springframework.stereotype.Service;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.http.*;
+import org.springframework.web.reactive.function.client.WebClient;
+
+import java.time.Instant;
+import java.util.Map;
+
+/**
+ * Pure Spring Boot Connector
+ * Converted from Mule Microsoft Dynamics CRM Connector (v3.2.15)
+ */
+
+@Configuration
+@EnableConfigurationProperties(DynamicsCrmConnector.CrmProperties.class)
+public class DynamicsCrmConnector {
+
+    /**
+     * Configuration Properties
+     */
+    @ConfigurationProperties(prefix = "cadpy.connector.dynamicscrm")
+    public static class CrmProperties {
+
+        private String tenantId;
+        private String clientId;
+        private String clientSecret;
+        private String baseUrl; // https://yourorg.crm.dynamics.com/api/data/v9.2
+
+        public String getTenantId() { return tenantId; }
+        public void setTenantId(String tenantId) { this.tenantId = tenantId; }
+
+        public String getClientId() { return clientId; }
+        public void setClientId(String clientId) { this.clientId = clientId; }
+
+        public String getClientSecret() { return clientSecret; }
+        public void setClientSecret(String clientSecret) { this.clientSecret = clientSecret; }
+
+        public String getBaseUrl() { return baseUrl; }
+        public void setBaseUrl(String baseUrl) { this.baseUrl = baseUrl; }
+    }
+
+    /**
+     * WebClient Bean
+     */
+    @Bean
+    public WebClient crmWebClient(CrmProperties properties) {
+        return WebClient.builder()
+                .baseUrl(properties.getBaseUrl())
+                .defaultHeader("OData-Version", "4.0")
+                .defaultHeader("OData-MaxVersion", "4.0")
+                .defaultHeader("Accept", "application/json")
+                .build();
+    }
+
+    /**
+     * OAuth Service with Token Caching
+     */
+    @Service
+    public static class OAuthService {
+
+        private final CrmProperties properties;
+        private final WebClient tokenClient;
+
+        private String cachedToken;
+        private Instant expiryTime;
+
+        public OAuthService(CrmProperties properties) {
+            this.properties = properties;
+            this.tokenClient = WebClient.builder()
+                    .baseUrl("https://login.microsoftonline.com/" + properties.getTenantId())
+                    .build();
+        }
+
+        public synchronized String getAccessToken() {
+
+            if (cachedToken != null && expiryTime != null &&
+                    Instant.now().isBefore(expiryTime.minusSeconds(60))) {
+                return cachedToken;
+            }
+
+            Map<String, Object> response =
+                    tokenClient.post()
+                            .uri("/oauth2/v2.0/token")
+                            .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                            .bodyValue("client_id=" + properties.getClientId() +
+                                    "&client_secret=" + properties.getClientSecret() +
+                                    "&scope=" + properties.getBaseUrl().replace("/api/data/v9.2","") + "/.default" +
+                                    "&grant_type=client_credentials")
+                            .retrieve()
+                            .bodyToMono(Map.class)
+                            .block();
+
+            cachedToken = (String) response.get("access_token");
+
+            Integer expiresIn = (Integer) response.get("expires_in");
+            expiryTime = Instant.now().plusSeconds(expiresIn != null ? expiresIn : 3600);
+
+            return cachedToken;
+        }
+    }
+
+    /**
+     * CRM Service (CRUD + Query)
+     */
+    @Service
+    public static class CrmService {
+
+        private final WebClient webClient;
+        private final OAuthService oauthService;
+
+        public CrmService(WebClient webClient, OAuthService oauthService) {
+            this.webClient = webClient;
+            this.oauthService = oauthService;
+        }
+
+        private HttpHeaders authHeaders() {
+            HttpHeaders headers = new HttpHeaders();
+            headers.setBearerAuth(oauthService.getAccessToken());
+            headers.setContentType(MediaType.APPLICATION_JSON);
+            return headers;
+        }
+
+        public String get(String entitySet, String query) {
+            return webClient.get()
+                    .uri(uriBuilder ->
+                            uriBuilder.path("/" + entitySet)
+                                    .query(query)
+                                    .build())
+                    .headers(h -> h.addAll(authHeaders()))
+                    .retrieve()
+                    .bodyToMono(String.class)
+                    .block();
+        }
+
+        public String create(String entitySet, Object body) {
+            return webClient.post()
+                    .uri("/" + entitySet)
+                    .headers(h -> h.addAll(authHeaders()))
+                    .bodyValue(body)
+                    .retrieve()
+                    .bodyToMono(String.class)
+                    .block();
+        }
+
+        public String update(String entitySet, String id, Object body) {
+            return webClient.patch()
+                    .uri("/" + entitySet + "(" + id + ")")
+                    .headers(h -> h.addAll(authHeaders()))
+                    .bodyValue(body)
+                    .retrieve()
+                    .bodyToMono(String.class)
+                    .block();
+        }
+
+        public void delete(String entitySet, String id) {
+            webClient.delete()
+                    .uri("/" + entitySet + "(" + id + ")")
+                    .headers(h -> h.addAll(authHeaders()))
+                    .retrieve()
+                    .bodyToMono(Void.class)
+                    .block();
+        }
+    }
+
+    /**
+     * REST Controller (Testing)
+     */
+    @RestController
+    @RequestMapping("/api/crm")
+    public static class CrmController {
+
+        private final CrmService service;
+
+        public CrmController(CrmService service) {
+            this.service = service;
+        }
+
+        @GetMapping("/{entity}")
+        public String get(@PathVariable String entity,
+                          @RequestParam(required = false) String filter) {
+            String query = filter != null ? "$filter=" + filter : "";
+            return service.get(entity, query);
+        }
+
+        @PostMapping("/{entity}")
+        public String create(@PathVariable String entity,
+                             @RequestBody Object body) {
+            return service.create(entity, body);
+        }
+
+        @PatchMapping("/{entity}/{id}")
+        public String update(@PathVariable String entity,
+                             @PathVariable String id,
+                             @RequestBody Object body) {
+            return service.update(entity, id, body);
+        }
+
+        @DeleteMapping("/{entity}/{id}")
+        public String delete(@PathVariable String entity,
+                             @PathVariable String id) {
+            service.delete(entity, id);
+            return "Deleted successfully";
+        }
+    }
+}
+
+
+
+Required Maven Dependencies:
+
+<dependencies>
+
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-webflux</artifactId>
+    </dependency>
+
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-configuration-processor</artifactId>
+        <optional>true</optional>
+    </dependency>
+
+</dependencies>
+

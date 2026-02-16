@@ -1,0 +1,48 @@
+package com.mulesoft.apiconsole;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.stereotype.Controller;
+import org.springframework.web.bind.annotation.RequestMapping;
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * Name: @mulesoft/api-console-build
+ * Description: Anypoint API Console
+ * Version: 6.6.39
+ */
+@SpringBootApplication
+public class ApiConsoleApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(ApiConsoleApplication.class, args);
+    }
+}
+
+@RestController
+@RequestMapping("/api/info")
+class ApiConsoleController {
+
+    @GetMapping
+    public Map<String, String> getProjectMetadata() {
+        Map<String, String> metadata = new HashMap<>();
+        metadata.put("name", "@mulesoft/api-console-build");
+        metadata.put("description", "Anypoint API Console");
+        metadata.put("version", "6.6.39");
+        metadata.put("repository", "https://github.com/mulesoft/anypoint-api-console.git");
+        return metadata;
+    }
+}
+
+@Controller
+class WebController {
+    // This replicates the "serve build" functionality from your original package.json
+    // It maps the root URL to your index.js / index.html logic
+    @RequestMapping("/")
+    public String index() {
+        return "forward:/index.html";
+    }
+}

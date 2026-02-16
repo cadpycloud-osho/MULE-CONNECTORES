@@ -1,0 +1,129 @@
+@SpringBootApplication
+public class ApiConsoleApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(ApiConsoleApplication.class, args);
+    }
+
+    @Value("${api.console.version:6.6.39}")
+    private String version;
+
+    @Bean
+    public ApiConsoleProperties apiConsoleProperties() {
+        return new ApiConsoleProperties();
+    }
+
+    @Bean
+    public ApiConsoleController apiConsoleController() {
+        return new ApiConsoleController();
+    }
+
+    @RestController
+    public static class ApiConsoleController {
+
+        @GetMapping("/api-console")
+        public ResponseEntity<String> getApiConsole() {
+            return ResponseEntity.ok()
+                .header("Content-Type", "text/html")
+                .body(generateApiConsoleHtml());
+        }
+
+        @GetMapping("/api-console/{version}/index.js")
+        public ResponseEntity<String> getMainScript() {
+            return ResponseEntity.ok()
+                .header("Content-Type", "application/javascript")
+                .body("// Anypoint API Console main script\n" +
+                      "console.log('Anypoint API Console v6.6.39 loaded');");
+        }
+
+        private String generateApiConsoleHtml() {
+            return """
+                <!DOCTYPE html>
+                <html>
+                <head>
+                    <title>Anypoint API Console</title>
+                    <meta charset="utf-8">
+                    <meta name="viewport" content="width=device-width, initial-scale=1">
+                </head>
+                <body>
+                    <div id="api-console"></div>
+                    <script src="/api-console/6.6.39/index.js"></script>
+                    <script>
+                        console.log('Anypoint API Console Build 6.6.39');
+                        document.getElementById('api-console').innerHTML = 
+                            '<h1>Anypoint API Console</h1><p>API Console v6.6.39 loaded successfully!</p>';
+                    </script>
+                </body>
+                </html>
+                """;
+        }
+    }
+
+    @Component
+    public static class ApiConsoleInfo {
+        
+        public String getVersion() {
+            return "6.6.39";
+        }
+        
+        public String getName() {
+            return "@mulesoft/api-console-build";
+        }
+        
+        public String getDescription() {
+            return "Anypoint API Console";
+        }
+        
+        public String getRepository() {
+            return "https://github.com/mulesoft/anypoint-api-console.git";
+        }
+        
+        public String getHomepage() {
+            return "https://www.mulesoft.org/jira/browse/APIC";
+        }
+        
+        public Map<String, String> getScripts() {
+            return Map.of(
+                "build", "./build.sh",
+                "postbuild", "npm prune --production",
+                "test", "echo 'no test'",
+                "start", "serve build"
+            );
+        }
+        
+        public Map<String, String> getEngines() {
+            return Map.of(
+                "node", ">=14.x",
+                "npm", ">=6.x"
+            );
+        }
+    }
+}
+
+@Data
+@ConfigurationProperties(prefix = "api.console")
+class ApiConsoleProperties {
+    private String version = "6.6.39";
+    private String repoUrl = "https://github.com/mulesoft/anypoint-api-console.git";
+}
+
+
+
+pom.xml dependencies:
+
+<dependencies>
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-web</artifactId>
+    </dependency>
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-actuator</artifactId>
+    </dependency>
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-configuration-processor</artifactId>
+        <optional>true</optional>
+    </dependency>
+</dependencies>
+

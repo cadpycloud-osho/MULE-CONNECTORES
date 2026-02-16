@@ -1,0 +1,64 @@
+package com.example.channel;
+
+import lombok.Data;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.stereotype.Component;
+
+import java.util.List;
+
+@SpringBootApplication
+public class BatchAckCamelApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(BatchAckCamelApplication.class, args);
+    }
+
+    @Component
+    public class BatchAckRoute extends RouteBuilder {
+
+        @Override
+        public void configure() throws Exception {
+
+            // REST DSL Configuration
+            restConfiguration()
+                .component("servlet")
+                .bindingMode(RestBindingMode.json)
+                .apiContextPath("/api-doc");
+
+            // Define REST endpoint for receiving the Batch Acknowledgment
+            rest("/api/v1/batch-ack")
+                .post()
+                    .type(BatchEnvelope.class)
+                    .outType(BatchEnvelope.class)
+                    .to("direct:processBatchAck");
+
+            // Processing Logic
+            from("direct:processBatchAck")
+                .log("Received Batch Acknowledgment - Request ID: ${body.requestId}")
+                .log("Global Error Code: ${body.errorcode}")
+                // Use Splitter EIP to handle individual response items
+                .split(simple("${body.responses}"))
+                    .log("Processing individual acknowledgement: ${body.messageKey}")
+                    // Add logic here to update message status in a database or external system
+                .end()
+                .setBody(body());
+        }
+    }
+
+    // ================= MODELS (Mapped from JSON Schema Definitions) =================
+
+    @Data
+    public static class BatchEnvelope {
+        private Double errorcode; // 'number' in schema maps to Double for precision
+        private String requestId;
+        private List<MessageResponse> responses;
+    }
+
+    @Data
+    public static class MessageResponse {
+        private String messageKey;
+    }
+}

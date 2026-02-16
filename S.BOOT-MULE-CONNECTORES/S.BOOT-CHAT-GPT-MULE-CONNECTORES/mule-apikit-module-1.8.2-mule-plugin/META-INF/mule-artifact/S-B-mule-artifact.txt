@@ -1,0 +1,130 @@
+package com.example.apikit;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.config.annotation.ViewControllerRegistry;
+import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.HttpStatus;
+
+import jakarta.servlet.http.HttpServletRequest;
+import java.util.Map;
+
+/**
+ * Pure Spring Boot Replacement for Mule APIKit
+ *
+ * Name: APIKit
+ * Min Version: 4.1.1
+ * Required Product: MULE (Replaced with Spring Boot)
+ */
+@SpringBootApplication
+public class ApiKitApplication {
+
+    public static final String NAME = "APIKit";
+    public static final String MIN_VERSION = "4.1.1";
+
+    public static void main(String[] args) {
+        SpringApplication.run(ApiKitApplication.class, args);
+    }
+}
+
+/**
+ * API Router (Equivalent to APIKit Router)
+ */
+@RestController
+@RequestMapping("/api")
+class ApiRouterController {
+
+    @GetMapping("/hello")
+    public Map<String, String> hello() {
+        return Map.of("message", "Hello from APIKit (Spring Boot)");
+    }
+
+    @PostMapping("/echo")
+    public Map<String, Object> echo(@RequestBody Map<String, Object> body) {
+        return Map.of("received", body);
+    }
+}
+
+/**
+ * Global Exception Handling
+ * (Equivalent to org.mule.module.apikit.api.exception)
+ */
+@RestControllerAdvice
+class ApiExceptionHandler {
+
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<Map<String, Object>> handleException(Exception ex, HttpServletRequest request) {
+
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(Map.of(
+                        "error", ex.getMessage(),
+                        "path", request.getRequestURI(),
+                        "status", 400
+                ));
+    }
+}
+
+/**
+ * API Validation Layer (Basic Example)
+ * (Equivalent to org.mule.module.apikit.api.validation)
+ */
+@RestController
+@RequestMapping("/validate")
+class ApiValidationController {
+
+    @PostMapping
+    public ResponseEntity<?> validate(@RequestBody Map<String, Object> payload) {
+
+        if (!payload.containsKey("id")) {
+            return ResponseEntity.badRequest()
+                    .body(Map.of("error", "Missing required field: id"));
+        }
+
+        return ResponseEntity.ok(Map.of("status", "Valid request"));
+    }
+}
+
+/**
+ * API Console Endpoint
+ * (Equivalent to apikit console module)
+ */
+@RestController
+@RequestMapping("/console")
+class ApiConsoleController {
+
+    @GetMapping("/info")
+    public Map<String, String> info() {
+        return Map.of(
+                "name", ApiKitApplication.NAME,
+                "minVersion", ApiKitApplication.MIN_VERSION,
+                "description", "Spring Boot APIKit Console"
+        );
+    }
+}
+
+/**
+ * Static Console Hosting
+ * Place OpenAPI UI inside:
+ * src/main/resources/static/
+ */
+@Configuration
+class WebConfig implements WebMvcConfigurer {
+
+    @Override
+    public void addViewControllers(ViewControllerRegistry registry) {
+        registry.addViewController("/").setViewName("forward:/index.html");
+    }
+}
+
+
+
+Required Maven Dependency
+
+<dependency>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-web</artifactId>
+</dependency>
+

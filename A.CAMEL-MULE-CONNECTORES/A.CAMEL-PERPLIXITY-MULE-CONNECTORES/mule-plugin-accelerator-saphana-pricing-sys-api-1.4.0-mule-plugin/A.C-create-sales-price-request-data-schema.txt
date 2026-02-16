@@ -1,0 +1,267 @@
+package com.example.camel.pricebook;
+
+import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import org.apache.camel.Exchange;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.component.jackson.JacksonDataFormat;
+import org.apache.camel.impl.DefaultCamelContext;
+import org.apache.camel.model.dataformat.JsonLibrary;
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.*;
+import java.util.stream.Collectors;
+
+// ===== PRICEBOOKENTRYEXT MODEL (Your 3rd schema - Extended version) =====
+@Data
+@NoArgsConstructor
+class PriceBookEntryExt {
+    @JsonProperty("id") private String id;
+    @JsonProperty("quoteId") private String quoteId;
+    @JsonProperty("minRequiredQuantity") private Integer minRequiredQuantity;
+    @JsonProperty("productId") private String productId;
+    @JsonProperty("unitListPrice") private Integer unitListPrice;
+    @JsonProperty("product") private List<String> product;
+    @JsonProperty("customerId") private String customerId;
+    @JsonProperty("minRequiredOrderValue") private Integer minRequiredOrderValue;
+    @JsonProperty("productName") private String productName;
+    @JsonProperty("isActive") private Boolean isActive;
+    @JsonProperty("maxRequiredOrderValue") private Integer maxRequiredOrderValue;
+    @JsonProperty("quantity") private Integer quantity;
+    @JsonProperty("useStandardPrice") private Boolean useStandardPrice;
+    @JsonProperty("quantityUOM") private String quantityUOM;
+    @JsonProperty("servicePeriodCount") private Integer servicePeriodCount;
+    @JsonProperty("netUnitPrice") private String netUnitPrice;
+    @JsonProperty("auditInfo") private AuditInfo auditInfo;
+    @JsonProperty("currency") private String currency;
+    @JsonProperty("taxAmount") private String taxAmount;
+    @JsonProperty("additionalDiscount") private String additionalDiscount;
+    @JsonProperty("discountValidationResponse") private String discountValidationResponse;
+    
+    // Business method
+    public BigDecimal calculateTotal() {
+        return BigDecimal.valueOf(unitListPrice != null ? unitListPrice : 0)
+                .multiply(BigDecimal.valueOf(quantity != null ? quantity : 1));
+    }
+}
+
+// ===== AUDITINFO (Updated with all required fields) =====
+@Data
+@NoArgsConstructor
+class AuditInfo {
+    @JsonProperty("createdDate")
+    @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss.SSSZ")
+    private LocalDateTime createdDate;
+    
+    @JsonProperty("createdBy") private String createdBy;
+    @JsonProperty("updatedDate")
+    @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss.SSSZ")
+    private LocalDateTime updatedDate;
+    
+    @JsonProperty("updatedBy") private String updatedBy;
+    @JsonProperty("isDeleted") private Boolean isDeleted;
+}
+
+// ===== BASICRESPONSE MODELS (Your 2nd schema - unchanged) =====
+@Data @NoArgsConstructor
+class BasicResponse {
+    @JsonProperty("responseStatus") private ResponseStatus responseStatus = ResponseStatus.SUCCESS;
+    @JsonProperty("resultMessages") private List<ResultMessage> resultMessages = new ArrayList<>();
+    
+    public void addMessage(ResultMessage message) { resultMessages.add(message); }
+    public void addError(String code, String message, String... params) {
+        ResultMessage error = new ResultMessage(Severity.ERROR, code, message, params);
+        addMessage(error); responseStatus = ResponseStatus.ERROR;
+    }
+    public void addInfo(String code, String message, String... params) {
+        addMessage(new ResultMessage(Severity.INFO, code, message, params));
+    }
+    public void addWarning(String code, String message, String... params) {
+        addMessage(new ResultMessage(Severity.WARNING, code, message, params));
+    }
+}
+
+enum ResponseStatus { SUCCESS, WARNING, ERROR }
+enum Severity { INFO, WARNING, ERROR }
+
+@Data @NoArgsConstructor
+class ResultMessage {
+    @JsonProperty("severity") private Severity severity;
+    @JsonProperty("code") private String code;
+    @JsonProperty("message") private String message;
+    @JsonProperty("parameters") private List<ResultParameter> parameters = new ArrayList<>();
+    
+    public ResultMessage(Severity severity, String code, String message, String... params) {
+        this.severity = severity; this.code = code; this.message = message;
+        if (params.length > 0) {
+            this.parameters = Arrays.stream(params)
+                .map(p -> { ResultParameter param = new ResultParameter(); 
+                           param.setParamName("param"); param.setParamValue(p); return param; })
+                .collect(Collectors.toList());
+        }
+    }
+}
+
+@Data @NoArgsConstructor
+class ResultParameter {
+    @JsonProperty("paramName") private String paramName;
+    @JsonProperty("paramValue") private String paramValue;
+}
+
+// ===== MAIN APPLICATION =====
+public class PriceBookCamelApp {
+    public static void main(String[] args) throws Exception {
+        var context = new DefaultCamelContext();
+        context.addRoutes(new PriceBookRoutes());
+        context.start();
+        System.out.println("🚀 Camel app started on http://localhost:8080");
+        System.out.println("📤 POST /pricebook/ext to test");
+        System.in.read();
+        context.stop();
+    }
+}
+
+// ===== CAMEL ROUTES =====
+class PriceBookRoutes extends RouteBuilder {
+    
+    @Override
+    public void configure() {
+        // REST Configuration
+        restConfiguration().component("servlet").host("0.0.0.0").port(8080)
+            .bindingMode(RestBindingMode.json).dataFormatProperty("prettyPrint", "true");
+        
+        // MAIN ENDPOINT: PriceBookEntryExt array
+        rest("/pricebook")
+            .post("/ext")
+                .route()
+                .routeId("pricebook-ext")
+                .log("📥 PriceBookEntryExt received: ${body}")
+                
+                // Initialize response
+                .process(e -> {
+                    BasicResponse resp = new BasicResponse();
+                    resp.addInfo("PB001", "Processing PriceBookEntryExt entries");
+                    e.getIn().setBody(resp);
+                    e.setProperty("response", resp);
+                })
+                
+                // Unmarshal & Validate
+                .unmarshal(new JacksonDataFormat(PriceBookEntryExt[].class))
+                .split(body()).parallelProcessing()
+                    .log("🔄 Processing: ${body.id} | Customer: ${body.customerId}")
+                    .process(this::validateAndProcessEntry)
+                .end()
+                
+                // Finalize response
+                .process(e -> {
+                    BasicResponse resp = e.getProperty("response", BasicResponse.class);
+                    int successCount = e.getProperty("successCount", 0, Integer.class);
+                    resp.addInfo("PB999", String.format("Completed. Success: %d entries", successCount));
+                    e.getIn().setBody(resp);
+                })
+                .marshal().json(JsonLibrary.Jackson)
+                .log("📤 Response sent")
+            .endRest();
+        
+        // Health check
+        rest("/pricebook").get("/health")
+            .route().setBody(constant(new BasicResponse().addInfo("HLTH01", "Service healthy")));
+    }
+    
+    // Entry processor with full business logic
+    private void validateAndProcessEntry(Exchange exchange) {
+        BasicResponse response = exchange.getProperty("response", BasicResponse.class);
+        PriceBookEntryExt entry = exchange.getIn().getBody(PriceBookEntryExt.class);
+        
+        try {
+            // REQUIRED FIELD VALIDATION
+            if (entry.getId() == null || entry.getProductId() == null || 
+                entry.getCustomerId() == null || entry.getQuoteId() == null || 
+                entry.getQuantity() == null) {
+                response.addError("PB101", "Missing required fields", 
+                    entry.getId() != null ? entry.getId() : "unknown");
+                return;
+            }
+            
+            // BUSINESS VALIDATIONS
+            if (entry.getUnitListPrice() != null && entry.getUnitListPrice() < 0) {
+                response.addError("PB102", "Negative unitListPrice invalid", entry.getId());
+                return;
+            }
+            
+            if (entry.getQuantity() <= 0) {
+                response.addWarning("PB103", "Invalid quantity", entry.getId(), entry.getQuantity().toString());
+            }
+            
+            // AUDIT VALIDATION
+            if (entry.getAuditInfo() == null || entry.getAuditInfo().getCreatedBy() == null) {
+                response.addError("PB104", "Missing auditInfo.createdBy", entry.getId());
+                return;
+            }
+            
+            // BUSINESS CALCULATIONS
+            BigDecimal total = entry.calculateTotal();
+            BigDecimal tax = parseAmount(entry.getTaxAmount());
+            BigDecimal discount = parseAmount(entry.getAdditionalDiscount());
+            
+            // Simulate discount validation
+            if ("INVALID".equals(entry.getDiscountValidationResponse())) {
+                response.addWarning("PB105", "Discount validation failed", entry.getId());
+            }
+            
+            // SUCCESS PROCESSING
+            response.addInfo("PB200", "Entry processed successfully",
+                "id", entry.getId(),
+                "customer", entry.getCustomerId(),
+                "total", total.toString(),
+                "currency", entry.getCurrency() != null ? entry.getCurrency() : "USD");
+            
+            exchange.setProperty("successCount", 
+                exchange.getProperty("successCount", 0, Integer.class) + 1);
+            
+            // Simulate database save
+            exchange.getContext().getEndpoint("mock:db").createExchangeWithBody(entry);
+            
+        } catch (Exception e) {
+            response.addError("PB500", "Processing failed: " + e.getMessage(), entry.getId());
+        }
+    }
+    
+    private BigDecimal parseAmount(String amount) {
+        try {
+            return amount != null ? new BigDecimal(amount) : BigDecimal.ZERO;
+        } catch (Exception e) {
+            return BigDecimal.ZERO;
+        }
+    }
+}
+
+
+
+Maven Dependencies:
+
+<dependencies>
+    <dependency>
+        <groupId>org.apache.camel</groupId>
+        <artifactId>camel-core</artifactId>
+        <version>4.5.0</version>
+    </dependency>
+    <dependency>
+        <groupId>org.apache.camel</groupId>
+        <artifactId>camel-servlet-starter</artifactId>
+        <version>4.5.0</version>
+    </dependency>
+    <dependency>
+        <groupId>org.apache.camel</groupId>
+        <artifactId>camel-jackson-starter</artifactId>
+        <version>4.5.0</version>
+    </dependency>
+    <dependency>
+        <groupId>org.projectlombok</groupId>
+        <artifactId>lombok</artifactId>
+        <version>1.18.30</version>
+        <scope>provided</scope>
+    </dependency>
+</dependencies>

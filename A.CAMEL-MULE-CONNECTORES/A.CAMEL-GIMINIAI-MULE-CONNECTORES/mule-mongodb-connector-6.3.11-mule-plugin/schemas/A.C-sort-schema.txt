@@ -1,0 +1,68 @@
+import org.apache.camel.CamelContext;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.impl.DefaultCamelContext;
+import org.apache.camel.model.dataformat.JsonLibrary;
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * Single-file Apache Camel implementation for Sort/Order Schema.
+ * This maps the JSON Sort constraints into a Java object and applies it to a route.
+ */
+public class CamelSortProcessor {
+
+    public static void main(String[] args) throws Exception {
+        CamelContext context = new DefaultCamelContext();
+
+        context.addRoutes(new RouteBuilder() {
+            @Override
+            public void configure() throws Exception {
+                // Route: Receives Sort JSON, converts to POJO, and prepares a DB Query
+                from("direct:applySort")
+                    .unmarshal().json(JsonLibrary.Jackson, SortOptions.class)
+                    .log("Sorting by ID: ${body.id} and Date: ${body.uploadDate}")
+                    .process(exchange -> {
+                        SortOptions options = exchange.getIn().getBody(SortOptions.class);
+                        
+                        // Example: Building a Mongo or SQL Order string
+                        StringBuilder orderBy = new StringBuilder();
+                        orderBy.append("_id ").append(options.getId());
+                        orderBy.append(", uploadDate ").append(options.getUploadDate());
+                        
+                        exchange.getIn().setHeader("CamelSqlQuery", "SELECT * FROM files ORDER BY " + orderBy.toString());
+                    })
+                    .log("Generated Query: ${header.CamelSqlQuery}");
+            }
+        });
+
+        context.start();
+
+        // Example Usage: Sending the Sort JSON
+        String jsonInput = "{\n" +
+                "  \"_id\": \"DESC\",\n" +
+                "  \"uploadDate\": \"ASC\"\n" +
+                "}";
+
+        context.createProducerTemplate().sendBody("direct:applySort", jsonInput);
+
+        Thread.sleep(2000);
+        context.stop();
+    }
+
+    /**
+     * POJO mapping the JSON properties.
+     * Note: Using @JsonProperty or matching names for Jackson mapping.
+     */
+    public static class SortOptions {
+        private String _id;
+        private String uploadDate;
+
+        // Getters and Setters
+        // Jackson uses the field name or the "get" method name to match JSON keys
+        public String getId() { return _id; }
+        public void setId(String id) { this._id = id; }
+
+        public String getUploadDate() { return uploadDate; }
+        public void setUploadDate(String uploadDate) { this.uploadDate = uploadDate; }
+    }
+}

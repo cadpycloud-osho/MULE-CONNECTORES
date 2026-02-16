@@ -1,0 +1,170 @@
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.annotation.JsonValue;
+import lombok.AccessLevel;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.time.OffsetDateTime;
+import java.util.List;
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor(access = AccessLevel.PRIVATE)
+@JsonIgnoreProperties(ignoreUnknown = true)
+public class MicrosoftGraphMessage {
+    private String id;
+    private String replyToId;
+    private From from;
+    private String etag;
+    private String messageType;
+    private OffsetDateTime createdDateTime;
+    private OffsetDateTime lastModifiedDateTime;
+    private OffsetDateTime lastEditedDateTime;
+    private OffsetDateTime deletedDateTime;
+    private String subject;
+    private Body body;
+    private String summary;
+    private List<Attachment> attachments;
+    private List<Mention> mentions;
+    private Importance importance;
+    private PolicyViolation policyViolation;
+    private String locale;
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor(access = AccessLevel.PRIVATE)
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class From {
+        private Identity application;
+        private Identity device;
+        private Identity user;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor(access = AccessLevel.PRIVATE)
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class Identity {
+        private IdentityDetails application;
+        private IdentityDetails device;
+        private IdentityDetails user;
+    }
+
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor(access = AccessLevel.PRIVATE)
+    public static class IdentityDetails {
+        private String id;
+        private String displayName;
+    }
+
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor(access = AccessLevel.PRIVATE)
+    public static class Body {
+        private String content;
+        private String contentType;
+    }
+
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor(access = AccessLevel.PRIVATE)
+    public static class Attachment {
+        private String id;
+        private String contentType;
+        private String contentUrl;
+        @JsonProperty("content")
+        private String contentBytes;
+        private String name;
+        private String thumbnailUrl;
+    }
+
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor(access = AccessLevel.PRIVATE)
+    public static class Mention {
+        private Integer id;
+        private String mentionText;
+        private Identity mentioned;
+    }
+
+    public enum Importance {
+        LOW("low"),
+        NORMAL("normal"),
+        HIGH("high");
+
+        private final String value;
+
+        Importance(String value) {
+            this.value = value;
+        }
+
+        @JsonValue
+        public String getValue() {
+            return value;
+        }
+
+        @JsonCreator
+        public static Importance fromValue(String value) {
+            for (Importance i : values()) {
+                if (i.value.equalsIgnoreCase(value)) return i;
+            }
+            throw new IllegalArgumentException("Unknown importance: " + value);
+        }
+    }
+
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor(access = AccessLevel.PRIVATE)
+    public static class PolicyViolation {
+        private DlpAction dlpAction;
+        private String justificationText;
+        private PolicyTip policyTip;
+        private UserAction userAction;
+        private VerdictDetails verdictDetails;
+    }
+
+    public enum DlpAction {
+        NONE("None"),
+        NOTIFY_SENDER("NotifySender"),
+        BLOCK_ACCESS("BlockAccess"),
+        BLOCK_ACCESS_EXTERNAL("BlockAccessExternal");
+
+        private final String value;
+
+        DlpAction(String value) { this.value = value; }
+
+        @JsonValue
+        public String getValue() { return value; }
+    }
+
+    public enum UserAction {
+        NONE("None"),
+        OVERRIDE("Override"),
+        REPORT_FALSE_POSITIVE("ReportFalsePositive");
+        // getters/setters similar to above
+    }
+
+    public enum VerdictDetails {
+        NONE("None"),
+        ALLOW_FALSE_POSITIVE_OVERRIDE("AllowFalsePositiveOverride"),
+        ALLOW_OVERRIDE_WITHOUT_JUSTIFICATION("AllowOverrideWithoutJustification"),
+        ALLOW_OVERRIDE_WITH_JUSTIFICATION("AllowOverrideWithJustification");
+        // getters/setters similar
+    }
+
+    @Data
+    @NoArgsConstructor
+    public static class PolicyTip {
+        private String complianceUrl;
+        private String generalText;
+        private List<String> matchedConditionDescriptions;
+    }
+}

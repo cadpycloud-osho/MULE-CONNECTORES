@@ -1,0 +1,61 @@
+package com.example.camel.apiconsole;
+
+import org.apache.camel.CamelContext;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.main.Main;
+
+public class CamelApiConsoleApp {
+
+    public static void main(String[] args) throws Exception {
+
+        Main main = new Main();
+
+        main.configure().addRoutesBuilder(new RouteBuilder() {
+            @Override
+            public void configure() {
+
+                // Simple Health Check
+                from("jetty:http://0.0.0.0:8080/health")
+                        .setBody(constant("API Console is running"));
+
+                // Serve Static API Documentation
+                from("jetty:http://0.0.0.0:8080/api-docs")
+                        .setHeader("Content-Type", constant("application/json"))
+                        .setBody(constant("""
+                                {
+                                  "name": "Camel API Console",
+                                  "version": "1.0.0",
+                                  "description": "Apache Camel based API Console",
+                                  "endpoints": [
+                                    "/health",
+                                    "/api-docs"
+                                  ]
+                                }
+                                """));
+
+                // Example API endpoint
+                from("jetty:http://0.0.0.0:8080/api/hello")
+                        .setBody(constant("Hello from Apache Camel API"));
+            }
+        });
+
+        main.run();
+    }
+}
+
+
+
+Required Maven Dependencies:
+
+<dependency>
+    <groupId>org.apache.camel</groupId>
+    <artifactId>camel-main</artifactId>
+    <version>4.4.0</version>
+</dependency>
+
+<dependency>
+    <groupId>org.apache.camel</groupId>
+    <artifactId>camel-jetty</artifactId>
+    <version>4.4.0</version>
+</dependency>
+

@@ -1,0 +1,102 @@
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Component;
+import java.util.Map;
+import java.util.HashMap;
+
+@SpringBootApplication
+public class MuleDescriptorApplication {
+    public static void main(String[] args) {
+        SpringApplication.run(MuleDescriptorApplication.class, args);
+    }
+}
+
+// --- CONTROLLER ---
+
+@RestController
+@RequestMapping("/api/extension-metadata")
+class ExtensionMetadataController {
+
+    private final ExtensionDescriptor descriptor;
+
+    public ExtensionMetadataController(ExtensionDescriptor descriptor) {
+        this.descriptor = descriptor;
+    }
+
+    @GetMapping
+    public ResponseEntity<ExtensionDescriptor> getDescriptor() {
+        return ResponseEntity.ok(descriptor);
+    }
+}
+
+// --- DATA MODELS & CONFIGURATION ---
+
+/**
+ * Represents the root Mule Extension Descriptor.
+ */
+@Component
+class ExtensionDescriptor {
+    private ExtensionLoaderDescriptor extensionModelLoaderDescriptor;
+    private String name = "Accelerator SAP S/4HANA BillingDocument System API";
+    private String requiredProduct = "MULE";
+    private String minMuleVersion = "4.1.1";
+    private Map<String, Object> classLoaderModelLoaderDescriptor = new HashMap<>();
+    private Map<String, Object> bundleDescriptorLoader = new HashMap<>();
+
+    public ExtensionDescriptor() {
+        // Mocking the initial data from the JSON provided
+        this.extensionModelLoaderDescriptor = new ExtensionLoaderDescriptor(
+            "xml-based", 
+            Map.of(
+                "validate-xml", false,
+                "resource-xml", "module-accelerator-saps4hana-billing-document-system-api.xml"
+            )
+        );
+        this.classLoaderModelLoaderDescriptor.put("id", "mule");
+        this.classLoaderModelLoaderDescriptor.put("attributes", new HashMap<>());
+        
+        this.bundleDescriptorLoader.put("id", "mule");
+        this.bundleDescriptorLoader.put("attributes", new HashMap<>());
+    }
+
+    // Getters and Setters
+    public ExtensionLoaderDescriptor getExtensionModelLoaderDescriptor() { return extensionModelLoaderDescriptor; }
+    public void setExtensionModelLoaderDescriptor(ExtensionLoaderDescriptor e) { this.extensionModelLoaderDescriptor = e; }
+
+    public String getName() { return name; }
+    public void setName(String name) { this.name = name; }
+
+    public String getRequiredProduct() { return requiredProduct; }
+    public void setRequiredProduct(String requiredProduct) { this.requiredProduct = requiredProduct; }
+
+    public String getMinMuleVersion() { return minMuleVersion; }
+    public void setMinMuleVersion(String minMuleVersion) { this.minMuleVersion = minMuleVersion; }
+
+    public Map<String, Object> getClassLoaderModelLoaderDescriptor() { return classLoaderModelLoaderDescriptor; }
+    public void setClassLoaderModelLoaderDescriptor(Map<String, Object> c) { this.classLoaderModelLoaderDescriptor = c; }
+
+    public Map<String, Object> getBundleDescriptorLoader() { return bundleDescriptorLoader; }
+    public void setBundleDescriptorLoader(Map<String, Object> b) { this.bundleDescriptorLoader = b; }
+}
+
+/**
+ * Represents the nested loader descriptors.
+ */
+class ExtensionLoaderDescriptor {
+    private String id;
+    private Map<String, Object> attributes;
+
+    public ExtensionLoaderDescriptor(String id, Map<String, Object> attributes) {
+        this.id = id;
+        this.attributes = attributes;
+    }
+
+    // Getters and Setters
+    public String getId() { return id; }
+    public void setId(String id) { this.id = id; }
+
+    public Map<String, Object> getAttributes() { return attributes; }
+    public void setAttributes(Map<String, Object> attributes) { this.attributes = attributes; }
+}

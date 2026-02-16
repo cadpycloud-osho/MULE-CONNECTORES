@@ -1,0 +1,37 @@
+package com.accelerator.api.dto;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.util.List;
+
+// ================================ RESULT MESSAGE DTO ================================
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+@JsonInclude(JsonInclude.Include.NON_NULL)
+public class ResultMessage {
+    private Severity severity;    // REQUIRED
+    private String code;          // REQUIRED
+    private String message;
+    private List<ResultParameter> parameters;
+}
+
+enum Severity {
+    INFO, WARNING, ERROR
+}
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+@JsonInclude(JsonInclude.Include.NON_NULL)
+public class ResultParameter {
+    private String paramName;     // REQUIRED
+    private String paramValue;    // REQUIRED
+}

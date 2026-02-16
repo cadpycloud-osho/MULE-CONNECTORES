@@ -1,0 +1,172 @@
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.dataformat.JsonLibrary;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import java.util.List;
+
+/**
+ * COMPREHENSIVE ORDER MANAGEMENT SERVICE
+ * Generated from:
+ * - create-order-request/response schemas
+ * - update-order-by-order-id-request/response schemas
+ * - get-order-by-order-id-response schema
+ * - get-orders-response schema
+ * - get-pings-response schema
+ */
+public class OrderManagementUnifiedService extends RouteBuilder {
+
+    @Override
+    public void configure() throws Exception {
+
+        // --- Global Exception Handling ---
+        onException(Exception.class)
+            .handled(true)
+            .log("API Error: ${exception.message}")
+            .setHeader("Content-Type", constant("application/json"))
+            .setBody(simple("{\"error\": \"Processing failed\", \"details\": \"${exception.message}\"}"));
+
+        // --- 1. CREATE ORDER ---
+        from("direct:createOrder")
+            .routeId("create-order")
+            .unmarshal().json(JsonLibrary.Jackson, Order.class)
+            .process(exchange -> validateOrder(exchange.getIn().getBody(Order.class)))
+            // Create response schema indicates an array of Order objects
+            .process(exchange -> {
+                Order order = exchange.getIn().getBody(Order.class);
+                exchange.getIn().setBody(new Order[] { order });
+            })
+            .marshal().json(JsonLibrary.Jackson);
+
+        // --- 2. UPDATE ORDER BY ID ---
+        from("direct:updateOrder")
+            .routeId("update-order")
+            .unmarshal().json(JsonLibrary.Jackson, Order.class)
+            .process(exchange -> validateOrder(exchange.getIn().getBody(Order.class)))
+            // Update response is a single Order object
+            .marshal().json(JsonLibrary.Jackson);
+
+        // --- 3. GET ORDER BY ID ---
+        from("direct:getOrderById")
+            .routeId("get-order-by-id")
+            // Fetch logic...
+            .marshal().json(JsonLibrary.Jackson);
+
+        // --- 4. GET ALL ORDERS ---
+        from("direct:getOrders")
+            .routeId("get-all-orders")
+            // Fetch logic returns array
+            .marshal().json(JsonLibrary.Jackson);
+
+        // --- 5. SYSTEM PING (Health Check) ---
+        from("direct:getPing")
+            .routeId("system-ping")
+            .process(exchange -> {
+                PingResponse ping = new PingResponse();
+                ping.setStatus("OK");
+                ping.setApiName("order-management-api");
+                ping.setApiVersion("1.0.0");
+                ping.setTimestamp(java.time.Instant.now().toString());
+                exchange.getIn().setBody(ping);
+            })
+            .marshal().json(JsonLibrary.Jackson);
+    }
+
+    /**
+     * Validates required fields as per JSON schema: requestedStartDate, id, orderNumber
+     */
+    private void validateOrder(Order order) {
+        if (order == null || order.getRequestedStartDate() == null || 
+            order.getId() == null || order.getOrderNumber() == null) {
+            throw new IllegalArgumentException("Missing required fields: requestedStartDate, id, or orderNumber");
+        }
+    }
+
+    // --- DATA MODELS (POJOs) ---
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class Order {
+        private String id;
+        private String name;
+        private String description;
+        private String orderNumber;
+        private String requestedStartDate;
+        private String salesOrderType;
+        private String salesOrderStatus;
+        private String orderurrency; // Note: Schema uses 'orderurrency'
+        private List<SalesOrderProduct> orderLineItems;
+        private Address billToAddress;
+        private Address shipToAddress;
+        private AuditInfo auditInfo;
+
+        // Getters and Setters
+        public String getId() { return id; }
+        public void setId(String id) { this.id = id; }
+        public String getOrderNumber() { return orderNumber; }
+        public void setOrderNumber(String orderNumber) { this.orderNumber = orderNumber; }
+        public String getRequestedStartDate() { return requestedStartDate; }
+        public void setRequestedStartDate(String rsd) { this.requestedStartDate = rsd; }
+        public List<SalesOrderProduct> getOrderLineItems() { return orderLineItems; }
+        public void setOrderLineItems(List<SalesOrderProduct> items) { this.orderLineItems = items; }
+        public String getOrderurrency() { return orderurrency; }
+        public void setOrderurrency(String orderurrency) { this.orderurrency = orderurrency; }
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class SalesOrderProduct {
+        private String id;
+        private String description;
+        private Double orderedQuantity;
+        private Double unitPriceAmount;
+        private Double totalPriceAmount;
+        private String orderProductNumber;
+        private String orderedQuantityUnitOfMeasure;
+        private Double totalPrice;
+
+        public String getOrderProductNumber() { return orderProductNumber; }
+        public void setOrderProductNumber(String opn) { this.orderProductNumber = opn; }
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class Address {
+        private String addressLine1;
+        private String cityName;
+        private String stateProvinceCode;
+        private String countryCode;
+        private String postalCodeText;
+
+        public String getAddressLine1() { return addressLine1; }
+        public void setAddressLine1(String a1) { this.addressLine1 = a1; }
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class PingResponse {
+        private String status;
+        private String apiName;
+        private String apiVersion;
+        private String timestamp;
+        private List<PingStatus> dependencies;
+
+        public String getStatus() { return status; }
+        public void setStatus(String status) { this.status = status; }
+        public String getApiName() { return apiName; }
+        public void setApiName(String n) { this.apiName = n; }
+        public String getApiVersion() { return apiVersion; }
+        public void setApiVersion(String v) { this.apiVersion = v; }
+        public String getTimestamp() { return timestamp; }
+        public void setTimestamp(String t) { this.timestamp = t; }
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class PingStatus {
+        private String name;
+        private String status;
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class AuditInfo {
+        private String createdDate;
+        private String createdBy;
+        private String updatedDate;
+        private Boolean isDeleted;
+    }
+}

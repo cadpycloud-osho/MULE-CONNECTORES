@@ -1,0 +1,129 @@
+package com.enterprise.camel;
+
+import org.apache.camel.*;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.impl.DefaultCamelContext;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.apache.camel.component.jackson.JacksonDataFormat;
+
+import java.time.OffsetDateTime;
+import java.util.*;
+
+public class EnterprisePingApiApp {
+
+    public static void main(String[] args) throws Exception {
+
+        CamelContext context = new DefaultCamelContext();
+
+        context.addRoutes(new RouteBuilder() {
+            @Override
+            public void configure() {
+
+                JacksonDataFormat jackson = new JacksonDataFormat(Map.class);
+
+                // ======================================================
+                // GLOBAL ERROR HANDLER
+                // ======================================================
+
+                errorHandler(deadLetterChannel("direct:dlq")
+                        .maximumRedeliveries(2)
+                        .redeliveryDelay(1000)
+                        .retryAttemptedLogLevel(LoggingLevel.WARN));
+
+                onException(Exception.class)
+                        .handled(true)
+                        .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(500))
+                        .setBody(simple("{\"status\":\"OFFLINE\"}"));
+
+                // ======================================================
+                // REST CONFIG
+                // ======================================================
+
+                restConfiguration()
+                        .component("netty-http")
+                        .host("0.0.0.0")
+                        .port(8080)
+                        .bindingMode(RestBindingMode.off);
+
+                rest("/enterprise")
+                        .get("/ping")
+                        .produces("application/json")
+                        .to("direct:ping-route");
+
+                // ======================================================
+                // PING ROUTE
+                // ======================================================
+
+                from("direct:ping-route")
+                        .routeId("enterprise-ping-route")
+
+                        // Correlation ID
+                        .process(e ->
+                                e.getIn().setHeader("X-Correlation-ID",
+                                        UUID.randomUUID().toString()))
+
+                        .log("Ping requested | CorrelationId=${header.X-Correlation-ID}")
+
+                        .process(exchange -> {
+
+                            List<Map<String, Object>> dependencies =
+                                    new ArrayList<>();
+
+                            // Simulated dependency 1
+                            Map<String, Object> salesforce = new HashMap<>();
+                            salesforce.put("name", "Salesforce");
+                            salesforce.put("status", "UP");
+                            dependencies.add(salesforce);
+
+                            // Simulated dependency 2
+                            Map<String, Object> database = new HashMap<>();
+                            database.put("name", "Database");
+                            database.put("status", "UP");
+                            dependencies.add(database);
+
+                            // Determine overall status
+                            String overallStatus = "OK";
+
+                            for (Map<String, Object> dep : dependencies) {
+                                String status = dep.get("status").toString();
+                                if ("DOWN".equals(status)) {
+                                    overallStatus = "DEGRADED";
+                                }
+                                if ("ERROR".equals(status)) {
+                                    overallStatus = "OFFLINE";
+                                    break;
+                                }
+                            }
+
+                            Map<String, Object> response = new LinkedHashMap<>();
+                            response.put("status", overallStatus);
+                            response.put("apiName", "enterprise-order-api");
+                            response.put("apiVersion", "1.0.0");
+                            response.put("timestamp",
+                                    OffsetDateTime.now().toString());
+                            response.put("dependencies", dependencies);
+
+                            exchange.getIn().setBody(response);
+                        })
+
+                        .marshal(jackson)
+
+                        // Validate response against uploaded schema
+                        .to("json-validator:get-pings-response-data-schema.json");
+
+                // ======================================================
+                // DLQ
+                // ======================================================
+
+                from("direct:dlq")
+                        .routeId("ping-dead-letter")
+                        .log(LoggingLevel.ERROR,
+                                "Ping moved to DLQ | CorrelationId=${header.X-Correlation-ID}");
+            }
+        });
+
+        context.start();
+        System.out.println("Enterprise Ping API running on port 8080");
+        Thread.sleep(Long.MAX_VALUE);
+    }
+}

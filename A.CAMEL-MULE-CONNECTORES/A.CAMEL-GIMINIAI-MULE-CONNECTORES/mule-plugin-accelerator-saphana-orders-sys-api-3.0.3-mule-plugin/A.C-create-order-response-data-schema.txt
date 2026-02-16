@@ -1,0 +1,129 @@
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.dataformat.JsonLibrary;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import java.util.List;
+
+/**
+ * Apache Camel Route for Order Creation.
+ * Derived from:
+ * - create-order-request-data-schema.json
+ * - create-order-response-data-schema.json
+ */
+public class CreateOrderCamelRoute extends RouteBuilder {
+
+    @Override
+    public void configure() throws Exception {
+        
+        // Error handling for validation or processing failures
+        onException(Exception.class)
+            .handled(true)
+            .log("Error during Order processing: ${exception.message}")
+            .setBody(simple("{\"status\": \"Error\", \"message\": \"${exception.message}\"}"));
+
+        // Main Route: Consumes Request JSON -> Processes -> Returns Response JSON
+        from("direct:createOrder")
+            .routeId("create-order-process")
+            
+            // 1. Unmarshal Request JSON to Order POJO
+            .unmarshal().json(JsonLibrary.Jackson, Order.class)
+            
+            // 2. Business Logic / Validation based on Schema Requirements
+            .process(exchange -> {
+                Order order = exchange.getIn().getBody(Order.class);
+                
+                // Schema Required Fields Validation
+                if (order.getRequestedStartDate() == null || order.getId() == null || order.getOrderNumber() == null) {
+                    throw new IllegalArgumentException("Missing required fields: requestedStartDate, id, or orderNumber");
+                }
+                
+                log.info("Processing Order: " + order.getOrderNumber());
+                
+                // Example Logic: Set a status if not provided
+                if (order.getSalesOrderStatus() == null) {
+                    order.setSalesOrderStatus("CREATED");
+                }
+            })
+            
+            // 3. Transform to Response Format
+            // Note: The response schema indicates an array of Orders
+            .process(exchange -> {
+                Order order = exchange.getIn().getBody(Order.class);
+                exchange.getIn().setBody(new Order[] { order }); 
+            })
+            
+            // 4. Marshal back to JSON for the response
+            .marshal().json(JsonLibrary.Jackson)
+            .log("Order processed successfully. Response: ${body}");
+    }
+
+    // --- DATA MODELS (POJOs) MAPPED TO SCHEMA DEFINITIONS ---
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class Order {
+        private String id; //
+        private String name;
+        private String description;
+        private String orderNumber;
+        private String requestedStartDate;
+        private String salesOrderType;
+        private String salesOrderStatus;
+        private String orderCurrency;
+        private List<SalesOrderProduct> orderLineItems; //
+        private Address billToAddress;
+        private Address shipToAddress;
+        private AuditInfo auditInfo;
+
+        // Getters and Setters
+        public String getId() { return id; }
+        public void setId(String id) { this.id = id; }
+        public String getOrderNumber() { return orderNumber; }
+        public void setOrderNumber(String orderNumber) { this.orderNumber = orderNumber; }
+        public String getRequestedStartDate() { return requestedStartDate; }
+        public void setRequestedStartDate(String requestedStartDate) { this.requestedStartDate = requestedStartDate; }
+        public String getSalesOrderStatus() { return salesOrderStatus; }
+        public void setSalesOrderStatus(String salesOrderStatus) { this.salesOrderStatus = salesOrderStatus; }
+        public List<SalesOrderProduct> getOrderLineItems() { return orderLineItems; }
+        public void setOrderLineItems(List<SalesOrderProduct> orderLineItems) { this.orderLineItems = orderLineItems; }
+        // ... include other getters/setters as per business needs
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class SalesOrderProduct {
+        private String id;
+        private String description;
+        private Double orderedQuantity;
+        private Double unitPrice;
+        private Double totalPrice;
+        private String orderProductNumber;
+        private String orderedQuantityUnitOfMeasure;
+
+        // Getters and Setters
+        public String getOrderProductNumber() { return orderProductNumber; }
+        public void setOrderProductNumber(String orderProductNumber) { this.orderProductNumber = orderProductNumber; }
+        public Double getTotalPrice() { return totalPrice; }
+        public void setTotalPrice(Double totalPrice) { this.totalPrice = totalPrice; }
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class Address {
+        private String addressLine1; // Required in schema
+        private String cityName;
+        private String stateProvinceCode;
+        private String countryCode;
+        private String postalCodeText;
+
+        public String getAddressLine1() { return addressLine1; }
+        public void setAddressLine1(String addressLine1) { this.addressLine1 = addressLine1; }
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class AuditInfo {
+        private String createdDate; //
+        private String createdBy;
+        private String updatedDate;
+        private Boolean isDeleted;
+
+        // Getters and Setters
+    }
+}

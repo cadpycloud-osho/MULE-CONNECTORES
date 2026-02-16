@@ -1,0 +1,245 @@
+import com.fasterxml.jackson.annotation.*;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import lombok.AllArgsConstructor;
+import java.util.List;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+
+/**
+ * Main Order entity for the "Get Order by ID" response
+ */
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+@JsonInclude(JsonInclude.Include.NON_NULL)
+@JsonIgnoreProperties(ignoreUnknown = true)
+class Order {
+    private String id;
+    private String name;
+    private String description;
+    private String orderNumber;
+    private String salesOrderType;
+    private String salesOrderStatus;
+    private String salesOrderConfirmationStatus;
+    private String salesOrderSystemStatus;
+    private String orderCurrency;
+
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
+    private LocalDate requestedStartDate;
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
+    private LocalDate purchaseOrderDate;
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
+    private LocalDate filedDate;
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
+    private LocalDate orderStartDate;
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
+    private LocalDate orderEndDate;
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
+    private LocalDate promiseDate;
+
+    private String purchaseOrderNumber;
+    private Object salesChannel; // Can be String or SalesChannel object
+    private String sellerId;
+    private String originalOrderId;
+    private String soldToCustomerId;
+    private String billToCustomerId;
+    private Address billToAddress;
+    private String billToEmailAddress;
+    private String billToPhoneNumber;
+    private Integer billingDayOfTheMonth;
+    private Address shipToAddress;
+    private String shipToEmailAddress;
+    private String confirmationRecipientEmailText;
+
+    private Boolean isAlerted;
+    private Boolean isAnonymous;
+    private Boolean isBillNow;
+    private Boolean isClosed;
+    private Boolean isContracted;
+    private Boolean isHistoricalOnly;
+    private Boolean isSuspended;
+    private Boolean isTaxExempt;
+
+    private String priceCalculationStatusMessageText;
+    private String renewalTerm;
+    private Double renewalUpliftRate;
+
+    // Financial Totals with Adjustments and Distribution
+    private Double paidAmount;
+    private Double totalBookingAmount;
+    private Double totalCancelledBillingAmount;
+    private Double totalPendingBillingAmount;
+    private Double totalDeliveryFeeAmount;
+    private Double totalDeliveryAmount;
+    private Double totalDeliveryTaxAmount;
+    private Double totalDeliveryWithTaxAmount;
+    private Double totalDeliveryAdjustmentAmount;
+    private Double totalDeliveryAdjustmentTaxAmount;
+    private Double totalDeliveryAdjustmentWithTaxAmount;
+    private Double totalDeliveryDistributedAdjustmentAmount;
+    private Double totalDeliveryDistributedAdjustmentTaxAmount;
+    private Double totalDeliveryDistributedAdjustmentWithTaxAmount;
+    private Double totalProductAmount;
+    private Double totalProductTaxAmount;
+    private Double totalProductWithTaxAmount;
+    private Double totalProductAdjustmentAmount;
+    private Double totalProductAdjustmentTaxAmount;
+    private Double totalProductAdjustmentWithTaxAmount;
+    private Double totalProductDistributedAdjustmentAmount;
+    private Double totalProductDistributedAdjustmentTaxAmount;
+    private Double totalProductDistributedAdjustmentWithTaxAmount;
+    private Double totalAmount;
+    private Double totalTaxAmount;
+    private Double totalWithTaxAmount;
+
+    private List<SalesOrderProduct> orderLineItems;
+    private List<SalesOrderProduct> salesOrderProducts;
+    private List<ExternalId> externalIds;
+    private AuditInfo auditInfo;
+}
+
+/**
+ * Detailed Order Product with specific pricing logic
+ */
+@Data
+class SalesOrderProduct {
+    private String id;
+    private String name;
+    private String description;
+    private String orderProductNumber;
+    private String originalOrderProductId;
+    private String salesOrderProductType;
+    private String salesOrderProductStatus;
+    private String productId;
+    private String productCode;
+    private String sellerId;
+    private Object salesOrderDeliveryGroup; // String or Object
+
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
+    private LocalDate requestedStartDate;
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
+    private LocalDate requestedEndDate;
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
+    private LocalDate promisedDate;
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
+    private LocalDate provisioningDate;
+
+    private Boolean isAutomaticallyRenewed;
+    private Boolean isBonusProduct;
+    private String bonusProductReasonType;
+    private Boolean isBundleRoot;
+    private Boolean isGift;
+    private String giftMessageText;
+    private String giftRecipientTelephoneNumber;
+    private Boolean isListedProduct;
+    private Boolean isPromotionalProduct;
+    private String promotionId;
+    private String priceBookEntryId;
+
+    private Integer segmentIndex;
+    private Integer segmentIndexNumber;
+    private Double orderedQuantity;
+    private Double availableQuantity;
+    private Double fulfilledQuantity;
+    private Double cancelledQuantity;
+    private Double returnedQuantity;
+    private String orderedQuantityUnitOfMeasure;
+    private Double allocatedQuantity;
+    private String allocatedQuantityUnitOfMeasure;
+
+    // Unit Pricing and Sub-totals
+    private Double listPrice;
+    private String listPriceQuantityUnitOfMeasure;
+    private String listPriceTermUnitOfMeasure;
+    private Double unitPrice;
+    private Double grossUnitPrice;
+    private Double recurringPrice;
+    private Double lineAdjustmentSubTotalAmount;
+    private Double lineAdjustmentSubTotalTaxAmount;
+    private Double lineAdjustmentSubTotalWithTaxAmount;
+    private Double orderAdjustmentSubTotalAmount;
+    private Double totalListPrice;
+    private Double totalUnitPrice;
+    private Double totalLineAmount;
+    private Double totalRecurringPrice;
+    private Double totalPrice;
+    private Double totalProductTaxAmount;
+    private Double totalDistributedAdjustmentAmount;
+    private Double totalDistributedAdjustmentTaxAmount;
+    private Double totalDistributedAdjustmentWithTaxAmount;
+    private Double totalManualAdjustmentAmount;
+    private Double totalLineAdjustmentAmount;
+    private Double totalAdjustmentAmount;
+    private Double totalAdjustmentTaxAmount;
+    private Double totalAdjustmentWithTaxAmount;
+    private Double totalDeliveryTaxAmount;
+    private Double totalDeliveryAdjustedTaxAmount;
+    private Double totalTaxAmount;
+    private Double totalWithTaxAmount;
+
+    private String commentText;
+    private AuditInfo auditInfo;
+}
+
+@Data
+class SalesChannel {
+    private String id;
+    private String name;
+    private String description;
+    private String salesChannelType;
+    private String salesChannelNumber;
+    private AuditInfo auditInfo;
+}
+
+@Data
+class Address {
+    private String name;
+    private String addressLine1;
+    private String addressLine2;
+    private String addressLine3;
+    private String cityName;
+    private String stateProvinceName;
+    private String stateProvinceCode;
+    private String countryName;
+    private String countryCode;
+    private String postalCodeText;
+    private String geoAccuracyCode;
+    private Double geoLatitude;
+    private Double geoLongitude;
+}
+
+@Data
+class ExternalId {
+    private String id;
+    private String externalId;
+    private String externalIdType;
+    private String status;
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd'T'HH:mm:ss'Z'")
+    private LocalDateTime statusLastChangedDate;
+}
+
+@Data
+class AuditInfo {
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'")
+    private LocalDateTime createdDate;
+    private String createdBy;
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'")
+    private LocalDateTime updatedDate;
+    private String updatedBy;
+    private Boolean isDeleted;
+}
+
+/**
+ * Spring Boot Controller to fetch order by ID
+ */
+@org.springframework.web.bind.annotation.RestController
+@org.springframework.web.bind.annotation.RequestMapping("/api/orders")
+class OrderByIdController {
+
+    @org.springframework.web.bind.annotation.GetMapping("/{id}")
+    public org.springframework.http.ResponseEntity<Order> getOrderById(@org.springframework.web.bind.annotation.PathVariable String id) {
+        // Implementation logic for finding an order by ID
+        return org.springframework.http.ResponseEntity.ok(new Order());
+    }
+}

@@ -1,0 +1,101 @@
+package com.example.subscriptionmessage;
+
+import lombok.Data;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.annotation.Bean;
+
+import java.util.Map;
+
+@SpringBootApplication
+public class SubscriptionMessageApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(SubscriptionMessageApplication.class, args);
+    }
+
+    // ================= CAMEL ROUTE =================
+
+    @Bean
+    public RouteBuilder subscriptionMessageRoute() {
+        return new RouteBuilder() {
+            @Override
+            public void configure() {
+
+                restConfiguration()
+                        .component("servlet")
+                        .bindingMode(RestBindingMode.json);
+
+                rest("/api/subscription-message")
+                        .post()
+                            .type(SubscriptionMessageRequest.class)
+                            .outType(SubscriptionMessageRequest.class)
+                            .to("direct:processMessage")
+
+                        .get("/test")
+                            .to("direct:testRoute");
+
+                from("direct:processMessage")
+                        .log("Received Subscription Message Request: ${body}")
+                        .setBody(simple("${body}"));
+
+                from("direct:testRoute")
+                        .setBody(constant("Subscription Message Camel Application Running"));
+            }
+        };
+    }
+
+    // ================= MODELS =================
+
+    @Data
+    public static class SubscriptionMessageRequest {
+
+        // Required
+        private String definitionKey;
+        private Recipient recipient;
+
+        // Optional
+        private Subscriptions subscriptions;
+    }
+
+    // -------- RECIPIENT --------
+
+    @Data
+    public static class Recipient {
+
+        // Required
+        private String to;
+
+        // Optional
+        private String contactKey;
+        private Map<String, Object> attributes;
+    }
+
+    // -------- SUBSCRIPTIONS --------
+
+    @Data
+    public static class Subscriptions {
+        private Boolean resubscribe;
+    }
+}
+
+
+
+Required Maven Dependencies:
+
+<dependency>
+    <groupId>org.apache.camel.springboot</groupId>
+    <artifactId>camel-spring-boot-starter</artifactId>
+</dependency>
+
+<dependency>
+    <groupId>org.apache.camel.springboot</groupId>
+    <artifactId>camel-servlet-starter</artifactId>
+</dependency>
+
+<dependency>
+    <groupId>org.apache.camel</groupId>
+    <artifactId>camel-jackson</artifactId>
+</dependency>

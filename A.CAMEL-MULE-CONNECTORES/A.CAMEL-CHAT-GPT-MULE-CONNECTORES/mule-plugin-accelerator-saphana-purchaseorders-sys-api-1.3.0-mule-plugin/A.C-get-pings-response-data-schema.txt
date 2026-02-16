@@ -1,0 +1,142 @@
+package com.example.camel;
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import lombok.Data;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.model.rest.RestBindingMode;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.annotation.Bean;
+
+import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.List;
+
+@SpringBootApplication
+public class PingResponseCamelApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(PingResponseCamelApplication.class, args);
+    }
+
+    // =========================================
+    // =============== ROUTES ==================
+    // =========================================
+
+    @Bean
+    public RouteBuilder pingRoutes() {
+        return new RouteBuilder() {
+            @Override
+            public void configure() {
+
+                restConfiguration()
+                        .component("servlet")
+                        .bindingMode(RestBindingMode.json);
+
+                rest("/ping")
+                        .get()
+                        .outType(PingResponse.class)
+                        .to("direct:pingRoute");
+
+                from("direct:pingRoute")
+                        .routeId("ping-route")
+                        .process(exchange -> {
+
+                            PingResponse response = new PingResponse();
+                            response.setStatus(Status.OK);
+                            response.setApiName("purchase-order-api");
+                            response.setApiVersion("v1.0.0");
+                            response.setTimestamp(OffsetDateTime.now());
+
+                            List<PingStatus> dependencies = new ArrayList<>();
+
+                            PingStatus db = new PingStatus();
+                            db.setName("Database");
+                            db.setStatus(DependencyStatus.UP);
+
+                            PingStatus externalService = new PingStatus();
+                            externalService.setName("ExternalService");
+                            externalService.setStatus(DependencyStatus.UP);
+
+                            dependencies.add(db);
+                            dependencies.add(externalService);
+
+                            response.setDependencies(dependencies);
+
+                            exchange.getMessage().setBody(response);
+                        })
+                        .end();
+            }
+        };
+    }
+
+    // ==================================================
+    // ================= MODEL CLASSES ==================
+    // ==================================================
+
+    // -------------------- PING RESPONSE --------------------
+
+    @Data
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class PingResponse {
+
+        private Status status;
+        private String apiName;
+        private String apiVersion;
+        private OffsetDateTime timestamp;
+        private List<PingStatus> dependencies;
+    }
+
+    // -------------------- STATUS ENUM --------------------
+
+    public enum Status {
+        OK,
+        DEGRADED,
+        OFFLINE
+    }
+
+    // -------------------- PING STATUS --------------------
+
+    @Data
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class PingStatus {
+
+        private String name;
+        private DependencyStatus status;
+    }
+
+    // -------------------- DEPENDENCY STATUS ENUM --------------------
+
+    public enum DependencyStatus {
+        UP,
+        DOWN,
+        ERROR
+    }
+}
+
+
+Required Maven Dependencies:
+
+<dependencies>
+
+    <dependency>
+        <groupId>org.apache.camel.springboot</groupId>
+        <artifactId>camel-spring-boot-starter</artifactId>
+    </dependency>
+
+    <dependency>
+        <groupId>org.apache.camel.springboot</groupId>
+        <artifactId>camel-servlet-starter</artifactId>
+    </dependency>
+
+    <dependency>
+        <groupId>org.projectlombok</groupId>
+        <artifactId>lombok</artifactId>
+        <optional>true</optional>
+    </dependency>
+
+</dependencies>
+

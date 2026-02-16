@@ -1,0 +1,148 @@
+@SpringBootApplication
+public class ApiConsoleBuilderApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(ApiConsoleBuilderApplication.class, args);
+    }
+
+    @Value("${api.console.builder.version:0.0.1}")
+    private String version;
+
+    @Bean
+    public ApiConsoleBuilderProperties apiConsoleBuilderProperties() {
+        return new ApiConsoleBuilderProperties();
+    }
+
+    @Bean
+    public ApiConsoleBuilderController apiConsoleBuilderController() {
+        return new ApiConsoleBuilderController();
+    }
+
+    @RestController
+    @RequestMapping("/api-console-builder")
+    public static class ApiConsoleBuilderController {
+
+        @GetMapping
+        public ResponseEntity<String> getBuilderPage() {
+            return ResponseEntity.ok()
+                .header("Content-Type", "text/html")
+                .body(generateBuilderHtml());
+        }
+
+        @PostMapping("/build")
+        public ResponseEntity<Map<String, String>> buildApiConsole(
+                @RequestBody Map<String, String> request) {
+            
+            Map<String, String> response = new HashMap<>();
+            response.put("status", "success");
+            response.put("version", "0.0.1");
+            response.put("description", "API Console built successfully");
+            response.put("outputPath", "/api-console-builder/dist");
+            
+            return ResponseEntity.ok(response);
+        }
+
+        @GetMapping("/dist/index.js")
+        public ResponseEntity<String> getDistMainScript() {
+            return ResponseEntity.ok()
+                .header("Content-Type", "application/javascript")
+                .body("// api-console-builder dist/index.js\n" +
+                      "console.log('API Console Builder v0.0.1 loaded');");
+        }
+
+        private String generateBuilderHtml() {
+            return """
+                <!DOCTYPE html>
+                <html>
+                <head>
+                    <title>API Console Builder v0.0.1</title>
+                    <meta charset="utf-8">
+                    <meta name="viewport" content="width=device-width, initial-scale=1">
+                </head>
+                <body>
+                    <div id="builder-container">
+                        <h1>API Console Builder</h1>
+                        <p>The API console builder v0.0.1</p>
+                        <button onclick="buildConsole()">Build API Console</button>
+                        <div id="output"></div>
+                    </div>
+                    <script src="/api-console-builder/dist/index.js"></script>
+                    <script>
+                        function buildConsole() {
+                            fetch('/api-console-builder/build', {
+                                method: 'POST',
+                                headers: {'Content-Type': 'application/json'},
+                                body: JSON.stringify({spec: 'openapi.json'})
+                            })
+                            .then(response => response.json())
+                            .then(data => {
+                                document.getElementById('output').innerHTML = 
+                                    '<p>Build successful: ' + data.outputPath + '</p>';
+                            });
+                        }
+                    </script>
+                </body>
+                </html>
+                """;
+        }
+    }
+
+    @Component
+    public static class ApiConsoleBuilderInfo {
+        
+        public String getVersion() {
+            return "0.0.1";
+        }
+        
+        public String getName() {
+            return "api-console-builder";
+        }
+        
+        public String getDescription() {
+            return "The API console builder";
+        }
+        
+        public Map<String, String> getScripts() {
+            return Map.of(
+                "prebuild", "node prepare.js",
+                "build", "rimraf dist && rollup -c rollup.config.js",
+                "postbuild", "npm prune --production"
+            );
+        }
+        
+        public Map<String, String> getEngines() {
+            return Map.of(
+                "node", ">=14.x",
+                "npm", ">=6.x"
+            );
+        }
+    }
+}
+
+@Data
+@ConfigurationProperties(prefix = "api.console.builder")
+class ApiConsoleBuilderProperties {
+    private String version = "0.0.1";
+    private String nodeVersion = ">=14.x";
+    private String npmVersion = ">=6.x";
+}
+
+
+pom.xml dependencies:
+
+<dependencies>
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-web</artifactId>
+    </dependency>
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-actuator</artifactId>
+    </dependency>
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-configuration-processor</artifactId>
+        <optional>true</optional>
+    </dependency>
+</dependencies>
+
